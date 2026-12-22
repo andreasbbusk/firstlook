@@ -82,6 +82,22 @@ const moving = `<!doctype html>
   </body>
 </html>`
 
+/** A clock and a request that both go on forever, and one thing that really loads. */
+const restless = `<!doctype html>
+<html lang="en">
+  <head><title>Restless</title></head>
+  <body>
+    <h1>Restless</h1>
+    <p id="clock">0</p>
+    <script>
+      let count = 0
+      setInterval(() => { document.getElementById('clock').textContent = ++count }, 50)
+      setInterval(() => fetch('/api/user').then((r) => r.json()), 300)
+      setTimeout(() => document.body.appendChild(document.createElement('div')).append('The end'), 1000)
+    </script>
+  </body>
+</html>`
+
 /** Reads and changes that all travel as POST, so only what they say tells them apart. */
 const posting = `<!doctype html>
 <html lang="en">
@@ -130,6 +146,9 @@ export const demo = http.createServer(async (request, response) => {
     return response
       .writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })
       .end(gzipSync('<!doctype html><h1>Compressed</h1>'))
+  }
+  if (request.url === '/restless') {
+    return response.setHeader('content-type', 'text/html; charset=utf-8').end(restless)
   }
   if (request.url === '/posting') {
     return response.setHeader('content-type', 'text/html; charset=utf-8').end(posting)

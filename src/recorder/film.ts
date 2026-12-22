@@ -62,17 +62,27 @@ export function createFilm({ getId, toId, signal }: FilmOptions) {
     const latest = copies.at(-1)
     if (!latest) return
     const at = performance.now()
-    for (const { target, attributeName: name } of records) {
+    for (const { target, attributeName: attribute } of records) {
       if (changeCount >= CHANGE_LIMIT) return
-      if (!name || !(target instanceof Element) || !latest.elements.has(target)) continue
-      const id = mark(target)
-      const value = target.getAttribute(name)
+      const element = target instanceof Element ? target : target.parentElement
+      const copy = element && latest.elements.get(element)
+      if (!element || !copy) continue
+      // Anything else that is added gets a copy of its own.
+      if (attribute === null && (element.firstElementChild || copy.firstElementChild)) continue
+      const id = mark(element)
+      const name = attribute ?? ''
+      const value = attribute ? element.getAttribute(attribute) : element.textContent
       const last = latest.changes.at(-1)
       if (last?.id === id && last.name === name && last.at === at) last.value = value
       else changeCount = latest.changes.push({ at, id, name, value }) && changeCount + 1
     }
   })
-  looks.observe(document, { subtree: true, attributes: true })
+  looks.observe(document, {
+    subtree: true,
+    attributes: true,
+    childList: true,
+    characterData: true,
+  })
   signal.addEventListener('abort', () => looks.disconnect())
 
   function addMotion(animation: Animation | undefined) {
@@ -125,7 +135,11 @@ export function createFilm({ getId, toId, signal }: FilmOptions) {
     changedAt: () => copies.at(-1)?.changes.at(-1)?.at ?? 0,
     /** Takes a copy just before the browser draws, so all changes in the same frame are in it. */
     schedule(at: number) {
-      if (!frame && copies.length < STILL_LIMIT) frame = requestAnimationFrame(() => take(at))
+      frame ||= requestAnimationFrame(() => {
+        // How the page ended up matters more than one of many steps on the way.
+        if (copies.length === STILL_LIMIT) copies.pop()
+        take(at)
+      })
     },
     /** Copying is quick; turning it into text waits until someone asks. */
     read(): Film {

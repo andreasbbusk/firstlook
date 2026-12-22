@@ -130,6 +130,23 @@ test('shows every kind of movement where it was', async ({ page }) => {
   for (const opacity of await opacities()) expect(opacity).toBeGreaterThan(0.3)
 })
 
+test('finishes a page that never rests, and still replays all of it', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/restless')
+  await page.getByLabel('Page to look at').press('Enter')
+  await expect(page.getByRole('button', { name: '“The end”' })).toBeEnabled({ timeout: 10_000 })
+  const log = page.getByRole('region', { name: 'What happened' })
+  await expect(log.getByRole('button', { name: '/api/user took' })).toHaveCount(3)
+  expect(await log.getByRole('listitem').count()).toBeLessThan(12)
+
+  const slider = page.getByRole('slider', { name: 'Moment' })
+  const clock = page.frameLocator('main iframe[title="A moment of your page"]').locator('#clock')
+  await slider.fill('900')
+  await expect.poll(async () => Number(await clock.textContent())).toBeGreaterThan(10)
+  await slider.fill('300')
+  await expect.poll(async () => Number(await clock.textContent())).toBeLessThan(8)
+})
+
 test('gives the page the whole window without loading it again', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })

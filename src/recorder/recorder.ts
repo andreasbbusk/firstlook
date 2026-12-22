@@ -21,11 +21,19 @@ const IGNORED = 'script,style,template,link,meta,noscript,title'
 const TEXT_LIMIT = 80
 /** How long nothing may happen before a page counts as quiet, in milliseconds. */
 const QUIET = 600
+/** Some pages never rest. After this long, what still happens is no longer the page loading. */
+const LIMIT = 15_000
+/** A clock or a request that repeats is a habit of the page. This many times still belong to the load. */
+const HABIT = 3
 
 let thingCount = 0
 const ids = new WeakMap<Element, number>()
 /** When JavaScript added an element. Elements from the HTML are not in here. */
 const addedAt = new WeakMap<Element, number>()
+/** How often each text changed. */
+const rewrites = new WeakMap<Element, number>()
+/** How often each address was asked. */
+const asks = new Map<string, number>()
 /** Requests from the page's code that have no answer yet. */
 let waiting = 0
 
@@ -82,6 +90,8 @@ if (uiOrigin && window.parent !== window) {
         if (!(node instanceof Element) && (node.nodeType !== Node.TEXT_NODE || !readText(node)))
           return []
         if (hasAddedAncestor(node, added)) return []
+        // The film still follows these, so a counter counts during playback.
+        if (!(node instanceof Element) && isHabit(rewrites, element)) return []
         return [{ kind: 'shown', at, thing: describe(element, node), isFromHtml }]
       }),
     )
@@ -99,15 +109,17 @@ if (uiOrigin && window.parent !== window) {
     sendEvents(
       (list.getEntries() as PerformanceResourceTiming[])
         .filter(({ initiatorType }) => /^(fetch|xmlhttprequest)$/.test(initiatorType))
-        .map((entry) => {
+        .flatMap((entry) => {
           const read = (name: string) =>
             entry.serverTiming.find((timing) => timing.name === name)?.description
           const name = read(TIMING.name)
           const address = entry.name.replace(location.origin, '').replace(BACKEND_PATH, '')
+          const url = name ? `${address} (${name})` : address
+          if (isHabit(asks, url)) return []
           return {
             kind: 'request',
             at: entry.startTime,
-            url: name ? `${address} (${name})` : address,
+            url,
             duration: entry.duration,
             status: entry.responseStatus,
             blocked: read(TIMING.blocked),
@@ -175,6 +187,11 @@ if (uiOrigin && window.parent !== window) {
     for (const observer of [mutations, requests, shifts, paints, largest]) observer.disconnect()
     stop.abort()
   }
+  setTimeout(() => {
+    if (stop.signal.aborted) return
+    stopRecording()
+    send({ source: 'firstlook', type: 'quiet' })
+  }, LIMIT)
   for (const type of ['pointerdown', 'keydown', 'wheel']) {
     window.addEventListener(type, stopRecording, {
       capture: true,
@@ -195,6 +212,15 @@ if (uiOrigin && window.parent !== window) {
 /** Whether it moves now and will stop by itself. A spinner would keep a page busy forever. */
 const isEnding = ({ playState, effect }: Animation) =>
   playState === 'running' && Number.isFinite(effect?.getComputedTiming().endTime)
+
+function isHabit<Key>(
+  counts: { get(key: Key): number | undefined; set(key: Key, count: number): unknown },
+  key: Key,
+) {
+  const count = (counts.get(key) ?? 0) + 1
+  counts.set(key, count)
+  return count > HABIT
+}
 
 function findAdded(element: Element) {
   for (let current: Element | null = element; current; current = current.parentElement) {

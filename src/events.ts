@@ -34,7 +34,10 @@ export type PageEvent =
   /** The first time the page read this key from the browser's storage. */
   | { kind: 'read'; at: number; storage: 'session' | 'local'; key: string }
 
-/** What the page looked like from this moment on, and the attributes that changed after it. */
+/**
+ * What the page looked like from this moment on, and what changed after it: attributes, or the words
+ * in an element when `name` is empty.
+ */
 export type Still = {
   at: number
   html: string
