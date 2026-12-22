@@ -27,6 +27,8 @@ firstlook runs next to your dev server and opens your page. It works with any fr
 | `Esc`       | Back to the live page, then back to the overview |
 | `1` `2` `3` | Overview, full page, pictures                    |
 
+Reloading the browser records the same page again.
+
 ## Pages behind a login
 
 Log in to your app in the same browser, on `localhost`, as you normally do. Browsers share cookies between ports, so firstlook gets the same login and passes it on to its copy of your page.

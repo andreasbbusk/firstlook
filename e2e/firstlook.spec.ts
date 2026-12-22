@@ -138,6 +138,19 @@ test('shows every picture and opens one, then steps to the next', async ({ page 
   await expect(still.locator('body')).toContainText('Late banner')
 })
 
+test('records the same page again when the browser reloads', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/onboarding')
+  await page.getByLabel('Page to look at').press('Enter')
+  await page.getByText('Full page').click()
+  await expect(page.getByRole('radio', { name: 'Full page' })).toBeChecked()
+  await page.reload()
+  await expect(page.getByLabel('Page to look at')).toHaveValue('/onboarding')
+  await expect(page.getByRole('radio', { name: 'Full page' })).toBeChecked()
+  const live = page.frameLocator('iframe[title="Your page"]')
+  await expect(live.getByRole('heading', { name: 'Step 1' })).toBeVisible()
+})
+
 test('uses the login from the app’s own tab, and can visit as a stranger', async ({
   page,
   context,
