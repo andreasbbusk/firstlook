@@ -101,7 +101,8 @@ function Answer({ recording }: { recording: Recording }) {
   const { answer, events, finished, heldBack, isEmpty } = recording
   const [headline, ...explanation] = answer
   const reload = useFirstlook((state) => state.reload)
-  const suspect = finished && !heldBack && isHalfFinished(events) ? findSuspect(events) : undefined
+  // Also while the page loads again, or the list below would jump up and back.
+  const suspect = !heldBack && isHalfFinished(events) ? findSuspect(events) : undefined
   return (
     <div id={ANSWER} tabIndex={-1} className="outline-none">
       <div
@@ -119,7 +120,7 @@ function Answer({ recording }: { recording: Recording }) {
           </p>
         ))}
       </div>
-      {suspect && <HoldBack url={suspect} />}
+      {suspect && <HoldBack url={suspect} isDisabled={!finished} />}
       {heldBack && (
         <button
           type="button"
@@ -249,11 +250,12 @@ function Explanation({ recording, row }: { recording: Recording; row: Row }) {
   )
 }
 
-function HoldBack({ url }: { url: string }) {
+function HoldBack({ url, isDisabled }: { url: string; isDisabled?: boolean }) {
   const delay = useFirstlook((state) => state.delay)
   return (
     <button
       type="button"
+      disabled={isDisabled}
       className={`${requestButton} mt-3`}
       {...tip(
         `Loads the page with this answer ${formatTime(DELAY)} late, to see what waits for it`,

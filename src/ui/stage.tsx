@@ -57,17 +57,16 @@ export function Stage({ recording, time, ids }: StageProps) {
         </div>
       </div>
       {/* Nobody should watch a page load twice. It stays on screen below, or it would not draw. */}
-      {isWarmUp && (
-        <div
-          className={`absolute inset-0 grid place-items-center bg-sheet ${isFull ? '' : 'rounded-lg'}`}
-        >
-          <div className="scale-200 opacity-15">
-            <div className="recording">
-              <Logo progress={undefined} />
-            </div>
+      <div
+        aria-hidden={!isWarmUp}
+        className={`absolute inset-0 grid place-items-center bg-sheet ${isFull ? '' : 'rounded-lg'} ${isWarmUp ? '' : 'invisible opacity-0 transition-[opacity,visibility] duration-200 ease-out'}`}
+      >
+        <div className="scale-200 opacity-15">
+          <div className={isWarmUp ? 'recording' : ''}>
+            <Logo progress={undefined} />
           </div>
         </div>
-      )}
+      </div>
     </div>
   )
 }

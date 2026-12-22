@@ -49,7 +49,7 @@ export function App() {
         )}
         {view === 'pictures' && <Pictures recording={recording} />}
       </main>
-      <Player recording={recording} time={moment} />
+      <Player recording={recording} time={moment} isRow={row !== undefined} />
       <Tooltip />
     </div>
   )

@@ -265,6 +265,10 @@ test('has the same gap on every side of what lies in a bar', async ({ page }) =>
 
 test('stays still while the page loads again', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
+  // A page with something to check, because that button must not come and go.
+  await page.getByLabel('Page to look at').fill('/queue')
+  await page.getByLabel('Page to look at').press('Enter')
+  await expect(page.getByRole('button', { name: /^Hold/ })).toBeEnabled({ timeout: 10_000 })
   const play = page.getByRole('button', { name: 'Play' })
   await expect(play).toBeEnabled({ timeout: 10_000 })
   const boxes = () =>
