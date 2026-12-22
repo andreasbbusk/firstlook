@@ -23,7 +23,11 @@ export function explain(row: Row, recording: Recording): Explanation {
   const { notes, facts, check } = explainKind(row, recording)
   return {
     notes: [...explainEffect(row, recording), ...notes],
-    facts: [...facts, ...(row.detail && !row.url ? [['Element', row.detail] satisfies Fact] : [])],
+    facts: [
+      // What the label already says is no news.
+      ...facts.filter(([, value]) => !row.label.startsWith(value)),
+      ...(row.detail && !row.url ? [['Element', row.detail] satisfies Fact] : []),
+    ],
     check,
   }
 }
@@ -34,7 +38,7 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
   const after: Fact[] = cause ? [['Right after', nameUrl(cause)]] : []
 
   if (row.moves) {
-    return { notes: [], facts: [...describeMoves(row.moves), ...after], check: cause }
+    return { notes: [], facts: describeMoves(row.moves) }
   }
   if (row.blocked) {
     return {
@@ -60,7 +64,7 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
       facts: [
         ['Answered', formatTime(row.end)],
         ...after,
-        ['Then entered', next?.label ?? 'nothing'],
+        ...(next ? [['Then entered', next.label] as Fact] : []),
       ],
       check: isOwn ? row.url : undefined,
     }
@@ -69,7 +73,6 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
     return {
       notes: [],
       facts: [
-        ['Added by', row.isFromHtml ? 'the HTML from your server' : 'JavaScript'],
         ...after,
         ...(row.start < firstAt
           ? [['Painted', `with FCP, at ${formatTime(firstAt)}`] as Fact]
@@ -94,9 +97,7 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
       ],
     }
   }
-  if (row.kind === 'first') {
-    return { notes: ['The screen was blank until now.'], facts: [] }
-  }
+  if (row.kind === 'first') return { notes: [], facts: [] }
   const main = events.findLast((event) => event.kind === 'main')
   return {
     notes:
@@ -124,14 +125,13 @@ function explainEffect({ effect, normalStart = 0, url }: Row, { heldBack }: Reco
 
 /** The request that was answered right before this started. */
 export function findAnswerBefore(row: Row, rows: Row[]) {
-  const startedAt = row.start - (row.moves?.delay ?? 0)
   return rows.findLast(
     ({ kind, url, end }) =>
       kind === 'request' &&
       url !== row.url &&
       url !== undefined &&
       canHoldBack(url) &&
-      end <= startedAt &&
-      startedAt - end < TOGETHER,
+      end <= row.start &&
+      row.start - end < TOGETHER,
   )
 }

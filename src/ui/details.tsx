@@ -3,12 +3,16 @@ import { ANSWER } from './answer-focus.ts'
 import { Answer } from './answer.tsx'
 import { Moment } from './moment.tsx'
 import type { Recording } from './recording.ts'
-import { usePick } from './store.ts'
+import type { Row } from './rows.ts'
+
+type DetailsProps = {
+  recording: Recording
+  /** The open row. While the page loads again, that of the last load. */
+  row?: Row
+}
 
 /** Next to the page: the answer, or the row someone picked in the timeline. */
-export const Details = memo(function Details({ recording }: { recording: Recording }) {
-  const { selected } = usePick('selected')
-  const row = recording.rows[selected ?? -1]
+export const Details = memo(function Details({ recording, row }: DetailsProps) {
   return (
     <aside
       id={ANSWER}
@@ -16,7 +20,16 @@ export const Details = memo(function Details({ recording }: { recording: Recordi
       aria-label="Explanation"
       className="-mx-2 outline-none min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-1 leading-normal text-pretty"
     >
-      {row ? <Moment recording={recording} row={row} /> : <Answer recording={recording} />}
+      {row ? (
+        <div
+          inert={!recording.finished}
+          className={`transition-opacity duration-200 ${recording.finished ? '' : 'opacity-45'}`}
+        >
+          <Moment recording={recording} row={row} />
+        </div>
+      ) : (
+        <Answer recording={recording} />
+      )}
     </aside>
   )
 })

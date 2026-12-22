@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Logo } from './logo.tsx'
+import { isWanted } from './filter.ts'
 import { settle, toOpenUrl, toVisitorState } from './recorder-link.ts'
 import type { Recording } from './recording.ts'
+import { toMoment } from './rows.ts'
 import { StillFrame } from './still-frame.tsx'
 import { SCREEN } from './stills.ts'
 import { DELAY, useFirstlook } from './store.ts'
@@ -16,6 +18,7 @@ export function Stage({ recording, time, ids }: StageProps) {
   const isWarmUp = useFirstlook((state) => state.isWarmUp && !state.finished)
   const isPicking = useFirstlook((state) => state.isPicking)
   const look = useFirstlook((state) => state.look)
+  const goTo = useFirstlook((state) => state.goTo)
   const isLive = time === null && !isPicking
   const area = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState({ width: 0, height: 0 })
@@ -59,7 +62,21 @@ export function Stage({ recording, time, ids }: StageProps) {
                 time={time ?? recording.span}
                 rate={rate}
                 ids={ids}
-                onPick={isPicking ? (focus) => look({ focus, isPicking: false }) : undefined}
+                onPick={
+                  isPicking
+                    ? (focus) => {
+                        // A filter could hide the very thing someone points at.
+                        look({ focus, filters: [], isPicking: false })
+                        const all = recording.rows.filter((row) => isWanted(row, [], focus))
+                        const own = all.filter(({ ids: some }) => some.includes(focus.ids[0]!))
+                        // What happened to the element itself comes before what it lies in.
+                        const [row, ...others] = own.length ? own : all
+                        if (row && !others.length) {
+                          goTo(toMoment(row, recording.firstAt), recording.rows.indexOf(row))
+                        }
+                      }
+                    : undefined
+                }
               />
             </div>
           )}

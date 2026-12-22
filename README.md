@@ -23,6 +23,8 @@ It answers five questions, one for all tracks together and one for each:
 
 - **Pinpoint one thing.** Pick a row for its spec sheet: duration, easing, delay, stagger, the values it animates, what it costs per frame and its selector. Loop it in slow motion, or copy it.
 - **Filter for real.** A track hides the rest. Shift-click combines them, such as Network with Animation. Or inspect an element to see only what happened to it.
+- **Fix and look again.** Change your code and press `R`. The same row opens again with its new numbers.
+- **Zoom in.** Pinch, or press `Z` on a row, to spread out what happens in a few milliseconds.
 - **Move through the load.** Drag along the time axis or press Play to see the page as it was at any moment, in slow motion if you like.
 - **Use the page at full size.** Full page gives your page the whole window, live or at any moment, with the player below it.
 - **Look at the pictures.** Pictures shows every moment the page looked different, and how long it stayed that way. Pick one to open it at full size.
@@ -38,6 +40,8 @@ It answers five questions, one for all tracks together and one for each:
 | `↑` `↓`         | The row before or after this one                    |
 | `Space`         | Loop the open animation, or play and pause the page |
 | `←` `→`         | The picture before or after this one                |
+| `Z`             | Zoom in on the open row, and out again              |
+| `R`             | Record again, with the same row open                |
 | `I`             | Inspect an element                                  |
 | `Esc`           | One step back, until everything is shown again      |
 | `1` `2` `3`     | Overview, full page, pictures                       |

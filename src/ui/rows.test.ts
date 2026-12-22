@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 import type { PageEvent } from '../events.ts'
-import { toRows, toScale } from './rows.ts'
+import { findSame, type Row, toRows, toScale } from './rows.ts'
 
 const shown = (at: number, text: string): { event: PageEvent } => ({
   event: { kind: 'shown', at, isFromHtml: false, thing: { id: 0, tag: 'p', selector: 'p', text } },
@@ -24,4 +24,14 @@ test('says when a request failed', () => {
 test('rounds the time span up to a full step', () => {
   expect(toScale(toRows([shown(903, 'A')]))).toEqual({ step: 200, span: 1000 })
   expect(toScale([])).toEqual({ step: 20, span: 100 })
+})
+
+test('finds a row again after the code changed', () => {
+  const row = (term: string, label: string) => ({ term, label, moves: {} }) as Row
+  const kept = row('WAAPI', '“A” and “B”')
+  const other = row('WAAPI', '“C”')
+  expect(findSame([row('WAAPI', '“A”, “B” and 2 more'), kept], kept)).toBe(1)
+  expect(findSame([other, row('WAAPI', '“A”, “B” and 2 more')], kept)).toBe(1)
+  expect(findSame([other, row('Transition', '“A”')], kept)).toBe(1)
+  expect(findSame([other], kept)).toBe(-1)
 })

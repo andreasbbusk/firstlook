@@ -22,7 +22,6 @@ export type Recording = Film & {
   /** When there was first anything to see. */
   firstAt: number
   span: number
-  step: number
 }
 
 /** What a recording is made of. */
@@ -95,7 +94,7 @@ function toRecording(source: Source): Recording {
     motions,
     heldBack: holding ?? undefined,
     firstAt: events.find(({ kind }) => kind === 'first')?.at ?? 0,
-    ...toScale(rows),
+    span: toScale(rows).span,
   }
 }
 

@@ -23,12 +23,7 @@ export const TOGETHER = 50
 
 /** What decided when the page was there, one sentence each. */
 export function describeNormal(events: PageEvent[], moves: Row[] = []) {
-  return [
-    ...describeLoad(events, moves),
-    ...describeFailed(events),
-    ...describeBlocked(events),
-    ...(isHalfFinished(events) ? [] : describeNext(events)),
-  ]
+  return [...describeLoad(events, moves), ...describeFailed(events), ...describeBlocked(events)]
 }
 
 /** Why there is nothing to show, and what to do about it. */
@@ -101,15 +96,13 @@ function describeLoad(events: PageEvent[], moves: Row[]) {
   if (!isHalfFinished(events)) {
     const reasons = [
       ...explainBlank(events, first.at),
-      ...(jump
-        ? [`A layout shift came at ${formatTime(jump.at)}, after LCP.`, jump.what, jump.why]
-        : []),
+      ...(jump ? [`${jump.what} at ${formatTime(jump.at)}, after LCP.`, jump.why] : []),
     ]
     return reasons.length ? reasons : ['Nothing held LCP back.']
   }
   return [
     ...explainWait(events, main, moves),
-    ...(jump ? [`A layout shift came at ${formatTime(jump.at)}.`, jump.what, jump.why] : []),
+    ...(jump ? [`${jump.what} at ${formatTime(jump.at)}.`] : []),
   ]
 }
 
@@ -123,12 +116,13 @@ export function findJump(events: PageEvent[], firstAt: number) {
     .toSorted((a, b) => measure(b) - measure(a))
   if (!biggest) return undefined
   const { at } = biggest
+  const [name, distance] = describeMove(biggest)
   const pushers = events.flatMap((event) =>
     event.kind === 'shown' && isPusher(event.at, at, firstAt) ? [nameThing(event.thing)] : [],
   )
   return {
     at,
-    what: `${describeMove(biggest).filter(Boolean).join(' moved ')}.`,
+    what: `${name} moved${distance && ` ${distance}`}`,
     why: explainPush(list(pushers)),
   }
 }
@@ -199,10 +193,7 @@ export function explainWait(
   const reads = events.filter((event) => event.kind === 'read').filter(({ at }) => at <= addedAt)
   const sentences = [
     ...(answered
-      ? [
-          `LCP probably waited for ${nameUrl(answered)}.`,
-          `${name} came right after it answered. Delay it to be sure.`,
-        ]
+      ? [`LCP probably waited for ${nameUrl(answered)}.`, `${name} came right after it answered.`]
       : ['LCP waited for your JavaScript.', `${name} was not in the HTML.`]),
     ...explainQueue(events, answered),
   ]
@@ -281,11 +272,6 @@ function describeEnd(events: PageEvent[]) {
   )
   return [`The page was done after ${formatTime(end)}.`, 'Your browser reported no LCP.']
 }
-
-const describeNext = (events: PageEvent[]) =>
-  events.some((event) => event.kind === 'request' && canHoldBack(event.url))
-    ? ['Pick a request to see what waits for it.']
-    : []
 
 export function describeDelay(url: string, delay: number, { events, missing }: Comparison) {
   const first = events.find(({ event }) => event.kind === 'first')

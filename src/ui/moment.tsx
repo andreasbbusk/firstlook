@@ -19,13 +19,14 @@ export function Moment({ recording, row }: { recording: Recording; row: Row }) {
   const text = [describeRow(row), ...facts.map((fact) => fact.join(': ')), ...notes].join('\n')
   return (
     <div className="pb-3 wrap-anywhere">
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-1">
         <h2 className="min-w-0 flex-1 text-lg leading-tight font-bold tracking-[-0.015em] text-balance">
           <span className={`block pb-1 text-xs tracking-normal ${KINDS[row.kind].text}`}>
             {row.term}
           </span>
           {row.label}
         </h2>
+        <CopyButton text={text} label="Copy" className={iconButton} isIcon />
         <button
           type="button"
           aria-label="Close"
@@ -46,7 +47,7 @@ export function Moment({ recording, row }: { recording: Recording; row: Row }) {
           <Fact key={name} name={name} value={value} />
         ))}
       </dl>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2 empty:hidden">
         {row.moves && row.end > row.start && (
           <RepeatButton
             row={row}
@@ -56,7 +57,6 @@ export function Moment({ recording, row }: { recording: Recording; row: Row }) {
         )}
         {check && check !== recording.heldBack && <DelayButton url={check} />}
         {row.url && <LetThrough url={row.url} isBlocked={row.blocked !== undefined} />}
-        <CopyButton text={text} label="Copy" />
       </div>
     </div>
   )

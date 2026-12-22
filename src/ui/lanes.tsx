@@ -14,7 +14,14 @@ export const COLUMNS =
 /** One line for everything that happened, with a rule between the tracks. */
 export const Lanes = memo(function Lanes({ recording }: { recording: Recording }) {
   const { rows, span, firstAt, finished, heldBack } = recording
-  const { filters, focus, selected, goTo } = usePick('filters', 'focus', 'selected', 'goTo')
+  const { filters, focus, selected, goTo, zoom } = usePick(
+    'filters',
+    'focus',
+    'selected',
+    'goTo',
+    'zoom',
+  )
+  const { from, to } = zoom ?? { from: 0, to: span }
   const groups = toGroups(rows, (row) => isWanted(row, filters, focus))
   return (
     <div
@@ -35,6 +42,8 @@ export const Lanes = memo(function Lanes({ recording }: { recording: Recording }
               key={index}
               row={rows[index]!}
               span={span}
+              from={from}
+              to={to}
               isHeld={heldBack !== undefined && rows[index]!.url === heldBack}
               isSelected={index === selected}
               isDisabled={!finished}
@@ -52,13 +61,16 @@ export const Lanes = memo(function Lanes({ recording }: { recording: Recording }
 type LaneProps = {
   row: Row
   span: number
+  /** What part of the load the timeline shows. */
+  from: number
+  to: number
   isHeld: boolean
   isSelected: boolean
   isDisabled: boolean
   onSelect: () => void
 }
 
-function Lane({ row, span, isHeld, isSelected, isDisabled, onSelect }: LaneProps) {
+function Lane({ row, span, from, to, isHeld, isSelected, isDisabled, onSelect }: LaneProps) {
   const { kind, term, label, outcome, start, end, moves } = row
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -69,9 +81,9 @@ function Lane({ row, span, isHeld, isSelected, isDisabled, onSelect }: LaneProps
       button.current.focus({ preventScroll: true })
     }
   }, [isSelected])
-  const place = (from: number, to: number) => ({
-    left: `${(from / span) * 100}%`,
-    width: `${((to - from) / span) * 100}%`,
+  const place = (left: number, right: number) => ({
+    left: `${((left - from) / (to - from)) * 100}%`,
+    width: `${((right - left) / (to - from)) * 100}%`,
   })
   const isEndless = kind === 'motion' && end === start
   const isBar = end > start || isEndless
@@ -93,7 +105,7 @@ function Lane({ row, span, isHeld, isSelected, isDisabled, onSelect }: LaneProps
           </span>{' '}
           <span className="truncate">{label}</span>
         </span>
-        <span aria-hidden className="relative h-2">
+        <span aria-hidden className="relative h-2 overflow-clip [overflow-clip-margin:0.25rem]">
           {moves && moves.delay > 0 && (
             <span
               className="absolute top-0.5 h-1 bg-motion/25"

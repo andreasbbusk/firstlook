@@ -47,7 +47,6 @@ test('shows what the page did per track, in order', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   const log = page.getByRole('group', { name: 'Timeline' })
   await expect(log).toContainText('Shift “Save” 18 px down', { timeout: 10_000 })
-  await expect(page.getByRole('complementary')).toContainText('Pick a request')
 
   await expect(log).not.toContainText('getElementById')
 
@@ -190,12 +189,43 @@ test('shows one track, a few of them, or one element', async ({ page }) => {
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
   await still.locator('#keyframes').click()
   await expect(rows.filter({ hasText: 'WAAPI' })).toHaveCount(0)
-  await rows.filter({ hasText: 'Keyframes “Keyframes”' }).click()
+  // Only one thing happened to it, so that is open already.
   await expect(answer).toContainText('Nameshow')
   await page.keyboard.press('Escape')
   await expect(answer).not.toContainText('Nameshow')
   await page.keyboard.press('Escape')
   await expect(rows).toHaveCount(all)
+})
+
+test('keeps the open row and the zoom when the page is recorded again', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/moving')
+  await page.getByLabel('Page to look at').press('Enter')
+  const row = page.getByRole('button', { name: 'Keyframes “Keyframes”' })
+  await row.click({ timeout: 10_000 })
+  const slider = page.getByRole('slider', { name: 'Moment' })
+  await expect(slider).toHaveAttribute('min', '0')
+  await page.keyboard.press('z')
+  await expect(slider).not.toHaveAttribute('min', '0')
+  const zoomed = await slider.getAttribute('min')
+
+  await page.keyboard.press('r')
+  await expect(row).toBeDisabled()
+  const details = page.getByRole('complementary')
+  await expect(details).toContainText('Nameshow')
+  await expect(row).toBeEnabled({ timeout: 10_000 })
+  await expect(row).toHaveAttribute('aria-pressed', 'true')
+  await expect(details).toContainText('Nameshow')
+  await expect(slider).toHaveAttribute('min', zoomed!)
+
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(slider).toHaveAttribute('min', '0')
+  await page.getByRole('group', { name: 'Timeline' }).hover()
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -200)
+  await page.keyboard.up('Control')
+  await expect.poll(async () => Number(await slider.getAttribute('min'))).toBeGreaterThan(0)
 })
 
 test('goes through the rows with the arrow keys, and plays the open one', async ({ page }) => {
@@ -330,6 +360,11 @@ test('blames a request that made another one wait, and says what jumped', async 
   await page.getByLabel('Page to look at').press('Enter')
   const answer = page.getByRole('complementary', { name: 'Explanation' })
   await expect(answer).toContainText('right after /api/list answered', { timeout: 10_000 })
+  await expect(answer).toContainText('“Loading” moved 64 px down')
+  await page
+    .getByRole('group', { name: 'Show' })
+    .getByRole('button', { name: 'Layout shift' })
+    .click()
   await expect(answer).toContainText('“You have 3 new messages today” probably pushed it')
 })
 

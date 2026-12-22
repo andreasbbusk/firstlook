@@ -80,9 +80,11 @@ export function usePlayback(
 
   /** One step back each time: from what was opened last to what was there first. */
   const goBack = () => {
-    const { time, focus, filters, view, isPicking, goTo, look, show } = useFirstlook.getState()
+    const { time, focus, filters, view, isPicking, zoom, goTo, look, show, zoomTo } =
+      useFirstlook.getState()
     if (isPicking) look({ isPicking: false })
     else if (time !== null) goTo(null)
+    else if (zoom) zoomTo(null)
     else if (view !== 'overview') show('overview')
     else if (focus) look({ focus: null })
     else if (filters.length) look({ filters: [] })

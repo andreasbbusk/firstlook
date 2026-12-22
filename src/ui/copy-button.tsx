@@ -2,9 +2,21 @@ import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { quietButton } from './buttons.ts'
 
-type CopyButtonProps = { text: string; label: string; className?: string; disabled?: boolean }
+type CopyButtonProps = {
+  text: string
+  label: string
+  className?: string
+  disabled?: boolean
+  isIcon?: boolean
+}
 
-export function CopyButton({ text, label, className = quietButton, disabled }: CopyButtonProps) {
+export function CopyButton({
+  text,
+  label,
+  className = quietButton,
+  disabled,
+  isIcon,
+}: CopyButtonProps) {
   /** When it was copied last, so copying again starts the wait over. */
   const [copiedAt, setCopiedAt] = useState(0)
   const isCopied = copiedAt > 0
@@ -28,7 +40,7 @@ export function CopyButton({ text, label, className = quietButton, disabled }: C
         <Check className={`${swap} ${isCopied ? '' : away}`} />
       </span>
       {/* Both labels keep their place, so the button next to this one does not move. */}
-      <span aria-live="polite" className="grid *:[grid-area:1/1]">
+      <span aria-live="polite" className={isIcon ? 'sr-only' : 'grid *:[grid-area:1/1]'}>
         <span className={isCopied ? 'invisible' : ''}>{label}</span>
         <span className={isCopied ? '' : 'invisible'}>Copied</span>
       </span>

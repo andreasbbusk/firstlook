@@ -30,6 +30,8 @@ export type Load = { events: PageEvent[] } & Film
 
 const NOTHING: Load = { events: [], stills: [], motions: [] }
 
+export type Range = { from: number; to: number }
+
 export type State = {
   view: View
   /** The address of the user's own server. Known once the page has started. */
@@ -79,13 +81,18 @@ export type State = {
   focus: Focus | null
   /** The next click on the page picks an element. */
   isPicking: boolean
+  /** The part of the time axis that fills the timeline. `null` is all of it. */
+  zoom: Range | null
+  /** The page loads again while a row was open. It opens again when the new results have it. */
+  isReturning: boolean
   playing: boolean
   /** Plays only this part, over and over. */
-  part: { from: number; to: number } | null
+  part: Range | null
 }
 
 type Actions = {
   look: (change: Partial<Pick<State, 'filters' | 'focus' | 'isPicking'>>) => void
+  zoomTo: (zoom: Range | null) => void
   show: (view: View) => void
   reload: () => void
   open: (path: string) => void
@@ -157,7 +164,6 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       holding: null,
       delayed: null,
       isWarmUp: !isBuilt(asked, visitor),
-      ...change,
       load: load + 1,
       finished: false,
       isDeveloping: false,
@@ -169,6 +175,9 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       isPicking: false,
       playing: false,
       part: null,
+      zoom: null,
+      isReturning: false,
+      ...change,
     }))
   }
 
@@ -199,10 +208,14 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     filters: [],
     focus: null,
     isPicking: false,
+    zoom: null,
+    isReturning: false,
     playing: false,
     part: null,
 
-    look: (change) => set({ ...change, selected: null, playing: false, part: null }),
+    look: (change) =>
+      set({ ...change, selected: null, isReturning: false, playing: false, part: null }),
+    zoomTo: (zoom) => set({ zoom }),
     show: (view) => {
       const { view: before, finished, holding } = get()
       if (view === before) return
@@ -210,7 +223,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       // The page gets another size here, which ends its recording. Half a load says nothing.
       if (!finished && (view === 'page' || before === 'page')) startLoad({ holding })
     },
-    reload: () => startLoad({}),
+    reload: () => startLoad({ zoom: get().zoom, isReturning: get().selected !== null }),
     open: (path) => startLoad({ asked: path, path, normal: NOTHING }),
     visitAs: (visitor, storage) => startLoad({ visitor, storage, normal: NOTHING }),
     delay: (url) => startLoad({ holding: url }),
@@ -224,6 +237,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       set({
         time,
         selected,
+        isReturning: false,
         playing: false,
         part: null,
       }),
@@ -262,6 +276,9 @@ export const useFirstlook = create<State & Actions>((set, get) => {
           status,
           cookies,
           time: null,
+          // The dev server also reloads the page, after a change in the code.
+          isReturning: !isOtherPage && (get().isReturning || get().selected !== null),
+          ...(isOtherPage && { zoom: null }),
           selected: null,
           focus: null,
           isPicking: false,
@@ -275,11 +292,12 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       }
     },
     endWarmUp: (ended) => {
-      const { load, isDeveloping, isWarmUp, asked, path, visitor, built, visit } = get()
+      const { load, isDeveloping, isWarmUp, asked, path, visitor, built, visit, isReturning } =
+        get()
       if (ended !== load || !isDeveloping || !isWarmUp) return
       const visits = [toVisit(asked, visitor), toVisit(path, visitor)]
       set({ built: [...new Set([...built, ...visits])] })
-      startLoad({ visit })
+      startLoad({ visit, isReturning })
     },
     settle: (load, answer) => {
       if (hasStarted || load !== get().load) return

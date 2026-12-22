@@ -44,13 +44,10 @@ function summarizeNetwork(rows: Row[]) {
     return before && last(before) >= COSTLY ? [{ row, before }] : []
   })
   const [worst] = queued.toSorted((a, b) => last(b.before) - last(a.before))
+  if (!worst) return [`${slowest.label} was the slowest, with ${formatTime(last(slowest))}.`]
   return [
-    worst
-      ? `${worst.row.label} waited ${formatTime(last(worst.before))} for ${worst.before.label}.`
-      : `No request waited long for another.`,
-    worst
-      ? 'If it doesn’t need that answer, send both at once.'
-      : `The slowest is ${slowest.label}, with ${formatTime(last(slowest))}.`,
+    `${worst.row.label} waited ${formatTime(last(worst.before))} for ${worst.before.label}.`,
+    'If it doesn’t need that answer, send both at once.',
   ]
 }
 
@@ -61,17 +58,14 @@ function summarizePaint(rows: Row[], firstAt: number) {
   const steps = late
     .map(({ start }) => start)
     .filter((start, index, all) => !index || start - all[index - 1]! >= STEP)
-  const isAll = (isFromHtml: boolean) => shown.every((row) => row.isFromHtml === isFromHtml)
   return [
     steps.length
       ? `Content was added in ${steps.length} ${steps.length === 1 ? 'step' : 'steps'} after FCP.`
       : 'Everything was in the DOM before FCP.',
     ...(steps.length ? [`At ${list(steps.map(formatTime), 4)}.`] : []),
-    isAll(false)
-      ? 'JavaScript added all of it, so nothing shows until it runs.'
-      : isAll(true)
-        ? 'All of it was in the HTML from your server.'
-        : `JavaScript added ${list(shown.filter((row) => !row.isFromHtml).map(({ label }) => label))}.`,
+    ...(shown.some(({ isFromHtml }) => isFromHtml)
+      ? []
+      : ['JavaScript added all of it, so nothing shows until it runs.']),
   ]
 }
 
@@ -79,7 +73,7 @@ function summarizeShifts(events: PageEvent[], firstAt: number) {
   const shifts = events.filter(({ kind }) => kind === 'shift')
   if (!shifts.length) return ['No layout shifts.']
   const jump = findJump(events, firstAt)
-  return jump ? [jump.what, jump.why] : ['Nothing moved far enough to notice after FCP.']
+  return jump ? [`${jump.what}.`, jump.why] : ['Nothing moved far enough to notice after FCP.']
 }
 
 /** CLS as browsers count it: the worst group of shifts less than 1 s apart, at most 5 s long. */

@@ -1,4 +1,4 @@
-import { Pause, Play, SquareMousePointer } from 'lucide-react'
+import { Pause, Play, SquareMousePointer, ZoomIn } from 'lucide-react'
 import { useRef } from 'react'
 import { barButton, iconButton, playButton } from './buttons.ts'
 import { toggleFilter } from './filter.ts'
@@ -13,19 +13,22 @@ const SPEEDS = [1, 0.25, 0.1]
 type ControlsProps = {
   playback: ReturnType<typeof usePlayback>
   status?: string
+  /** Zooms in on the open row, or out again. Missing when there is neither. */
+  onZoom?: () => void
 }
 
 /** Play, what to look at, and two tools. */
-export function Controls({ playback, status }: ControlsProps) {
+export function Controls({ playback, status, onZoom }: ControlsProps) {
   const { isPlaying, speed, setSpeed, canPlay, toggle, pause } = playback
   const isLive = useFirstlook(({ time }) => time === null)
-  const { goTo, look, filters, focus, isPicking, view } = usePick(
+  const { goTo, look, filters, focus, isPicking, view, zoom } = usePick(
     'goTo',
     'look',
     'filters',
     'focus',
     'isPicking',
     'view',
+    'zoom',
   )
   const play = useRef<HTMLButtonElement>(null)
   const PlayIcon = isPlaying ? Pause : Play
@@ -36,6 +39,7 @@ export function Controls({ playback, status }: ControlsProps) {
       hotkey: key,
       callback: () => look({ filters: toggleFilter(filters, value, false) }),
     })),
+    { hotkey: 'Z', callback: () => onZoom?.(), isOff: !onZoom || view !== 'overview' },
     { hotkey: 'I', callback: inspect, isOff: !canPlay || view !== 'overview' },
   ])
 
@@ -86,6 +90,19 @@ export function Controls({ playback, status }: ControlsProps) {
       >
         {speed}×
       </button>
+      {view !== 'page' && (
+        <button
+          type="button"
+          aria-label="Zoom in"
+          aria-pressed={zoom !== null}
+          disabled={!onZoom}
+          className={`${iconButton} aria-pressed:bg-ink aria-pressed:text-sheet`}
+          {...tip(zoom ? 'Show the whole load' : 'Zoom in on the open row. Or pinch.', 'Z')}
+          onClick={onZoom}
+        >
+          <ZoomIn aria-hidden className="size-4" />
+        </button>
+      )}
       {view !== 'page' && (
         <button
           type="button"

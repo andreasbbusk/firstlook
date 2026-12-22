@@ -22,10 +22,7 @@ test('suggests the request that answered right before', () => {
   const name = row({ start: 101, label: '“Ada”' })
   expect(explain(name, record(user, name))).toMatchObject({
     check: '/api/user',
-    facts: [
-      ['Added by', 'JavaScript'],
-      ['Right after', '/api/user'],
-    ],
+    facts: [['Right after', '/api/user']],
   })
   expect(explain(user, record(user, name)).facts).toContainEqual(['Then entered', '“Ada”'])
 })
