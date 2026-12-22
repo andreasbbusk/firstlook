@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { inkButton } from './buttons.ts'
 import { Details } from './details.tsx'
 import { useRecording } from './recording.ts'
+import { Logo } from './logo.tsx'
 import { Share } from './share.tsx'
 import { Stage } from './stage.tsx'
 import { useFirstlook } from './store.ts'
@@ -20,7 +21,10 @@ export function App() {
   return (
     <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)_minmax(0,46dvh)] bg-surround text-sm text-ink">
       <header className="flex flex-wrap items-center gap-3 px-5 py-3">
-        <h1 className="mr-2 text-xl font-bold tracking-tight">firstlook</h1>
+        <h1 className="mr-2 flex items-center gap-2 text-xl font-bold tracking-tight">
+          <Logo progress={moment === null ? undefined : moment / recording.span} />
+          firstlook
+        </h1>
         <AddressField key={asked} path={asked} />
         <Visitor />
         <Share recording={recording} />
