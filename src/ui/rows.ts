@@ -1,5 +1,5 @@
 import type { Compared, Effect } from './compare.ts'
-import { describeMove, formatTime, list, nameThing } from './words.ts'
+import { describeMove, formatTime, list, nameThing, nameUrl } from './words.ts'
 
 export type Row = {
   kind: 'request' | 'shown' | 'shift' | 'first' | 'main'
@@ -37,7 +37,7 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
         ...base,
         kind: 'request',
         end: event.at + event.duration,
-        label: `${event.url} ${outcome} ${formatTime(event.duration)}`,
+        label: `${nameUrl(event.url)} ${outcome} ${formatTime(event.duration)}`,
         detail: event.url,
         url: event.url,
       })

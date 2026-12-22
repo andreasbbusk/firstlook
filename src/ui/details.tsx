@@ -4,7 +4,7 @@ import type { Recording } from './recording.ts'
 import type { Row } from './rows.ts'
 import { DELAY, useFirstlook } from './store.ts'
 import { findSuspect, isHalfFinished } from './verdict.ts'
-import { formatTime } from './words.ts'
+import { formatTime, nameUrl } from './words.ts'
 
 /** The answer for the whole page, or what one moment means while the user looks at it. */
 export function Details({ recording, row }: { recording: Recording; row?: Row }) {
@@ -65,7 +65,7 @@ function Moment({ recording, row }: { recording: Recording; row: Row }) {
           )}
           {row.detail && (
             <>
-              <dt>In your code</dt>
+              <dt>{row.url ? 'Full address' : 'In your code'}</dt>
               <dd className="wrap-anywhere select-all">{row.detail}</dd>
             </>
           )}
@@ -83,7 +83,7 @@ function HoldBack({ url }: { url: string }) {
       className="mt-4 rounded-md bg-request px-3.5 py-1.5 text-left font-medium wrap-anywhere text-white hover:bg-request/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-request"
       onClick={() => delay(url)}
     >
-      Hold {url} back for {formatTime(DELAY)}
+      Hold {nameUrl(url)} back for {formatTime(DELAY)}
     </button>
   )
 }

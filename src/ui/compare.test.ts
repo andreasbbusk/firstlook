@@ -31,14 +31,14 @@ test('tells what waited from what did not', () => {
   )
   expect(comparison.events.map(({ effect }) => effect)).toEqual(['same', 'same', 'late', 'late'])
   expect(describeDelay('/api/user', 1000, comparison).join(' ')).toBe(
-    'When /api/user is 1.0 s late, so are “Ada” and /api/messages.',
+    '“Ada” and 1 more wait for /api/user. When it was 1.0 s late, so were “Ada” and /api/messages.',
   )
 })
 
 test('mentions what only a slow load shows, and what never came', () => {
   const comparison = compare([shown(60, 'Ada')], [shown(20, 'Please wait')], '/api/user', 1000)
   expect(describeDelay('/api/user', 1000, comparison).join(' ')).toBe(
-    'Nothing else is late when /api/user is 1.0 s late. This time the page also showed “Please wait”. It never showed “Ada”.',
+    'Nothing waits for /api/user. It was 1.0 s late, and everything else came as usual. This time the page also showed “Please wait”. It never showed “Ada”.',
   )
 })
 

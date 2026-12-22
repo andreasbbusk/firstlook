@@ -64,7 +64,7 @@ test('shows what waits for a request', async ({ page }) => {
   await page.getByRole('button', { name: 'Hold /api/user back' }).click()
   const answer = page.getByRole('complementary', { name: 'Explanation' })
   await page.mouse.move(0, 0)
-  await expect(answer).toContainText('When /api/user is 1.0 s late, so are', { timeout: 10_000 })
+  await expect(answer).toContainText('wait for /api/user', { timeout: 10_000 })
   await expect(answer).toContainText('“Ada”, “3 new messages”')
   await expect(page.getByText('Held back', { exact: true })).toBeVisible()
 
@@ -157,7 +157,7 @@ test('works with a backend on another port', async ({ page, context }) => {
   const me = `localhost:${apiPort}/me`
   await page.getByRole('button', { name: `${me} took` }).click({ timeout: 10_000 })
   await page.getByRole('button', { name: `Hold ${me} back` }).click()
-  await expect(page.getByRole('complementary')).toContainText(`When ${me} is 1.0 s late, so`, {
+  await expect(page.getByRole('complementary')).toContainText(`waits for ${me}`, {
     timeout: 10_000,
   })
   await expect(page.getByRole('complementary')).toContainText('“Hello Ada”')

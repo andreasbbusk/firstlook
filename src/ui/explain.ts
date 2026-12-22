@@ -2,7 +2,7 @@ import type { Recording } from './recording.ts'
 import type { Row } from './rows.ts'
 import { DELAY } from './store.ts'
 import { explainWait, findSuspect } from './verdict.ts'
-import { canHoldBack, formatTime } from './words.ts'
+import { canHoldBack, formatTime, nameUrl } from './words.ts'
 
 /** Two things this close together probably belong together. A hint, never proof. */
 const TOGETHER = 50
@@ -35,7 +35,7 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
       meaning: 'The page asked for data and had to wait for the answer.',
       clues: [
         ...(cause
-          ? [`It started right after ${cause} answered, so one may wait for the other.`]
+          ? [`It started right after ${nameUrl(cause)} answered, so one may wait for the other.`]
           : []),
         ...(next ? [`${next.label} appeared right after the answer.`] : []),
         ...(isOwn ? [] : ['It goes to another server, so it can’t be held back from here.']),
@@ -49,7 +49,7 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
         ? 'It was in the HTML from your server, so it can show before any JavaScript runs.'
         : 'JavaScript added it, so it could only come after your code had loaded and run.',
       clues: [
-        ...(cause ? [`${cause} answered right before.`] : []),
+        ...(cause ? [`${nameUrl(cause)} answered right before.`] : []),
         ...(row.start < firstAt
           ? [`The browser drew nothing until ${formatTime(firstAt)}, so nobody saw it before that.`]
           : []),
@@ -100,10 +100,12 @@ function explainEffect({ effect, normalStart = 0, url }: Row, { heldBack }: Reco
   if (!heldBack) return []
   if (url === heldBack) return [`This is the one held back for ${formatTime(DELAY)}.`]
   if (effect === 'late') {
-    return [`It waited for ${heldBack}. Normally it comes after ${formatTime(normalStart)}.`]
+    return [
+      `It waited for ${nameUrl(heldBack)}. Normally it comes after ${formatTime(normalStart)}.`,
+    ]
   }
   if (effect === 'new') return [`It did not happen in the normal load.`]
-  return [`It did not wait for ${heldBack}.`]
+  return [`It did not wait for ${nameUrl(heldBack)}.`]
 }
 
 function findAnswerBefore(row: Row, rows: Row[]) {
