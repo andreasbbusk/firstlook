@@ -17,7 +17,7 @@ test('says when a request failed', () => {
     start: 10,
     end: 50.4,
     label: '/api',
-    outcome: 'failed with 500 after 40 ms',
+    outcome: '500 after 40 ms',
   })
 })
 

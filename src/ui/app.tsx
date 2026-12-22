@@ -14,12 +14,21 @@ import { Views } from './views.tsx'
 
 export function App() {
   const recording = useRecording()
-  const { view, finished, time, selected } = usePick('view', 'finished', 'time', 'selected')
+  const { view, finished, time, selected, playing } = usePick(
+    'view',
+    'finished',
+    'time',
+    'selected',
+    'playing',
+  )
   /** The row under the pointer or keyboard focus. It wins until the user moves on. */
   const [peeked, setPeeked] = useState<number | null>(null)
 
-  const row = finished ? recording.rows[peeked ?? selected ?? -1] : undefined
-  const moment = row ? toMoment(row, recording.firstAt) : time
+  // Nothing is outlined while it plays, because the outline would cover what moves.
+  const canPoint = finished && !playing
+  const peek = canPoint ? recording.rows[peeked ?? -1] : undefined
+  const row = peek ?? (canPoint ? recording.rows[selected ?? -1] : undefined)
+  const moment = peek ? toMoment(peek, recording.firstAt) : time
 
   return (
     <div className="flex h-dvh flex-col bg-field text-sm text-ink">

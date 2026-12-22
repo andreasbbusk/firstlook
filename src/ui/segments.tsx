@@ -1,5 +1,5 @@
 import { type ReactNode, useId, useState } from 'react'
-import type { tip } from './tooltip.tsx'
+import type { tip } from './hotkeys.ts'
 
 type SegmentsProps<Value> = {
   label: string

@@ -10,6 +10,8 @@ import type {
   RecorderMessage,
 } from '../events.ts'
 
+import type { Filter, Focus } from './filter.ts'
+
 export const DELAY = 1000
 /** A page that does not say it is quiet counts as finished when nothing happened for this long. */
 const QUIET = 1500
@@ -71,9 +73,22 @@ export type State = {
   rate: number
   /** The row the user picked. */
   selected: number | null
+  /** What to look at, out of everything that happened. Empty means all of it. */
+  filters: Filter[]
+  /** Only what happened to this element. */
+  focus: Focus | null
+  /** The next click on the page picks an element. */
+  isPicking: boolean
+  /** The timeline has a line for everything. */
+  isTall: boolean
+  playing: boolean
+  /** Plays only this part, over and over. */
+  part: { from: number; to: number } | null
 }
 
 type Actions = {
+  look: (change: Partial<Pick<State, 'filters' | 'focus' | 'isPicking'>>) => void
+  toggleTall: () => void
   show: (view: View) => void
   reload: () => void
   open: (path: string) => void
@@ -82,6 +97,7 @@ type Actions = {
   /** Lets an address through, or blocks it again. */
   toggleAllowed: (address: string) => void
   goTo: (time: number | null, selected?: number | null) => void
+  playPart: (from: number, to: number) => void
   receive: (message: RecorderMessage) => void
   /** The server has nothing left to build for this load. */
   endWarmUp: (load: number) => void
@@ -151,6 +167,11 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       missed: null,
       time: null,
       selected: null,
+      // Another load numbers its elements again.
+      focus: null,
+      isPicking: false,
+      playing: false,
+      part: null,
     }))
   }
 
@@ -178,11 +199,24 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     time: null,
     rate: 0,
     selected: null,
+    filters: [],
+    focus: null,
+    isPicking: false,
+    isTall: false,
+    playing: false,
+    part: null,
 
+    look: (change) => set({ ...change, selected: null, playing: false, part: null }),
+    toggleTall: () => {
+      const { isTall, finished, view, holding } = get()
+      set({ isTall: !isTall })
+      // As when the view changes: the page gets another size, which ends its recording.
+      if (!finished && view === 'page') startLoad({ holding })
+    },
     show: (view) => {
       const { view: before, finished, holding } = get()
       if (view === before) return
-      set({ view, ...(view === 'pictures' && { time: null, selected: null }) })
+      set({ view, ...(view === 'pictures' && { time: null, selected: null, playing: false }) })
       // The page gets another size here, which ends its recording. Half a load says nothing.
       if (!finished && (view === 'page' || before === 'page')) startLoad({ holding })
     },
@@ -195,7 +229,8 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       const isAllowed = others.length < get().allowed.length
       startLoad({ allowed: isAllowed ? others : [...others, address] })
     },
-    goTo: (time, selected = null) => set({ time, selected }),
+    goTo: (time, selected = null) => set({ time, selected, playing: false, part: null }),
+    playPart: (from, to) => set({ time: from, playing: true, part: { from, to } }),
 
     receive: (message) => {
       // The page that was there before can still have something to say.
@@ -231,6 +266,10 @@ export const useFirstlook = create<State & Actions>((set, get) => {
           cookies,
           time: null,
           selected: null,
+          focus: null,
+          isPicking: false,
+          playing: false,
+          part: null,
           missed: null,
           finished: false,
           isDeveloping: false,

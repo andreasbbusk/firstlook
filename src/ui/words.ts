@@ -2,37 +2,23 @@ import type { PageEvent, Thing } from '../events.ts'
 
 const TEXT_LIMIT = 36
 
-const NAMES: Record<string, string> = {
-  img: 'An image',
-  picture: 'An image',
-  svg: 'An icon',
-  canvas: 'A drawing',
-  video: 'A video',
-  iframe: 'An embedded page',
-  button: 'A button',
-  a: 'A link',
-  input: 'A form field',
-  textarea: 'A form field',
-  select: 'A form field',
-  ul: 'A list',
-  ol: 'A list',
-  li: 'A list item',
-  table: 'A table',
-}
-
 export const NOTHING_YET = 'An empty page'
 
-/** Names something the way a person would point at it: by the words on it, or by what it is. */
-export function nameThing({ tag, text }: Pick<Thing, 'tag' | 'text'>) {
+/** Names an element by the words on it, or else the way the code and DevTools do. */
+export function nameThing({
+  tag,
+  text,
+  selector,
+}: Omit<Thing, 'id' | 'selector'> & { selector?: string }) {
   if (tag === 'body' || tag === 'html') return text ? 'The page' : NOTHING_YET
-  if (!text) return NAMES[tag] ?? 'An empty box'
+  if (!text) return selector || `<${tag}>`
   if (text.length <= TEXT_LIMIT) return `“${text}”`
   const cut = text.slice(0, TEXT_LIMIT)
   const lastSpace = cut.lastIndexOf(' ')
   return `“${cut.slice(0, lastSpace > TEXT_LIMIT / 2 ? lastSpace : TEXT_LIMIT)}…”`
 }
 
-/** What moved, and where it went. */
+/** What moved, and how far. */
 export function describeMove({
   moved,
 }: Extract<PageEvent, { kind: 'shift' }>): [name: string, outcome: string] {
@@ -40,7 +26,7 @@ export function describeMove({
   const isClear = ({ tag, text }: Thing) => text !== '' && tag !== 'body' && tag !== 'html'
   const thing =
     moved.find((one) => isClear(one) && (one.x || one.y)) ?? moved.find(isClear) ?? moved[0]
-  if (!thing) return ['Something', 'moved']
+  if (!thing) return ['Something', '']
   const { x, y } = thing
   const [distance, direction] =
     Math.abs(y) >= Math.abs(x) ? [y, y > 0 ? 'down' : 'up'] : [x, x > 0 ? 'right' : 'left']
@@ -48,8 +34,8 @@ export function describeMove({
   const subject = nameThing(thing) + (others > 0 ? ` and ${others} more` : '')
   // The page itself also shrinks and grows, so its own position says little about what moved.
   return distance && isClear(thing)
-    ? [subject, `moved ${direction} ${Math.abs(distance)} px`]
-    : [subject, 'moved']
+    ? [subject, `${Math.abs(distance)} px ${direction}`]
+    : [subject, '']
 }
 
 /** "A, B and 2 more" */
@@ -63,9 +49,12 @@ export function list(names: string[], limit = 2) {
 }
 
 export const formatTime = (ms: number) =>
-  ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`
+  Math.round(ms) < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`
 
-/** Another server's requests do not pass through firstlook, so they cannot be held back. */
+/** A layout shift score, with enough digits to tell a small one from none. */
+export const formatScore = (score: number) => score.toFixed(score > 0 && score < 0.01 ? 4 : 2)
+
+/** Another server's requests do not pass through firstlook, so they cannot be delayed. */
 export const canHoldBack = (url: string) => !/^\w+:\/\//.test(url)
 
 /** An address as short as it can be while a developer still recognises it. */

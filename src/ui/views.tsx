@@ -1,9 +1,8 @@
 import { Images, Maximize, PanelsTopLeft } from 'lucide-react'
 import { memo } from 'react'
-import { useKeys } from './keyboard.ts'
 import { Segments } from './segments.tsx'
 import { usePick } from './store.ts'
-import { tip } from './tooltip.tsx'
+import { tip, useKeys } from './hotkeys.ts'
 
 const VIEWS = [
   {
@@ -26,10 +25,7 @@ const VIEWS = [
 export const Views = memo(function Views() {
   const { view, show } = usePick('view', 'show')
 
-  useKeys(({ key }) => {
-    const next = VIEWS.find((one) => one.key === key)
-    if (next) show(next.value)
-  })
+  useKeys(VIEWS.map(({ key, value }) => ({ hotkey: key, callback: () => show(value) })))
 
   return (
     <Segments
@@ -39,7 +35,7 @@ export const Views = memo(function Views() {
       options={VIEWS.map(({ value, name, text, key, Icon }) => ({
         value,
         name,
-        hint: tip(text, { label: key, shortcut: key }),
+        hint: tip(text, key),
         label: (
           <>
             <Icon aria-hidden className="size-3.5" />

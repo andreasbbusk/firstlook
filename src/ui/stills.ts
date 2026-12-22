@@ -44,7 +44,7 @@ export function toPictures({ rows, ...moments }: Moments & Pick<Recording, 'rows
 
   const pictures: Picture[] = [{ at: 0, changes: ['A blank screen'] }]
   const seen = rows
-    .filter(({ kind }) => kind !== 'request')
+    .filter(({ kind }) => kind !== 'request' && kind !== 'motion')
     .map((row) => ({ at: toMoment(row, firstAt), change: describeRow(row) }))
     .toSorted((a, b) => a.at - b.at)
   for (const { at, change } of seen) {

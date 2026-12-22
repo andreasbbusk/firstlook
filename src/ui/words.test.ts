@@ -8,8 +8,8 @@ test('names things by their words, or by what they are', () => {
   expect(nameThing(thing('p', 'QUIBBLE trivia uden nåde Sæson 4 Fem quizzer'))).toBe(
     '“QUIBBLE trivia uden nåde Sæson 4…”',
   )
-  expect(nameThing(thing('img'))).toBe('An image')
-  expect(nameThing(thing('span'))).toBe('An empty box')
+  expect(nameThing({ tag: 'img', text: '', selector: 'img.hero' })).toBe('img.hero')
+  expect(nameThing({ tag: 'span', text: '' })).toBe('<span>')
   expect(nameThing(thing('body', 'Everything'))).toBe('The page')
 })
 
@@ -19,15 +19,15 @@ test('says how far something moved', () => {
     { ...thing('span'), x: 0, y: 12 },
     { ...thing('p', 'Sæson 4'), x: 2, y: -12 },
   ]
-  expect(describeMove({ kind: 'shift', at: 0, moved })).toEqual([
+  expect(describeMove({ kind: 'shift', at: 0, score: 0, moved })).toEqual([
     '“Sæson 4” and 2 more',
-    'moved up 12 px',
+    '12 px up',
   ])
 })
 
 test('does not trust how far the page itself moved', () => {
   const moved = [{ ...thing('body', 'Everything'), x: 0, y: -13 }]
-  expect(describeMove({ kind: 'shift', at: 0, moved })).toEqual(['The page', 'moved'])
+  expect(describeMove({ kind: 'shift', at: 0, score: 0, moved })).toEqual(['The page', ''])
 })
 
 test('lists names', () => {

@@ -72,7 +72,7 @@ function joinShifts(events: PageEvent[]) {
         x: thing.x + event.moved[index]!.x,
         y: thing.y + event.moved[index]!.y,
       }))
-      joined[last.index] = { ...before, moved }
+      joined[last.index] = { ...before, score: before.score + event.score, moved }
       last.at = event.at
     } else {
       last = { index: joined.length, at: event.at }

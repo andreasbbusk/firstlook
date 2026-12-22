@@ -7,6 +7,7 @@ import { findStill } from './stills.ts'
 
 const row = (change: Partial<Row>): Row => ({
   kind: 'shown',
+  term: '',
   start: 0,
   end: change.start ?? 0,
   label: '',
@@ -21,9 +22,12 @@ test('suggests the request that answered right before', () => {
   const name = row({ start: 101, label: '“Ada”' })
   expect(explain(name, record(user, name))).toMatchObject({
     check: '/api/user',
-    meaning: 'JavaScript added it, right after /api/user answered.',
+    facts: [
+      ['Added by', 'JavaScript'],
+      ['Right after', '/api/user'],
+    ],
   })
-  expect(explain(user, record(user, name)).meaning).toBe('“Ada” appeared right after the answer.')
+  expect(explain(user, record(user, name)).facts).toContainEqual(['Then entered', '“Ada”'])
 })
 
 test('never suggests holding back a request to another server', () => {
@@ -36,9 +40,9 @@ test('never suggests holding back a request to another server', () => {
 test('finds what pushed something away', () => {
   const banner = row({ start: 900, label: '“Late banner”' })
   const shift = row({ kind: 'shift', start: 904 })
-  expect(explain(shift, record(banner, shift)).clues[0]).toContain('“Late banner” probably')
-  expect(explain(shift, record(shift)).clues[0]).toContain('image without a set height')
-  expect(explain(row({ kind: 'shift', start: 10 }), record()).meaning).toContain('Nobody saw it')
+  expect(explain(shift, record(banner, shift)).notes[0]).toContain('“Late banner” probably')
+  expect(explain(shift, record(shift)).notes[0]).toContain('image without a set height')
+  expect(explain(row({ kind: 'shift', start: 10 }), record()).notes[0]).toContain('Nobody saw it')
 })
 
 test('shows a blank screen until the browser draws', () => {
@@ -79,6 +83,6 @@ test('tells that the page asked twice at once', () => {
   const later = row({ kind: 'request', start: 700, end: 800, url: '/api/user' })
   const recording = record(one, twin, later)
   const count = (some: Row) =>
-    explain(some, recording).clues.filter((clue) => clue.includes('already asked')).length
+    explain(some, recording).notes.filter((note) => note.includes('already sent')).length
   expect([one, twin, later].map(count)).toEqual([0, 1, 0])
 })

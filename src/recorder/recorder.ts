@@ -11,6 +11,7 @@ import {
 import { createFilm } from './film.ts'
 
 type LayoutShift = PerformanceEntry & {
+  value: number
   sources: { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[]
 }
 
@@ -76,7 +77,12 @@ if (uiOrigin && window.parent !== window) {
     }, wait)
   }
 
-  const film = createFilm({ getId: (element) => ids.get(element), toId, signal: stop.signal })
+  const film = createFilm({
+    getId: (element) => ids.get(element),
+    toId,
+    describe,
+    signal: stop.signal,
+  })
 
   const recordAdded = (records: MutationRecord[], isFromHtml: boolean) => {
     const at = performance.now()
@@ -141,6 +147,7 @@ if (uiOrigin && window.parent !== window) {
       (list.getEntries() as LayoutShift[]).map((entry) => ({
         kind: 'shift',
         at: entry.startTime,
+        score: entry.value,
         moved: entry.sources.flatMap(({ node, previousRect, currentRect }) => {
           const element = node instanceof Element ? node : node?.parentElement
           if (!element) return []
@@ -230,8 +237,13 @@ function toMain(element: Element, at: number): PageEvent {
   let current: Element | null = element
   while (current && !origins.has(current)) current = current.parentElement
   const origin = current && origins.get(current)
+  const within: number[] = []
+  for (let one: Element | null = element; one; one = one.parentElement) {
+    const id = ids.get(one)
+    if (id !== undefined) within.push(id)
+  }
   const { at: addedAt, isFromHtml } = origin ?? { at: 0, isFromHtml: true }
-  return { kind: 'main', at, thing: describe(element), addedAt, isFromHtml }
+  return { kind: 'main', at, thing: describe(element), addedAt, isFromHtml, within }
 }
 
 function toId(element: Element) {

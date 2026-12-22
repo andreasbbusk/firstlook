@@ -7,14 +7,6 @@ const GRACE = 300
 /** Between the tip and its control, and between the tip and the edge of the window. */
 const GAP = 8
 
-/** What a control does, for anyone who points at it, with the key that does the same. */
-export const tip = (text: string, key?: { label: string; shortcut: string }) => ({
-  'data-tip': text,
-  'aria-description': text,
-  'data-key': key?.label,
-  'aria-keyshortcuts': key?.shortcut,
-})
-
 /** The one tip on screen. It lies above everything, so the page and rounded bars can't cut it off. */
 export function Tooltip() {
   const panel = useRef<HTMLDivElement>(null)

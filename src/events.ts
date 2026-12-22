@@ -25,12 +25,25 @@ export type PageEvent =
     }
   /** `isFromHtml` tells what the server sent from what JavaScript added. */
   | { kind: 'shown'; at: number; thing: Thing; isFromHtml: boolean }
-  /** `x` and `y` are how far each thing moved, in pixels. Both are 0 when that is unknown. */
-  | { kind: 'shift'; at: number; moved: (Thing & { x: number; y: number })[] }
+  /**
+   * `score` is what the browser adds to CLS. `x` and `y` are how far each thing moved, in pixels.
+   * Both are 0 when that is unknown.
+   */
+  | { kind: 'shift'; at: number; score: number; moved: (Thing & { x: number; y: number })[] }
   /** The first moment there was anything to see. */
   | { kind: 'first'; at: number }
-  /** The largest text or image so far. `addedAt` is when it came into the page, seen or not. */
-  | { kind: 'main'; at: number; thing: Thing; addedAt: number; isFromHtml: boolean }
+  /**
+   * The largest text or image so far. `addedAt` is when it came into the page, seen or not, and
+   * `within` holds the numbers of the elements around it that have one.
+   */
+  | {
+      kind: 'main'
+      at: number
+      thing: Thing
+      addedAt: number
+      isFromHtml: boolean
+      within?: number[]
+    }
   /** The first time the page read this key from the browser's storage. */
   | { kind: 'read'; at: number; storage: 'session' | 'local'; key: string }
 
@@ -44,8 +57,24 @@ export type Still = {
   changes: { at: number; id: number; name: string; value: string | null }[]
 }
 
+/** How something moved, for people. The rest of a `Motion` is for drawing it again. */
+export type Look = {
+  /** `frames` is a script that writes a new style on every frame. */
+  source: 'animation' | 'transition' | 'script' | 'frames'
+  /** When it started to move, after its delay. */
+  from: number
+  /** `null` when it never stops. */
+  to: number | null
+  delay: number
+  duration: number
+  easing: string
+  changes: { property: string; values: string[] }[]
+}
+
 /** Something that moved. One from the page's own CSS has a `name`, others bring their keyframes. */
 export type Motion = {
+  thing?: Thing
+  look?: Look
   at: number
   /** When the page took it away again. */
   until?: number
@@ -84,6 +113,15 @@ export type DrawMessage = { source: 'firstlook' } & (
   | { type: 'draw'; still?: Still; motions: Motion[] }
   /** Go to this moment, and outline these things. `rate` is how fast time passes from there. */
   | { type: 'seek'; time: number; rate: number; ids: number[] }
+  /** Whether the next click picks an element. */
+  | { type: 'pick'; isPicking: boolean }
+)
+
+/** From a still to the interface: it can draw, or someone picked an element in it. */
+export type StillMessage = { source: 'firstlook' } & (
+  | { type: 'ready' }
+  /** The element's number, then those of what it lies in. */
+  | { type: 'picked'; ids: number[]; tag: string; text: string }
 )
 
 /** On an element in a still: the `id` of its `Thing`. */

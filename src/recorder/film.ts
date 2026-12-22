@@ -1,4 +1,5 @@
-import { type Film, type Motion, type Still, THING_ATTRIBUTE } from '../events.ts'
+import { type Film, type Motion, type Still, type Thing, THING_ATTRIBUTE } from '../events.ts'
+import { addStep, type Run, runToLook, toLook } from './look.ts'
 
 const STILL_LIMIT = 60
 /** Enough for several seconds of a busy animation. A page that never rests must stop somewhere. */
@@ -18,6 +19,7 @@ type FilmOptions = {
   /** The number of an element that already has one. */
   getId: (element: Element) => number | undefined
   toId: (element: Element) => number
+  describe: (element: Element) => Thing
   /** Aborted when the recording ends. */
   signal: AbortSignal
 }
@@ -26,11 +28,13 @@ type FilmOptions = {
  * Records what the page looks like: a copy whenever something appears, and in between only what
  * changes. That is cheap enough to follow every frame, so playback is as smooth as the page was.
  */
-export function createFilm({ getId, toId, signal }: FilmOptions) {
+export function createFilm({ getId, toId, describe, signal }: FilmOptions) {
   // Nothing in a document without a window loads, runs or plays.
   const inert = document.implementation.createHTMLDocument('')
   const copies: Copy[] = []
   const motions: Motion[] = []
+  /** What scripts move by hand. */
+  const runs = new Map<Element, Run[]>()
   let frame = 0
   let changeCount = 0
 
@@ -72,6 +76,11 @@ export function createFilm({ getId, toId, signal }: FilmOptions) {
       const id = mark(element)
       const name = attribute ?? ''
       const value = attribute ? element.getAttribute(attribute) : element.textContent
+      if (name === 'style') {
+        const own = runs.get(element) ?? []
+        if (!own.length) runs.set(element, own)
+        addStep(own, at, value ?? '')
+      }
       const last = latest.changes.at(-1)
       if (last?.id === id && last.name === name && last.at === at) last.value = value
       else changeCount = latest.changes.push({ at, id, name, value }) && changeCount + 1
@@ -91,9 +100,12 @@ export function createFilm({ getId, toId, signal }: FilmOptions) {
     if (!(effect instanceof KeyframeEffect) || !effect.target) return
     // Tied to scrolling instead of time, so it does not move while the page loads.
     if (animation?.timeline !== document.timeline) return
+    const at = performance.now()
     const motion: Motion = {
-      at: performance.now(),
+      at,
       id: mark(effect.target),
+      thing: describe(effect.target),
+      look: toLook(animation, at),
       keyframes: effect.getKeyframes(),
       timing: { ...effect.getTiming(), pseudoElement: effect.pseudoElement },
     }
@@ -125,7 +137,12 @@ export function createFilm({ getId, toId, signal }: FilmOptions) {
     'animationstart',
     ({ target, animationName: name, elapsedTime }) => {
       if (!(target instanceof Element) || motions.length >= MOTION_LIMIT) return
-      motions.push({ at: performance.now() - elapsedTime * 1000, id: mark(target), name })
+      const at = performance.now() - elapsedTime * 1000
+      const animation = target
+        .getAnimations()
+        .find((one) => one instanceof CSSAnimation && one.animationName === name)
+      const look = animation && toLook(animation, at)
+      motions.push({ at, id: mark(target), name, thing: describe(target), look })
     },
     { capture: true, signal },
   )
@@ -149,7 +166,14 @@ export function createFilm({ getId, toId, signal }: FilmOptions) {
         html: (copy.html ??= toHtml(copy.root, styles)),
         changes: copy.changes,
       }))
-      return { stills, motions }
+      const now = performance.now()
+      const byHand = [...runs].flatMap(([element, own]) =>
+        own.flatMap((run): Motion[] => {
+          const look = runToLook(run, now)
+          return look ? [{ at: run.from, id: mark(element), thing: describe(element), look }] : []
+        }),
+      )
+      return { stills, motions: [...motions, ...byHand] }
     },
   }
 }

@@ -1,4 +1,10 @@
-import { type DrawMessage, type Motion, type Still, THING_ATTRIBUTE } from '../events.ts'
+import {
+  type DrawMessage,
+  type Motion,
+  type Still,
+  type StillMessage,
+  THING_ATTRIBUTE,
+} from '../events.ts'
 
 const uiOrigin = document.currentScript?.dataset.ui
 
@@ -10,6 +16,8 @@ if (uiOrigin && window.parent !== window) {
   const frozen = new CSSStyleSheet()
   frozen.replaceSync(`
     *, ::before, ::after { animation-play-state: paused !important; transition: none !important; }
+    .firstlook-picking * { cursor: crosshair !important; }
+    .firstlook-pointed { outline: 2px dashed #e0218a !important; outline-offset: -2px !important; }
     .firstlook-outline { outline: 4px solid #e0218a !important; outline-offset: -4px !important; }
   `)
   document.adoptedStyleSheets = [frozen]
@@ -17,11 +25,50 @@ if (uiOrigin && window.parent !== window) {
   let show: ReturnType<typeof draw> | undefined
   window.addEventListener('message', ({ origin, data }: MessageEvent<DrawMessage>) => {
     if (origin !== uiOrigin || data?.source !== 'firstlook') return
-    if (data.type === 'draw') show = draw(data.still, data.motions)
+    if (data.type === 'pick') pick(data.isPicking)
+    else if (data.type === 'draw') show = draw(data.still, data.motions)
     else show?.(data)
   })
 
-  window.parent.postMessage({ source: 'firstlook', type: 'ready' }, uiOrigin)
+  const send = (message: StillMessage) => window.parent.postMessage(message, uiOrigin)
+
+  let isPicking = false
+  let pointed: Element | null = null
+  const point = (element: Element | null) => {
+    if (element === pointed) return
+    pointed?.classList.remove('firstlook-pointed')
+    pointed = element
+    pointed?.classList.add('firstlook-pointed')
+  }
+  function pick(isOn: boolean) {
+    isPicking = isOn
+    document.documentElement.classList.toggle('firstlook-picking', isOn)
+    if (!isOn) point(null)
+  }
+  /** The closest element that something happened to. */
+  const find = ({ target }: Event) =>
+    target instanceof Element ? target.closest(`body [${THING_ATTRIBUTE}]`) : null
+  document.addEventListener('pointerover', (event) => isPicking && point(find(event)))
+  document.addEventListener('pointerleave', () => point(null))
+  document.addEventListener(
+    'click',
+    (event) => {
+      // Nothing in a still may lead anywhere.
+      event.preventDefault()
+      event.stopPropagation()
+      const element = find(event)
+      if (!isPicking || !element) return
+      const ids: number[] = []
+      for (let one: Element | null = element; one; one = one.parentElement) {
+        if (one.hasAttribute(THING_ATTRIBUTE)) ids.push(Number(one.getAttribute(THING_ATTRIBUTE)))
+      }
+      const text = (element.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)
+      send({ source: 'firstlook', type: 'picked', ids, tag: element.localName, text })
+    },
+    true,
+  )
+
+  send({ source: 'firstlook', type: 'ready' })
 }
 
 /** Puts a still on the page. Returns how to go to a moment in it. */

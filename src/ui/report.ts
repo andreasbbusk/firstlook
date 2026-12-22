@@ -1,17 +1,29 @@
 import type { PageEvent } from '../events.ts'
+import { describeMoves } from './moves.ts'
+import type { Filter } from './filter.ts'
+import { toMetrics } from './metrics.ts'
 import type { Recording } from './recording.ts'
 import { describeRow } from './rows.ts'
 import { DELAY } from './store.ts'
+import { summarize } from './summary.ts'
 import { formatTime } from './words.ts'
 
+const TRACKS: Filter[] = ['network', 'paint', 'animation', 'shift']
+
 /** The recording as Markdown, to paste into an issue or hand to a coding agent. */
-export function toMarkdown({ path, answer, rows, events, heldBack }: Recording) {
+export function toMarkdown(recording: Recording) {
+  const { path, answer, rows, events, heldBack } = recording
   const timeline = rows.map((row) => {
     const { start, detail, url, effect, normalStart } = row
     const where = detail && !url ? ` (\`${detail}\`)` : ''
+    const how = row.moves
+      ? `. ${describeMoves(row.moves)
+          .map((fact) => fact.join(': '))
+          .join('; ')}`
+      : ''
     let change = effect === 'late' ? `, normally at ${formatTime(normalStart ?? 0)}` : ''
-    if (url && url === heldBack) change = ', held back on purpose'
-    return `- ${formatTime(start)}: ${describeRow(row)}${where}${change}`
+    if (url && url === heldBack) change = ', delayed on purpose'
+    return `- ${formatTime(start)}: ${describeRow(row)}${where}${how}${change}`
   })
   const reads = events
     .filter((event) => event.kind === 'read')
@@ -20,6 +32,12 @@ export function toMarkdown({ path, answer, rows, events, heldBack }: Recording) 
   return [
     `# How ${path} loads`,
     answer.join(' '),
+    toMetrics(recording)
+      .map(({ name, value }) => `${name}: ${value}`)
+      .join(', '),
+    ...(heldBack || recording.isEmpty
+      ? []
+      : [TRACKS.map((track) => `- ${summarize(recording, [track], null).join(' ')}`).join('\n')]),
     'Recorded by firstlook on a dev server. Times count from when the page started loading.',
     // Without this, a reader takes the added second for a slow server.
     ...(heldBack
@@ -33,9 +51,15 @@ export function toMarkdown({ path, answer, rows, events, heldBack }: Recording) 
 }
 
 /** The same for programs, with every event as it was recorded. */
-export function toJson({ path, answer, events, heldBack }: Recording) {
+export function toJson({ path, answer, events, motions, heldBack }: Recording) {
   return JSON.stringify(
-    { page: path, answer, heldBack, events: events satisfies PageEvent[] },
+    {
+      page: path,
+      answer,
+      heldBack,
+      events: events satisfies PageEvent[],
+      motions: motions.flatMap(({ look, thing, name }) => (look ? [{ name, thing, ...look }] : [])),
+    },
     null,
     2,
   )

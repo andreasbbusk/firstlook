@@ -1,5 +1,8 @@
-import { memo, useMemo } from 'react'
+import { Fragment, memo, useMemo } from 'react'
 import { Controls } from './controls.tsx'
+import { Filters } from './filters.tsx'
+import { isWanted } from './filter.ts'
+import { Lanes } from './lanes.tsx'
 import { Filmstrip } from './filmstrip.tsx'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
@@ -23,11 +26,11 @@ type PlayerProps = {
 /** Plays the load like a video, with the page itself as the time axis. */
 export function Player({ recording, time, isRow }: PlayerProps) {
   const { rows, span, finished, heldBack, isCompared, isEmpty, firstAt } = recording
-  const { view, normal, goTo } = usePick('view', 'normal', 'goTo')
+  const { view, normal, goTo, isTall } = usePick('view', 'normal', 'goTo', 'isTall')
   const end = Math.max(0, ...rows.map((row) => row.end))
   const pictures = useMemo(() => toPictures(recording), [recording])
   const canPlay = finished && !isEmpty
-  const playback = usePlayback(canPlay, end, pictures)
+  const playback = usePlayback(recording, canPlay, end, pictures)
   const normalMoments = useMemo(
     () => ({ ...normal, firstAt: normal.events.find(({ kind }) => kind === 'first')?.at ?? 0 }),
     [normal],
@@ -45,10 +48,12 @@ export function Player({ recording, time, isRow }: PlayerProps) {
       hidden={view === 'pictures'}
       className="relative z-20 rounded-t-2xl bg-sheet px-4 pb-2.5"
     >
-      <Controls playback={playback} status={isEmpty && !isFull ? undefined : recording.status}>
-        {isFull && current && (
-          <p className="min-w-0 truncate max-sm:hidden">{describeRow(current)}</p>
-        )}
+      <Controls
+        playback={playback}
+        status={isEmpty && !isFull ? undefined : recording.status}
+        note={isFull && !isTall && current ? describeRow(current) : undefined}
+      >
+        <Filters rows={rows} isDisabled={!canPlay} />
       </Controls>
 
       <div className="@container relative">
@@ -59,17 +64,20 @@ export function Player({ recording, time, isRow }: PlayerProps) {
           <div className={`grid gap-px bg-line ${isFull ? 'hidden' : ''}`}>
             {heldBack && <Filmstrip label="Normal" moments={normalMoments} span={span} />}
             <Filmstrip
-              label={heldBack && 'Held back'}
+              label={heldBack && 'Delayed'}
               moments={heldBack && !isCompared ? NOT_YET : recording}
               span={span}
             />
           </div>
-          <Marks recording={recording} />
+          {/* A strip to drag in, where the page itself is large enough to do without pictures. */}
+          {isTall && isFull && <div className="h-6 border-b border-line bg-sheet" />}
+          {isTall ? <Lanes recording={recording} /> : <Marks recording={recording} />}
         </div>
         {time !== null && (
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
+            // Not over the names in the large timeline, or half of them would be hard to read.
+            className={`pointer-events-none absolute inset-x-0 top-0 overflow-hidden rounded-lg ${isTall ? 'bottom-[36dvh] rounded-b-none' : 'bottom-0'}`}
           >
             <div className={`${glide} size-full bg-sheet/65`} style={moveTo(`${position}%`)} />
           </div>
@@ -97,7 +105,7 @@ export function Player({ recording, time, isRow }: PlayerProps) {
           max={span}
           step={1}
           value={time ?? end}
-          className="scrubber absolute inset-0 size-full cursor-ew-resize touch-none rounded-lg disabled:cursor-default"
+          className={`scrubber absolute inset-x-0 top-0 w-full ${isTall ? 'bottom-[36dvh] h-[calc(100%-36dvh)]' : 'h-full'} cursor-ew-resize touch-none rounded-lg disabled:cursor-default`}
           onChange={(event) => {
             playback.pause()
             goTo(Number(event.target.value))
@@ -111,23 +119,39 @@ export function Player({ recording, time, isRow }: PlayerProps) {
 
 /** What people could see on the first line, and the requests below it. */
 const Marks = memo(function Marks({ recording: { rows, span } }: { recording: Recording }) {
+  const { filters, focus } = usePick('filters', 'focus')
   const lines = toLines(rows)
-  // Always as high as three lines of requests, or the page above would change size with each load.
+  // Always as high as three lines of requests and five of motion, or the page above would change size with each load.
   return (
-    <div aria-hidden className="relative h-10 bg-sheet">
-      {rows.map(({ kind, start, end }, index) => {
-        const isRequest = kind === 'request'
+    <div aria-hidden className="relative h-16 bg-sheet">
+      {rows.map((row, index) => {
+        const { kind, start, end, moves } = row
+        if (!isWanted(row, filters, focus) || (kind === 'motion' && start === end)) return null
+        const isBar = kind === 'request' || kind === 'motion'
+        const isMotion = kind === 'motion'
+        const top = isMotion ? 39 + lines[index]! * 5 : 17 + lines[index]! * 7
         return (
-          <span
-            key={index}
-            className={`absolute forced-color-adjust-none ${KINDS[kind].mark} ${isRequest ? '' : '-translate-x-1/2'}`}
-            style={{
-              left: `${(start / span) * 100}%`,
-              top: isRequest ? 17 + lines[index]! * 7 : 5,
-              height: isRequest ? 5 : undefined,
-              width: isRequest ? `${((end - start) / span) * 100}%` : undefined,
-            }}
-          />
+          <Fragment key={index}>
+            {moves && moves.delay > 0 && (
+              <span
+                className={`absolute h-px bg-motion`}
+                style={{
+                  left: `${(Math.max(0, start - moves.delay) / span) * 100}%`,
+                  width: `${(Math.min(start, moves.delay) / span) * 100}%`,
+                  top: top + 1,
+                }}
+              />
+            )}
+            <span
+              className={`absolute forced-color-adjust-none ${KINDS[kind].mark} ${isBar ? '' : '-translate-x-1/2'}`}
+              style={{
+                left: `${(start / span) * 100}%`,
+                top: isBar ? top : 5,
+                height: isMotion ? 3 : isBar ? 5 : undefined,
+                width: isBar ? `${((end - start) / span) * 100}%` : undefined,
+              }}
+            />
+          </Fragment>
         )
       })}
     </div>
