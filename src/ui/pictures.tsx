@@ -20,7 +20,10 @@ export function Pictures({ recording }: { recording: Recording }) {
       className="absolute inset-0 z-10 overflow-y-auto bg-field px-4 pt-3 pb-6"
     >
       {pictures.length === 0 && (
-        <p className="text-2xl font-bold tracking-tight">{recording.answer[0]}</p>
+        <div className="max-w-xl">
+          <p className="text-2xl font-bold tracking-tight">{recording.answer[0]}</p>
+          <p className="mt-2">{recording.answer.slice(1).join(' ')}</p>
+        </div>
       )}
       <ol className="grid min-h-full grid-cols-[repeat(auto-fill,minmax(min(24rem,100%),1fr))] content-center gap-x-5 gap-y-10">
         {pictures.map(({ at, duration, changes }) => (

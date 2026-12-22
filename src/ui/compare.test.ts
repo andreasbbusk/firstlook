@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 import type { PageEvent } from '../events.ts'
-import { compare } from './compare.ts'
+import { compare, toTimeline } from './compare.ts'
 import { describeDelay, describeNormal, findSuspect, isHalfFinished } from './verdict.ts'
 
 const shown = (at: number, text: string): PageEvent => ({
@@ -97,4 +97,14 @@ test('mentions the request that answered before main content on a fast page too'
   const events = [first, request(110, '/api/messages', 60), main(172, 170)]
   expect(findSuspect(events)).toBe('/api/messages')
   expect(isHalfFinished(events)).toBe(false)
+})
+
+test('sees a slow push as one move', () => {
+  const thing = { id: 1, tag: 'p', selector: 'p', text: 'Text' }
+  const push = (at: number): PageEvent => ({ kind: 'shift', at, moved: [{ ...thing, x: 0, y: 4 }] })
+  const shifts = toTimeline([push(100), push(116), push(132), push(900)])
+  expect(shifts).toEqual([
+    { kind: 'shift', at: 100, moved: [{ ...thing, x: 0, y: 12 }] },
+    push(900),
+  ])
 })

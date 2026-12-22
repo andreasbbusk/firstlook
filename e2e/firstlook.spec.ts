@@ -1,5 +1,5 @@
 import { createServer as createHttpServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { type AddressInfo, connect } from 'node:net'
 import { expect, test } from '@playwright/test'
 import { demo, demoApi } from '../demo/server.ts'
 import { createServer } from '../src/server/server.ts'
@@ -128,6 +128,23 @@ test('shows every kind of movement where it was', async ({ page }) => {
   await slider.fill('800')
   await expect.poll(async () => Math.max(...(await opacities()))).toBeLessThan(0.7)
   for (const opacity of await opacities()) expect(opacity).toBeGreaterThan(0.3)
+})
+
+test('finishes a page that never rests, and still replays all of it', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/restless')
+  await page.getByLabel('Page to look at').press('Enter')
+  await expect(page.getByRole('button', { name: '“The end”' })).toBeEnabled({ timeout: 10_000 })
+  const log = page.getByRole('region', { name: 'What happened' })
+  await expect(log.getByRole('button', { name: '/api/user took' })).toHaveCount(3)
+  expect(await log.getByRole('listitem').count()).toBeLessThan(12)
+
+  const slider = page.getByRole('slider', { name: 'Moment' })
+  const clock = page.frameLocator('main iframe[title="A moment of your page"]').locator('#clock')
+  await slider.fill('900')
+  await expect.poll(async () => Number(await clock.textContent())).toBeGreaterThan(10)
+  await slider.fill('300')
+  await expect.poll(async () => Number(await clock.textContent())).toBeLessThan(8)
 })
 
 test('gives the page the whole window without loading it again', async ({ page }) => {
@@ -433,6 +450,71 @@ test('only opens pages in the app', async ({ request }) => {
   for (const path of ['//evil.example', '/\\evil.example', 'https://evil.example']) {
     expect((await open(path)).status()).toBe(403)
   }
+})
+
+test('keeps running when it is asked for nonsense', async ({ request }) => {
+  const ask = (host: string, path: string) =>
+    new Promise<string>((resolve, reject) => {
+      const socket = connect(port, '127.0.0.1', () =>
+        socket.write(`GET ${path} HTTP/1.1\r\nhost: ${host}\r\nconnection: close\r\n\r\n`),
+      )
+      socket.once('data', (answer) => resolve(answer.toString().split('\r\n')[0]!))
+      socket.on('error', reject)
+    })
+  expect(await ask(`localhost:${port}`, '//')).toContain('403')
+  expect(await ask(`a.localhost:${port}`, '//')).toContain('403')
+  expect(await ask('localhost:99999999', '/')).toContain('403')
+  expect(await ask(`localhost:${port}`, '/__firstlook/open?path=http://[')).toContain('403')
+  expect((await request.get(`http://localhost:${port}/`)).status()).toBe(200)
+})
+
+test('waits for an app that is not running yet', async ({ page }) => {
+  const appPort = await freePort()
+  const ownPort = await freePort()
+  const own = createServer({
+    targetPort: appPort,
+    assets: new URL('../dist/', import.meta.url),
+    uiOrigin: `http://localhost:${ownPort}`,
+  })
+  await listen(own, ownPort)
+  await page.goto(`http://localhost:${ownPort}`)
+  const answer = page.getByRole('complementary', { name: 'Explanation' })
+  await expect(answer).toContainText(`Start it on localhost:${appPort}`)
+  await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
+
+  const app = createHttpServer((_, response) =>
+    response.setHeader('content-type', 'text/html').end('<!doctype html><h1>Awake</h1>'),
+  )
+  await listen(app, appPort)
+  await expect(answer).toContainText('Main content: “Awake”', { timeout: 10_000 })
+  for (const server of [own, app]) {
+    server.close()
+    server.closeAllConnections()
+  }
+})
+
+test('says why a page can’t be recorded', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  const answer = page.getByRole('complementary', { name: 'Explanation' })
+  for (const [path, reason] of [
+    ['/elsewhere', 'Your app sent you to 127.0.0.1:1.'],
+    ['/nowhere', 'Your app answered with 404.'],
+    ['/api/user', 'This isn’t a page.'],
+  ] as const) {
+    await page.getByLabel('Page to look at').fill(path)
+    await page.getByLabel('Page to look at').press('Enter')
+    await expect(answer).toContainText(reason)
+  }
+  await expect(answer).not.toContainText('secret')
+})
+
+test('records a page that the app always compresses', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/compressed')
+  await page.getByLabel('Page to look at').press('Enter')
+  await expect(page.getByRole('button', { name: 'Main content: “Compressed”' })).toBeEnabled({
+    timeout: 10_000,
+  })
 })
 
 test('a copy cannot change data in the app', async ({ page }) => {

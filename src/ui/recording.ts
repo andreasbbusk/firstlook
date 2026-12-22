@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import type { Film, PageEvent } from '../events.ts'
 import { compare, toTimeline } from './compare.ts'
 import { type Row, toRows, toScale } from './rows.ts'
 import { DELAY, type State, useFirstlook } from './store.ts'
 import { nameUrl } from './words.ts'
-import { describeDelay, describeNormal } from './verdict.ts'
+import { describeDelay, describeMissed, describeNormal } from './verdict.ts'
 
 /** Everything the views show about the load on screen, worked out once. */
 export type Recording = Film & {
@@ -12,7 +13,7 @@ export type Recording = Film & {
   finished: boolean
   /** What firstlook is doing, until the results are about the load on screen. */
   status?: string
-  /** There are no results yet, not even from the last load. */
+  /** There is nothing to show, not even from the last load. */
   isEmpty: boolean
   answer: string[]
   rows: Row[]
@@ -26,22 +27,33 @@ export type Recording = Film & {
   step: number
 }
 
-export function useRecording(): Recording {
-  const { asked, path, normal, delayed, holding, finished, isWarmUp } = useFirstlook()
-  // Playback changes the time on every frame, and none of this depends on it.
-  return useMemo(
-    () => toRecording({ asked, path, normal, delayed, holding, finished, isWarmUp }),
-    [asked, path, normal, delayed, holding, finished, isWarmUp],
-  )
-}
-
 type Source = Pick<
   State,
-  'asked' | 'path' | 'normal' | 'delayed' | 'holding' | 'finished' | 'isWarmUp'
+  'app' | 'asked' | 'path' | 'normal' | 'delayed' | 'holding' | 'finished' | 'isWarmUp' | 'missed'
 >
 
+export function useRecording(): Recording {
+  // Playback changes the time on every frame, and none of this depends on it.
+  const source = useFirstlook(
+    useShallow(
+      ({ app, asked, path, normal, delayed, holding, finished, isWarmUp, missed }): Source => ({
+        app,
+        asked,
+        path,
+        normal,
+        delayed,
+        holding,
+        finished,
+        isWarmUp,
+        missed,
+      }),
+    ),
+  )
+  return useMemo(() => toRecording(source), [source])
+}
+
 function toRecording(source: Source): Recording {
-  const { asked, path, normal, delayed, holding, finished, isWarmUp } = source
+  const { app, asked, path, normal, delayed, holding, finished, isWarmUp, missed } = source
   const { events, stills, motions } = delayed ?? normal
   const comparison =
     delayed && holding ? compare(normal.events, delayed.events, holding, DELAY) : undefined
@@ -52,8 +64,9 @@ function toRecording(source: Source): Recording {
     status = isWarmUp ? 'Getting your dev server ready…' : 'Recording your page…'
     if (holding) status = `Recording with ${nameUrl(holding)} held back…`
   }
-  const isEmpty = !finished && !events.length
+  const isEmpty = !events.length
   let answer = [...describeRedirect(asked, path), ...describeNormal(events)]
+  if (isEmpty) answer = describeMissed(missed, app)
   if (comparison && holding) answer = describeDelay(holding, DELAY, comparison)
   if (isEmpty && status) answer = [status]
 

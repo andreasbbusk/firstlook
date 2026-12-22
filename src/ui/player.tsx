@@ -33,7 +33,8 @@ export function Player({ recording, time }: PlayerProps) {
   const { view, normal, goTo } = useFirstlook()
   const end = Math.max(0, ...rows.map((row) => row.end))
   const pictures = useMemo(() => toPictures(recording), [recording])
-  const playback = usePlayback(end, pictures)
+  const canPlay = finished && !isEmpty
+  const playback = usePlayback(canPlay, end, pictures)
   const normalMoments = useMemo(
     () => ({ ...normal, firstAt: normal.events.find(({ kind }) => kind === 'first')?.at ?? 0 }),
     [normal],
@@ -79,7 +80,7 @@ export function Player({ recording, time }: PlayerProps) {
             <div className="size-full bg-sheet/65" style={moveTo(`${position}%`)} />
           </div>
         )}
-        {finished && (
+        {canPlay && (
           <div aria-hidden className="pointer-events-none">
             <div
               className="absolute -inset-y-1 -left-px w-0.5 rounded-full bg-ink"
@@ -97,7 +98,7 @@ export function Player({ recording, time }: PlayerProps) {
           type="range"
           aria-label="Moment"
           aria-valuetext={time === null ? 'Live page' : formatTime(time)}
-          disabled={!finished}
+          disabled={!canPlay}
           min={0}
           max={span}
           step={1}

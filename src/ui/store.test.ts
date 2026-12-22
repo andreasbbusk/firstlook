@@ -113,7 +113,7 @@ test('finishes when the page never hands over its film, or never starts', () => 
   vi.advanceTimersByTime(3500)
   expect(useFirstlook.getState().finished).toBe(true)
   useFirstlook.getState().reload()
-  useFirstlook.getState().settle()
+  useFirstlook.getState().settle(useFirstlook.getState().load)
   vi.advanceTimersByTime(1500)
   expect(useFirstlook.getState().finished).toBe(true)
 })

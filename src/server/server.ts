@@ -7,6 +7,9 @@ import {
   BACKEND_PATH,
   BUILT_PATH,
   LOGIN_HEADER,
+  MISSED_PATH,
+  type Missed,
+  type MissedAnswer,
   OPEN_PATH,
   REPORT_PATH,
   STILL_PATH,
@@ -54,6 +57,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       script: string
       delay?: { url: string; ms: number }
       allowed: Set<string>
+      missed?: Missed
     }
   >()
   /** Logins the app renewed for a copy, until the user's own browser has them too. */
@@ -73,8 +77,8 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
     response: http.ServerResponse,
   ) {
     const host = `a.${request.headers.host}`
-    const page = new URL(params.get('path') ?? '/', `http://${host}`)
-    if (page.host !== host) return refuse(response, 'Only pages in your app can be opened')
+    const page = URL.parse(params.get('path') ?? '/', `http://${host}`)
+    if (page?.host !== host) return refuse(response, 'Only pages in your app can be opened')
     const url = params.get('delay')
     const ms = Number(params.get('ms'))
     const jar = toJar(params.get('visitor') === 'me' ? request.headers.cookie : '')
@@ -116,6 +120,17 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
     response.writeHead(204, { 'access-control-allow-origin': uiOrigin }).end()
   }
 
+  function sendMissed(host: string, response: http.ServerResponse) {
+    const missed = visits.get(`a.${host}`)?.missed ?? null
+    response
+      .writeHead(200, {
+        'access-control-allow-origin': uiOrigin,
+        'content-type': 'application/json',
+        'cache-control': 'no-store',
+      })
+      .end(JSON.stringify({ app: `http://localhost:${targetPort}`, missed } satisfies MissedAnswer))
+  }
+
   function sendReport(content: string | undefined, type: string, response: http.ServerResponse) {
     response
       .writeHead(content ? 200 : 404, {
@@ -138,13 +153,15 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
   async function forwardForCopy(
     request: http.IncomingMessage,
     response: http.ServerResponse,
-    { session, script, delay, allowed }: NonNullable<ReturnType<typeof visits.get>>,
+    copy: NonNullable<ReturnType<typeof visits.get>>,
   ) {
+    const { session, script, delay, allowed } = copy
     const isOwn = isOwnRequest(request, uiOrigin)
     const visit: Parameters<typeof forwardRequest>[2] = {
       script,
       session: isOwn ? session : undefined,
     }
+    if (isOpenedBy(uiOrigin, request)) visit.onMissed = (missed) => (copy.missed = missed)
     let url = request.url ?? '/'
     if (url.startsWith(BACKEND_PATH)) {
       url = url.slice(BACKEND_PATH.length)
@@ -188,11 +205,15 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       if (name !== 'localhost' && !name.endsWith('.localhost')) {
         return refuse(response, 'Unknown host')
       }
-      const { pathname, searchParams } = new URL(request.url ?? '/', `http://${host}`)
+      // Any website can send anything here. Not every request has an address that can be read.
+      const address = URL.parse(request.url ?? '/', `http://${host}`)
+      if (!address) return refuse(response, 'Unknown address')
+      const { pathname, searchParams } = address
       if (name === 'localhost') {
         if (pathname === OPEN_PATH) return open(request, searchParams, response)
         if (pathname === REPORT_PATH) return void saveReport(request, response)
         if (pathname === BUILT_PATH) return void sendBuilt(response)
+        if (pathname === MISSED_PATH) return sendMissed(host, response)
         if (pathname === '/report.md')
           return sendReport(report?.markdown, 'text/markdown', response)
         if (pathname === '/report.json') {
@@ -210,7 +231,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       if (pathname === STILL_PATH) return sendStillPage(host, response)
       const visit = visits.get(host)
       if (!visit) return refuse(response, 'Open this page from firstlook')
-      void forwardForCopy(request, response, visit)
+      forwardForCopy(request, response, visit).catch(() => response.destroy())
     })
     .on('upgrade', (request, socket, head) => {
       const isOwnPage =
@@ -238,9 +259,12 @@ async function readQuery(request: http.IncomingMessage) {
 
 /** Other websites can send requests here too, but those must not use the visitor's login. */
 function isOwnRequest({ headers }: http.IncomingMessage, uiOrigin: string) {
-  if (headers['sec-fetch-site'] === 'same-origin') return true
-  return headers['sec-fetch-dest'] === 'iframe' && headers.referer?.startsWith(`${uiOrigin}/`)
+  return headers['sec-fetch-site'] === 'same-origin' || isOpenedBy(uiOrigin, { headers })
 }
+
+/** Whether this is the page the interface asked for, and not one that page went to later. */
+const isOpenedBy = (uiOrigin: string, { headers }: Pick<http.IncomingMessage, 'headers'>) =>
+  headers['sec-fetch-dest'] === 'iframe' && headers.referer?.startsWith(`${uiOrigin}/`) === true
 
 function hostname({ headers }: http.IncomingMessage) {
   return headers.host?.split(':')[0] ?? ''

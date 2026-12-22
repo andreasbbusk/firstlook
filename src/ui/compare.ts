@@ -45,9 +45,41 @@ export function compare(
 /** What belongs on the timeline: the page can have several candidates for its main content. */
 export function toTimeline(events: PageEvent[]) {
   const main = events.findLast(({ kind }) => kind === 'main')
-  return events.filter(
+  const wanted = events.filter(
     (event) => event.kind !== 'read' && (event.kind !== 'main' || event === main),
   )
+  return joinShifts(wanted)
+}
+
+/** Shifts that follow each other this quickly are one movement, in milliseconds. */
+const FLOWING = 100
+
+/** Something that grows slowly pushes the same things on every frame. People see that as one move. */
+function joinShifts(events: PageEvent[]) {
+  const joined: PageEvent[] = []
+  let last: { index: number; at: number } | undefined
+  for (const event of events) {
+    const before = last && joined[last.index]
+    if (event.kind !== 'shift') joined.push(event)
+    else if (
+      last &&
+      before?.kind === 'shift' &&
+      event.at - last.at < FLOWING &&
+      identify(before) === identify(event)
+    ) {
+      const moved = before.moved.map((thing, index) => ({
+        ...thing,
+        x: thing.x + event.moved[index]!.x,
+        y: thing.y + event.moved[index]!.y,
+      }))
+      joined[last.index] = { ...before, moved }
+      last.at = event.at
+    } else {
+      last = { index: joined.length, at: event.at }
+      joined.push(event)
+    }
+  }
+  return joined
 }
 
 function identify(event: PageEvent) {

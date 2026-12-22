@@ -2,7 +2,7 @@ import { type DrawMessage, type Motion, type Still, THING_ATTRIBUTE } from '../e
 
 const uiOrigin = document.currentScript?.dataset.ui
 
-/** Every value one attribute had, in order. The first is from before anything changed. */
+/** Every value one attribute had, in order, or every text if it has no name. The first is from before anything changed. */
 type Track = { element: Element; name: string; values: { at: number; value: string | null }[] }
 
 if (uiOrigin && window.parent !== window) {
@@ -46,7 +46,7 @@ function draw(still: Still | undefined, motions: Motion[]) {
     const track = tracks.get(`${id} ${name}`) ?? {
       element,
       name,
-      values: [{ at: -Infinity, value: element.getAttribute(name) }],
+      values: [{ at: -Infinity, value: name ? element.getAttribute(name) : element.textContent }],
     }
     tracks.set(`${id} ${name}`, track)
     track.values.push({ at, value })
@@ -137,6 +137,10 @@ function copyAttributes(from: Element, to: Element) {
 }
 
 function setAttribute(element: Element, name: string, value: string | null) {
+  if (!name) {
+    if (element.textContent !== value) element.textContent = value
+    return
+  }
   if (element.getAttribute(name) === value) return
   if (value === null) element.removeAttribute(name)
   else element.setAttribute(name, value)

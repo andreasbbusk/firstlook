@@ -1,5 +1,13 @@
 import { create } from 'zustand'
-import type { BrowserStorage, Film, OpenOptions, PageEvent, RecorderMessage } from '../events.ts'
+import type {
+  BrowserStorage,
+  Film,
+  Missed,
+  MissedAnswer,
+  OpenOptions,
+  PageEvent,
+  RecorderMessage,
+} from '../events.ts'
 
 export const DELAY = 1000
 /** A page that does not say it is quiet counts as finished when nothing happened for this long. */
@@ -48,6 +56,8 @@ export type State = {
   isWarmUp: boolean
   /** The pages that were built already, as `toVisit` names them. */
   built: string[]
+  /** Why there was nothing to record, if the server knows. */
+  missed: Missed | null
   /** The page as it normally loads. */
   normal: Load
   /** The same page with one request held back. */
@@ -72,8 +82,8 @@ type Actions = {
   receive: (message: RecorderMessage) => void
   /** The server has nothing left to build for this load. */
   endWarmUp: (load: number) => void
-  /** The frame has loaded something, which can also be an error without a recorder in it. */
-  settle: () => void
+  /** The frame has loaded something. If that has no recorder in it, this says why. */
+  settle: (load: number, answer?: MissedAnswer) => void
 }
 
 /** A page can be another one for another visitor, so each of them builds their own. */
@@ -135,6 +145,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       load: load + 1,
       finished: false,
       isDeveloping: false,
+      missed: null,
       time: null,
       selected: null,
     }))
@@ -157,6 +168,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     holding: null,
     isWarmUp: true,
     built: [],
+    missed: null,
     normal: NOTHING,
     delayed: null,
     time: null,
@@ -214,6 +226,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
           cookies,
           time: null,
           selected: null,
+          missed: null,
           finished: false,
           isDeveloping: false,
         })
@@ -227,8 +240,11 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       set({ built: [...new Set([...built, ...visits])] })
       startLoad({ visit })
     },
-    settle: () => {
-      if (!hasStarted) waitUntilQuiet()
+    settle: (load, answer) => {
+      if (hasStarted || load !== get().load) return
+      if (answer) set(answer)
+      if (answer?.missed) endLoad()
+      else waitUntilQuiet()
     },
   }
 })
