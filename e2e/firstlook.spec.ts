@@ -53,6 +53,18 @@ test('shows what the page did, in order', async ({ page }) => {
   expect(order).toEqual(order.toSorted((a, b) => a - b))
 })
 
+test('only opens pages in the app', async ({ request }) => {
+  const open = (path: string) =>
+    request.get(`http://127.0.0.1:${port}/__firstlook/open?path=${encodeURIComponent(path)}`, {
+      headers: { host: `a.localhost:${port}` },
+      maxRedirects: 0,
+    })
+  expect((await open('/a?b=c')).headers().location).toBe('/a?b=c')
+  for (const path of ['//evil.example', '/\\evil.example', 'https://evil.example']) {
+    expect((await open(path)).status()).toBe(403)
+  }
+})
+
 test('a copy cannot change data in the app', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   const copy = page.frameLocator('iframe')

@@ -39,6 +39,8 @@ export function createProxy(targetPort: number, script: string) {
       (reply) => {
         const headers = { ...reply.headers }
         for (const name of DROPPED_HEADERS) delete headers[name]
+        // Every load is a first visit. A cached answer could not be held back or compared.
+        headers['cache-control'] = 'no-store'
         if (headers.location) {
           headers.location = headers.location.replace(
             `http://${targetHost}`,
