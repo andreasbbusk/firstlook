@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import sirv from 'sirv'
 import {
   BACKEND_PATH,
+  BUILT_PATH,
   LOGIN_HEADER,
   OPEN_PATH,
   REPORT_PATH,
@@ -30,6 +31,8 @@ const SCRIPTS: Record<string, string> = {
   [STILL_SCRIPT_PATH]: '/still.js',
 }
 const MAX_DELAY = 10_000
+/** Some requests stay open on purpose. After this long, one is no longer a build. */
+const MAX_BUILD = 10_000
 const MAX_QUERY = 1024 * 1024
 const READING = ['GET', 'HEAD', 'OPTIONS']
 
@@ -55,6 +58,8 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
   >()
   /** Logins the app renewed for a copy, until the user's own browser has them too. */
   const renewed: Session['renewed'] = new Map()
+  /** What the app's server has not answered yet. */
+  const waiting = new Set<http.ServerResponse>()
   /** What the interface found last, for anything that can read a web address. */
   let report: { markdown: string; json: string } | undefined
 
@@ -102,6 +107,13 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
     } catch {
       response.writeHead(400).end()
     }
+  }
+
+  /** Dev servers build a file when it is asked for, so no open requests means nothing to build. */
+  async function sendBuilt(response: http.ServerResponse) {
+    const end = Date.now() + MAX_BUILD
+    while (waiting.size && Date.now() < end) await wait(50)
+    response.writeHead(204, { 'access-control-allow-origin': uiOrigin }).end()
   }
 
   function sendReport(content: string | undefined, type: string, response: http.ServerResponse) {
@@ -159,6 +171,11 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
         url += ` (${query.name})`
       }
     }
+    // These stay open to announce news, such as a file that changed.
+    if (!request.headers.accept?.includes('text/event-stream')) {
+      waiting.add(response)
+      response.on('close', () => waiting.delete(response))
+    }
     if (delay?.url === url) await wait(delay.ms)
     if (!response.destroyed) forwardRequest(request, response, visit)
   }
@@ -175,6 +192,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       if (name === 'localhost') {
         if (pathname === OPEN_PATH) return open(request, searchParams, response)
         if (pathname === REPORT_PATH) return void saveReport(request, response)
+        if (pathname === BUILT_PATH) return void sendBuilt(response)
         if (pathname === '/report.md')
           return sendReport(report?.markdown, 'text/markdown', response)
         if (pathname === '/report.json') {

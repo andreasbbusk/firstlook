@@ -92,6 +92,8 @@ export const BACKEND_PATH = '/__firstlook/to/'
 export const LOGIN_HEADER = 'x-firstlook-login'
 /** What the proxy tells the recorder about a request, as `Server-Timing` entries. */
 export const TIMING = { name: 'firstlook-name', blocked: 'firstlook-blocked' }
+/** Answers once the app's server has nothing left to build for the page. */
+export const BUILT_PATH = '/__firstlook/built'
 export const REPORT_PATH = '/__firstlook/report'
 export const STILL_PATH = '/__firstlook/still'
 

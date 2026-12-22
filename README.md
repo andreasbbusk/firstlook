@@ -29,6 +29,8 @@ firstlook runs next to your dev server and opens your page. It works with any fr
 
 Reloading the browser records the same page again.
 
+The first time you open a page, firstlook loads it once behind a cover. That gives your dev server time to build it, so building does not count.
+
 ## Pages behind a login
 
 Log in to your app in the same browser, on `localhost`, as you normally do. Browsers share cookies between ports, so firstlook gets the same login and passes it on to its copy of your page.

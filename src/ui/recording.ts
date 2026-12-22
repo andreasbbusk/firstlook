@@ -49,7 +49,7 @@ function toRecording(source: Source): Recording {
 
   let status: string | undefined
   if (!finished) {
-    status = isWarmUp ? 'Loading once so your dev server is ready…' : 'Recording your page…'
+    status = isWarmUp ? 'Getting your dev server ready…' : 'Recording your page…'
     if (holding) status = `Recording with ${nameUrl(holding)} held back…`
   }
   const isEmpty = !finished && !events.length

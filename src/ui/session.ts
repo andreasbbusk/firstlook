@@ -9,8 +9,8 @@ const KEY = 'firstlook'
 export function continueSession() {
   let saved = sessionStorage.getItem(KEY)
   if (saved) useFirstlook.setState(JSON.parse(saved))
-  useFirstlook.subscribe(({ app, asked, visitor, view, isWarmUp }) => {
-    const next = JSON.stringify({ app, asked, path: asked, visitor, view, isWarmUp })
+  useFirstlook.subscribe(({ app, asked, visitor, view, built }) => {
+    const next = JSON.stringify({ app, asked, path: asked, visitor, view, built })
     // Playback changes the time on every frame, and writing waits for the disk.
     if (next !== saved) sessionStorage.setItem(KEY, next)
     saved = next

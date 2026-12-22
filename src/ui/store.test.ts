@@ -25,10 +25,11 @@ const finish = () => {
 
 beforeEach(() => {
   vi.useFakeTimers()
-  useFirstlook.setState({ ...useFirstlook.getInitialState(), isWarmUp: false })
+  useFirstlook.setState({ ...useFirstlook.getInitialState(), isWarmUp: false, built: ['me /'] })
 })
 
 test('orders events by time and starts over on a new page load', () => {
+  start('/')
   record(request(90))
   record(request(10))
   finish()
@@ -50,16 +51,43 @@ test('is finished once the page has been quiet', () => {
   expect(useFirstlook.getState().finished).toBe(true)
 })
 
-test('does not wait when the page says it is quiet, except on a first visit', () => {
+test('does not wait when the page says it is quiet', () => {
   start('/')
   quiet()
   develop()
   expect(useFirstlook.getState().finished).toBe(true)
-  useFirstlook.getState().open('/new')
+})
+
+test('ignores what the last page says after a new one was asked for', () => {
+  start('/')
+  finish()
+  useFirstlook.getState().reload()
+  record(request(5000))
+  quiet()
+  finish()
+  expect(useFirstlook.getState().finished).toBe(false)
+})
+
+test('waits for the build on a first visit, and only then', () => {
+  const { open, endWarmUp } = useFirstlook.getState()
+  open('/new')
   const { load } = useFirstlook.getState()
+  // The server can take long to answer. Asking again would only make it longer.
+  vi.advanceTimersByTime(20_000)
   start('/new')
   quiet()
+  vi.advanceTimersByTime(20_000)
+  expect(useFirstlook.getState()).toMatchObject({ load, isWarmUp: true, finished: false })
+  endWarmUp(load - 1)
   expect(useFirstlook.getState().load).toBe(load)
+  endWarmUp(load)
+  expect(useFirstlook.getState()).toMatchObject({ load: load + 1, isWarmUp: false })
+  open('/')
+  expect(useFirstlook.getState().isWarmUp).toBe(false)
+  open('/new?again')
+  expect(useFirstlook.getState().isWarmUp).toBe(false)
+  useFirstlook.getState().visitAs('new', null)
+  expect(useFirstlook.getState().isWarmUp).toBe(true)
 })
 
 test('keeps the last results in place until the new ones are complete', () => {
@@ -85,6 +113,7 @@ test('finishes when the page never hands over its film, or never starts', () => 
   vi.advanceTimersByTime(3500)
   expect(useFirstlook.getState().finished).toBe(true)
   useFirstlook.getState().reload()
+  useFirstlook.getState().settle()
   vi.advanceTimersByTime(1500)
   expect(useFirstlook.getState().finished).toBe(true)
 })
@@ -118,6 +147,7 @@ test('loads a page once more after warming up, also when it redirects every time
   const { load } = useFirstlook.getState()
   start('/new?visit=1')
   vi.advanceTimersByTime(1500)
+  useFirstlook.getState().endWarmUp(load)
   expect(useFirstlook.getState()).toMatchObject({ load: load + 1, finished: false })
   start('/new?visit=2')
   finish()

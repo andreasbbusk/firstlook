@@ -1,5 +1,6 @@
 import { PORT } from '../config.ts'
 import {
+  BUILT_PATH,
   OPEN_PATH,
   type OpenOptions,
   type RecorderMessage,
@@ -48,8 +49,12 @@ export function listenToRecorder() {
     // The page that was there before may still have something to say.
     if (source === copy) useFirstlook.getState().receive(data)
   })
-  useFirstlook.subscribe(({ isDeveloping }, before) => {
+  useFirstlook.subscribe(({ isDeveloping, isWarmUp, load, endWarmUp }, before) => {
     if (!isDeveloping || before.isDeveloping) return
+    if (isWarmUp) {
+      const end = () => endWarmUp(load)
+      return void fetch(serverOrigin + BUILT_PATH).then(end, end)
+    }
     copy?.postMessage(
       { source: 'firstlook', type: 'send-stills' } satisfies StillsRequest,
       copyOrigin,
