@@ -645,6 +645,11 @@ test('never lends the login to another website', async ({ page, context }) => {
     `${copy}/graphql`,
   )
   expect(writes).toBe(0)
+  await evil.evaluate(
+    (url) => fetch(url, { mode: 'no-cors' }),
+    `http://localhost:${port}/record?path=/onboarding`,
+  )
+  await expect(page.getByLabel('Page to look at')).toHaveValue('/account')
   const viaBackend = `${copy}/__firstlook/to/localhost:${apiPort}/me`
   expect((await page.request.get(viaBackend)).status()).toBe(403)
   for (const address of [viaBackend, `${copy}/account`, `http://localhost:${port}/report.json`]) {
@@ -662,6 +667,34 @@ test('only opens pages in the app', async ({ request }) => {
   for (const path of ['//evil.example', '/\\evil.example', 'https://evil.example']) {
     expect((await open(path)).status()).toBe(403)
   }
+})
+
+test('records again when an agent asks for it, with the same row open', async ({
+  page,
+  request,
+}) => {
+  const record = `http://localhost:${port}/record`
+  expect((await request.get(record)).status()).toBe(409)
+
+  await page.goto(`http://localhost:${port}`)
+  const lcp = page.getByRole('button', { name: 'LCP “Demo' })
+  await expect(lcp).toBeEnabled({ timeout: 10_000 })
+  await lcp.click()
+  const again = await (await request.get(record)).text()
+  expect(again).toContain('# How / loads')
+  expect(again).toContain('The user has this open: LCP “Demo”')
+  await expect(lcp).toHaveAttribute('aria-pressed', 'true')
+
+  const other = await (await request.get(`${record}?path=/onboarding`)).text()
+  expect(other).toContain('# How /onboarding loads')
+  // It came long after the rest, and is in the report all the same.
+  expect(other).toContain('LCP “Step 1')
+  await expect(page.getByLabel('Page to look at')).toHaveValue('/onboarding')
+
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: true }))
+  const hidden = await request.get(record)
+  expect(hidden.status()).toBe(409)
+  expect(await hidden.text()).toContain('hidden')
 })
 
 test('keeps running when it is asked for nonsense', async ({ request }) => {

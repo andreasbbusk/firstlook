@@ -152,6 +152,8 @@ export const BUILT_PATH = '/__firstlook/built'
 /** Tells the interface why the page it opened cannot be recorded. */
 export const MISSED_PATH = '/__firstlook/missed'
 export const REPORT_PATH = '/__firstlook/report'
+/** Where the interface hears that someone outside it wants a recording. */
+export const ORDERS_PATH = '/__firstlook/orders'
 export const STILL_PATH = '/__firstlook/still'
 
 /** Why there is no recorder in the page: the app's server never sent one it could go in. */
@@ -160,6 +162,15 @@ export type Missed =
   /** The app sent the visitor to another site. */
   | { reason: 'away'; site: string }
   | { reason: 'no-page'; status: number; type: string }
+
+/** A recording someone asked for from outside the interface. Without a path, of the same page. */
+export type Order = { id: number; path?: string }
+
+/** `order` is the last one this is an answer to. */
+export type Report =
+  | { order: number; markdown: string; json: string }
+  /** Nobody can see the page, so the browser does not draw it. */
+  | { order: number; isHidden: true }
 
 export type MissedAnswer = {
   /** The address of the user's own server. */

@@ -30,6 +30,10 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 - The recorder sends requests for other local servers to `/__firstlook/to/`. The proxy checks the backend's CORS headers itself, because the browser no longer does. Without that check, a page could read any service on this machine.
 - `e2e` attacks this from another address. Keep that test when you change the server.
 
+## Agents
+
+`/record` makes the interface record again and answers with the report. The server passes the order on over server-sent events and waits until the report with that order's number stands still for a second. The interface refuses while it is hidden, because the browser then draws nothing. Other websites can't start a recording: it loads the page with the user's login.
+
 ## How it finds causes
 
 - **A request:** the server holds it back 1 s and the page loads again. What comes more than half a second later, and not before the answer, waited for it. Timing within one load is only a hint, so the interface tells the user to check.

@@ -11,6 +11,9 @@ import {
   type Missed,
   type MissedAnswer,
   OPEN_PATH,
+  type Order,
+  ORDERS_PATH,
+  type Report,
   REPORT_PATH,
   STILL_PATH,
   TIMING,
@@ -36,6 +39,10 @@ const SCRIPTS: Record<string, string> = {
 const MAX_DELAY = 10_000
 /** Some requests stay open on purpose. After this long, one is no longer a build. */
 const MAX_BUILD = 10_000
+/** How long someone who asked for a recording waits for it. */
+const MAX_RECORDING = 45_000
+/** Content that comes late changes the result, so it counts once nothing did for this long. */
+const SETTLED = 1000
 const MAX_QUERY = 1024 * 1024
 const READING = ['GET', 'HEAD', 'OPTIONS']
 
@@ -65,7 +72,12 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
   /** What the app's server has not answered yet. */
   const waiting = new Set<http.ServerResponse>()
   /** What the interface found last, for anything that can read a web address. */
-  let report: { markdown: string; json: string } | undefined
+  let report: (Extract<Report, { markdown: string }> & { savedAt: number }) | undefined
+  /** The last recording nobody could make, because the interface was out of sight. */
+  let hiddenOrder = 0
+  let lastOrder = 0
+  /** Every tab with the interface, the newest last. */
+  const tabs = new Set<http.ServerResponse>()
 
   /**
    * Starts a visit and sends the frame on to the page. This runs on the interface's own host,
@@ -105,12 +117,57 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
   async function saveReport(request: http.IncomingMessage, response: http.ServerResponse) {
     if (request.headers.origin !== uiOrigin) return refuse(response, 'Only firstlook can report')
     try {
-      report = JSON.parse(await text(request)) as typeof report
+      const next = JSON.parse(await text(request)) as Report
+      if ('isHidden' in next) hiddenOrder = next.order
+      else report = { ...next, savedAt: Date.now() }
       returnRenewed(response)
       response.writeHead(204).end()
     } catch {
       response.writeHead(400).end()
     }
+  }
+
+  /** Stays open, so the interface hears it at once when someone wants a recording. */
+  function sendOrders(response: http.ServerResponse) {
+    response.writeHead(200, {
+      'access-control-allow-origin': uiOrigin,
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-store',
+    })
+    response.flushHeaders()
+    tabs.add(response)
+    response.on('close', () => tabs.delete(response))
+  }
+
+  /** Records the page again and answers with the report, for a coding agent that changed the code. */
+  async function record(
+    request: http.IncomingMessage,
+    path: string | undefined,
+    response: http.ServerResponse,
+  ) {
+    // It loads the user's page with their login, so other websites must not start it.
+    if (request.headers['sec-fetch-site'] === 'cross-site') {
+      return refuse(response, 'Other websites can’t start a recording')
+    }
+    if (path && !path.startsWith('/'))
+      return refuse(response, 'Only pages in your app can be opened')
+    const answer = (status: number, words: string) =>
+      response.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' }).end(words)
+    const tab = [...tabs].at(-1)
+    if (!tab) return answer(409, `firstlook is not open. Open ${uiOrigin} in a browser first.\n`)
+    const id = ++lastOrder
+    tab.write(`data: ${JSON.stringify({ id, path } satisfies Order)}\n\n`)
+    const end = Date.now() + MAX_RECORDING
+    while (Date.now() < end && !response.destroyed) {
+      await wait(50)
+      if (hiddenOrder === id) {
+        return answer(409, 'The firstlook tab is hidden, so the browser draws nothing. Show it.\n')
+      }
+      if (report && report.order >= id && Date.now() - report.savedAt >= SETTLED) {
+        return sendReport(report.markdown, 'text/markdown', response)
+      }
+    }
+    answer(504, 'The page did not finish. Look at the firstlook tab, and keep it visible.\n')
   }
 
   /** Dev servers build a file when it is asked for, so no open requests means nothing to build. */
@@ -214,6 +271,10 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
         if (pathname === REPORT_PATH) return void saveReport(request, response)
         if (pathname === BUILT_PATH) return void sendBuilt(response)
         if (pathname === MISSED_PATH) return sendMissed(host, response)
+        if (pathname === ORDERS_PATH) return sendOrders(response)
+        if (pathname === '/record') {
+          return void record(request, searchParams.get('path') ?? undefined, response)
+        }
         if (pathname === '/report.md')
           return sendReport(report?.markdown, 'text/markdown', response)
         if (pathname === '/report.json') {

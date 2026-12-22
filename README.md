@@ -31,7 +31,7 @@ It answers five questions, one for all tracks together and one for each:
 - **Use the page at full size.** Full page gives your page the whole window, live or at any moment, with the player below it.
 - **Check a cause.** Delay a request by a second. Everything that waited for it says how much later it came.
 - **Choose who visits.** Use your own login, or see what a stranger sees.
-- **Hand it to an agent.** Copy the findings, or let a script or coding agent read `http://localhost:4400/report.md` or `/report.json`.
+- **Work with an agent.** Copy the findings, starting with the row you have open. Or let the agent do the loop itself, as below.
 
 ### Keyboard
 
@@ -50,6 +50,19 @@ It answers five questions, one for all tracks together and one for each:
 Reloading the browser records the same page again.
 
 The first time you open a page, firstlook loads it once behind a cover. That gives your dev server time to build it, so building does not count.
+
+## With a coding agent
+
+Keep firstlook visible next to your agent, open the row you want to change, and tell the agent to read the report. It then changes the code, records again and reads the new numbers, while you watch.
+
+| Address                                    | What it does                                  |
+| ------------------------------------------ | --------------------------------------------- |
+| `http://localhost:4400/report.md`          | What you see now, with the open row first     |
+| `http://localhost:4400/report.json`        | The same, with every event                    |
+| `http://localhost:4400/record`             | Records again and answers with the new report |
+| `http://localhost:4400/record?path=/about` | The same for another page                     |
+
+A browser draws nothing in a hidden tab, so firstlook says so instead of giving wrong numbers.
 
 ## Pages behind a login
 
