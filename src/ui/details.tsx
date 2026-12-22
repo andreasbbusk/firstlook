@@ -1,95 +1,190 @@
+import { memo, useEffect, useRef } from 'react'
 import { inkButton, quietButton, requestButton } from './buttons.ts'
 import { explain } from './explain.ts'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
-import type { Row } from './rows.ts'
+import { describeRow, type Row, toMoment } from './rows.ts'
 import { DELAY, useFirstlook } from './store.ts'
 import { findSuspect, isHalfFinished } from './verdict.ts'
 import { formatTime, nameUrl } from './words.ts'
 
-/** The answer for the whole page, or what one moment means while the user looks at it. */
-export function Details({ recording, row }: { recording: Recording; row?: Row }) {
+type DetailsProps = {
+  recording: Recording
+  /** The row that happened last at the moment on screen, or -1. */
+  current: number
+  onPeek: (index: number | null) => void
+}
+
+/** The answer, then everything that happened, like the transcript next to a video. */
+export const Details = memo(function Details({ recording, current, onPeek }: DetailsProps) {
+  const { rows, firstAt, finished, heldBack } = recording
+  const { selected, goTo } = useFirstlook()
+  const isMoment = useFirstlook(({ time }) => time !== null)
   return (
     <aside
       aria-label="Explanation"
-      className="min-h-0 min-w-0 flex-1 overflow-y-auto pb-2 text-[0.9375rem] leading-relaxed text-pretty *:max-w-[34rem]"
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 leading-normal text-pretty"
     >
-      {row ? <Moment recording={recording} row={row} /> : <Answer recording={recording} />}
+      <Answer recording={recording} />
+      <section aria-label="What happened" className="-mx-2 min-h-0 flex-1 overflow-y-auto pb-2">
+        <ol onMouseLeave={() => onPeek(null)}>
+          {rows.map((row, index) => (
+            <Moment
+              key={index}
+              recording={recording}
+              row={row}
+              isHeld={row.url !== undefined && row.url === heldBack}
+              isSelected={index === selected}
+              isCurrent={isMoment && selected === null && index === current}
+              isAhead={isMoment && selected === null && index > current}
+              isDisabled={!finished}
+              onPeek={(isOver) => onPeek(isOver ? index : null)}
+              onSelect={() => {
+                if (index === selected) goTo(null)
+                else goTo(toMoment(row, firstAt), index)
+              }}
+            />
+          ))}
+        </ol>
+      </section>
     </aside>
   )
-}
+})
 
 function Answer({ recording: { answer, events, finished, heldBack } }: { recording: Recording }) {
   const [headline, ...explanation] = answer
   const reload = useFirstlook((state) => state.reload)
   const suspect = finished && !heldBack && isHalfFinished(events) ? findSuspect(events) : undefined
   return (
-    <>
+    <div>
       <div aria-live="polite">
-        <p className="mb-3 text-2xl leading-[1.1] font-bold tracking-[-0.025em] text-balance lg:text-3xl lg:leading-[1.1]">
+        <p className="text-2xl leading-[1.1] font-bold tracking-[-0.025em] text-balance">
           {headline}
         </p>
         {explanation.map((sentence) => (
-          <p key={sentence} className="mt-3">
+          <p key={sentence} className="mt-2">
             {sentence}
           </p>
         ))}
       </div>
       {suspect && <HoldBack url={suspect} />}
       {heldBack && (
-        <button type="button" className={`${inkButton} mt-5`} onClick={reload}>
+        <button type="button" className={`${inkButton} mt-3`} onClick={reload}>
           Load normally
         </button>
       )}
-    </>
+    </div>
   )
 }
 
-function Moment({ recording, row }: { recording: Recording; row: Row }) {
-  const { meaning, clues, check, term } = explain(row, recording)
-  const { name, mark } = KINDS[row.kind]
+type MomentProps = {
+  recording: Recording
+  row: Row
+  isHeld: boolean
+  isSelected: boolean
+  isCurrent: boolean
+  /** It has not happened yet at the moment on screen. */
+  isAhead: boolean
+  isDisabled: boolean
+  onPeek: (isOver: boolean) => void
+  onSelect: () => void
+}
+
+function Moment({
+  recording,
+  row,
+  isHeld,
+  isSelected,
+  isCurrent,
+  isAhead,
+  isDisabled,
+  onPeek,
+  onSelect,
+}: MomentProps) {
+  const item = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (isCurrent) item.current?.scrollIntoView({ block: 'nearest' })
+  }, [isCurrent])
+
   return (
-    <>
-      <p className="flex w-fit items-center gap-2 rounded-full bg-sheet px-3 py-1 text-sm font-medium">
-        <span aria-hidden className={`${mark} ${row.kind === 'request' ? 'w-4' : ''}`} />
-        {name} after {formatTime(row.start)}
-      </p>
-      <p className="mt-3 text-xl leading-tight font-bold tracking-tight text-balance wrap-anywhere">
-        {row.label}
-      </p>
-      <p className="mt-3">{meaning}</p>
-      {clues.map((clue) => (
-        <p key={clue} className="mt-3 wrap-anywhere">
-          {clue}
+    <li
+      ref={item}
+      className={`rounded-lg transition-[background-color,opacity] duration-150 ${isSelected ? 'bg-sheet' : isCurrent ? 'bg-ink/6' : ''} ${isAhead ? 'opacity-40 hover:opacity-100 focus-within:opacity-100' : ''}`}
+    >
+      <button
+        type="button"
+        disabled={isDisabled}
+        aria-expanded={isSelected}
+        className="grid w-full grid-cols-[3.25rem_0.75rem_1fr_auto] items-baseline gap-x-2 rounded-lg px-2 py-1.5 text-left enabled:cursor-pointer enabled:hover:bg-ink/5 focus-visible:-outline-offset-2"
+        onMouseEnter={() => onPeek(true)}
+        onFocus={() => onPeek(true)}
+        onBlur={() => onPeek(false)}
+        onClick={onSelect}
+      >
+        <span className="text-right text-quiet">{formatTime(row.start)}</span>
+        <span aria-hidden className="grid h-2 place-items-center self-center">
+          <span className={`${KINDS[row.kind].mark} ${row.kind === 'request' ? 'w-3' : ''}`} />
+        </span>
+        <span className={isSelected ? 'font-semibold wrap-anywhere' : 'truncate'}>
+          {describeRow(row)}
+        </span>
+        <Difference row={row} isHeld={isHeld} />
+      </button>
+      {isSelected && <Explanation recording={recording} row={row} />}
+    </li>
+  )
+}
+
+/** What holding a request back did to this row. */
+function Difference({ row, isHeld }: { row: Row; isHeld: boolean }) {
+  const text = isHeld
+    ? 'held back'
+    : row.effect === 'late'
+      ? `+${formatTime(row.start - (row.normalStart ?? 0))}`
+      : row.effect === 'new' && 'only now'
+  if (!text) return null
+  return (
+    <span
+      className={`rounded-full px-1.5 text-xs leading-5 font-medium ${row.effect === 'late' && !isHeld ? 'bg-signal' : 'bg-ink/8'}`}
+    >
+      {text}
+    </span>
+  )
+}
+
+function Explanation({ recording, row }: { recording: Recording; row: Row }) {
+  const { meaning, clues, check, term } = explain(row, recording)
+  // The answer above may already say it.
+  const news = clues.filter((clue) => !recording.answer.includes(clue))
+  const facts = [term, row.detail && (row.url ? undefined : row.detail)].filter(Boolean)
+  return (
+    <div className="appear pr-3 pb-3 pl-22 wrap-anywhere">
+      <p>{[meaning, ...news].join(' ')}</p>
+      {facts.length > 0 && (
+        <p className="mt-1.5 text-xs text-quiet">
+          {facts.map((fact) => (
+            <span key={fact} className="block select-all">
+              {fact}
+            </span>
+          ))}
         </p>
-      ))}
+      )}
       {check && check !== recording.heldBack && <HoldBack url={check} />}
       {row.url && <LetThrough url={row.url} isBlocked={row.blocked !== undefined} />}
-      {(term ?? row.detail) && (
-        <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm *:[dt]:text-ink/65">
-          {term && (
-            <>
-              <dt>Also called</dt>
-              <dd>{term}</dd>
-            </>
-          )}
-          {row.detail && (
-            <>
-              <dt>{row.url ? 'Full address' : 'In your code'}</dt>
-              <dd className="wrap-anywhere select-all">{row.detail}</dd>
-            </>
-          )}
-        </dl>
-      )}
-    </>
+    </div>
   )
 }
 
 function HoldBack({ url }: { url: string }) {
   const delay = useFirstlook((state) => state.delay)
   return (
-    <button type="button" className={`${requestButton} mt-5`} onClick={() => delay(url)}>
-      Hold {nameUrl(url)} back for {formatTime(DELAY)}
+    <button
+      type="button"
+      className={`${requestButton} mt-3`}
+      title={`Loads the page again with this answer ${formatTime(DELAY)} late, to see what waits for it`}
+      onClick={() => delay(url)}
+    >
+      Hold {nameUrl(url)} back
     </button>
   )
 }
@@ -102,7 +197,7 @@ function LetThrough({ url, isBlocked }: { url: string; isBlocked: boolean }) {
   return (
     <button
       type="button"
-      className={`${isBlocked ? requestButton : quietButton} mt-5 text-left wrap-anywhere`}
+      className={`${isBlocked ? requestButton : quietButton} mt-3 text-left wrap-anywhere`}
       onClick={() => toggleAllowed(address)}
     >
       {isBlocked ? `Let ${nameUrl(address)} through` : `Block ${nameUrl(address)} again`}

@@ -3,12 +3,12 @@ import { AddressBar } from './address-bar.tsx'
 import { Details } from './details.tsx'
 import { Logo } from './logo.tsx'
 import { Pictures } from './pictures.tsx'
+import { Player } from './player.tsx'
 import { useRecording } from './recording.ts'
-import { toMoment } from './rows.ts'
+import { findCurrent, toMoment } from './rows.ts'
 import { Share } from './share.tsx'
 import { Stage } from './stage.tsx'
 import { useFirstlook } from './store.ts'
-import { Timeline } from './timeline.tsx'
 import { Views } from './views.tsx'
 
 export function App() {
@@ -36,13 +36,19 @@ export function App() {
         </div>
       </header>
       <main
-        className={`relative flex min-h-0 flex-1 ${view === 'page' ? '' : 'gap-6 px-4 pt-1 pb-4 max-md:flex-col max-md:gap-4 lg:gap-9'}`}
+        className={`relative flex min-h-0 flex-1 ${view === 'page' ? '' : 'gap-6 px-4 pt-1 pb-3 max-md:flex-col max-md:gap-4'}`}
       >
         <Stage recording={recording} time={moment} ids={row?.ids} />
-        {view === 'overview' && <Details recording={recording} row={row} />}
+        {view === 'overview' && (
+          <Details
+            recording={recording}
+            current={time === null ? -1 : findCurrent(recording.rows, recording.firstAt, time)}
+            onPeek={setPeeked}
+          />
+        )}
         {view === 'pictures' && <Pictures recording={recording} />}
       </main>
-      <Timeline recording={recording} time={moment} onPeek={setPeeked} />
+      <Player recording={recording} time={moment} />
     </div>
   )
 }

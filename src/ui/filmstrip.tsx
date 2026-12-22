@@ -5,7 +5,7 @@ import { type Moments, SCREEN } from './stills.ts'
 const FRAMES = 10
 
 type FilmstripProps = {
-  /** Only when there are two, which are then lower to leave room for the rows. */
+  /** Only when there are two, which are then lower to leave room for the page. */
   label?: string
   moments: Moments
   span: number
@@ -15,11 +15,11 @@ type FilmstripProps = {
 export const Filmstrip = memo(function Filmstrip({ label, moments, span }: FilmstripProps) {
   return (
     <div className="relative">
-      <div className="grid grid-cols-10 gap-1 max-sm:grid-cols-5">
+      <div className="grid grid-cols-10 gap-px bg-line max-sm:grid-cols-5">
         {Array.from({ length: FRAMES }, (_, index) => (
           <div
             key={index}
-            className={`@container overflow-hidden rounded-md bg-ink/4 ring-1 ring-ink/10 max-sm:even:hidden ${label ? 'aspect-9/4' : 'aspect-8/5'}`}
+            className={`@container overflow-hidden bg-sheet max-sm:even:hidden ${label ? 'aspect-5/2' : 'aspect-2/1'}`}
           >
             {moments.stills.length > 0 && (
               <div

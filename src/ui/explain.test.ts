@@ -21,11 +21,9 @@ test('suggests the request that answered right before', () => {
   const name = row({ start: 101, label: '“Ada”' })
   expect(explain(name, record(user, name))).toMatchObject({
     check: '/api/user',
-    clues: ['/api/user answered right before.'],
+    meaning: 'JavaScript added it, right after /api/user answered.',
   })
-  expect(explain(user, record(user, name)).clues).toEqual([
-    '“Ada” appeared right after the answer.',
-  ])
+  expect(explain(user, record(user, name)).meaning).toBe('“Ada” appeared right after the answer.')
 })
 
 test('never suggests holding back a request to another server', () => {
@@ -38,8 +36,8 @@ test('never suggests holding back a request to another server', () => {
 test('finds what pushed something away', () => {
   const banner = row({ start: 900, label: '“Late banner”' })
   const shift = row({ kind: 'shift', start: 904 })
-  expect(explain(shift, record(banner, shift)).clues[0]).toContain('“Late banner” appeared')
-  expect(explain(row({ kind: 'shift', start: 10 }), record()).meaning).toContain('nobody saw it')
+  expect(explain(shift, record(banner, shift)).meaning).toContain('“Late banner” probably')
+  expect(explain(row({ kind: 'shift', start: 10 }), record()).meaning).toContain('Nobody saw it')
 })
 
 test('shows a blank screen until the browser draws', () => {

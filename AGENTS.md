@@ -13,7 +13,7 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
   - `compare.ts`: which things waited for a held request.
   - `verdict.ts`: the answer in sentences. `words.ts`: names for elements, moves and times.
   - `explain.ts`: what one row means, and the request to check.
-  - `rows.ts`: rows for `timeline.tsx`. `stills.ts`: what was on screen at a moment, and the pictures worth showing.
+  - `rows.ts`: rows for `details.tsx`, and their marks in `player.tsx`. `stills.ts`: what was on screen at a moment, and the pictures worth showing.
   - `recording.ts` puts these together once for all views. `report.ts` turns that into Markdown and JSON.
 
 ## The login
