@@ -1,9 +1,10 @@
 import { type ReactNode, useId, useState } from 'react'
+import type { tip } from './tooltip.tsx'
 
 type SegmentsProps<Value> = {
   label: string
   value: Value
-  options: { value: Value; label: ReactNode; name: string; title?: string }[]
+  options: { value: Value; label: ReactNode; name: string; hint?: ReturnType<typeof tip> }[]
   onChange: (value: Value) => void
 }
 
@@ -36,13 +37,14 @@ export function Segments<Value extends string | number>({
       {options.map((option) => (
         <label
           key={option.value}
-          title={option.title}
+          {...option.hint}
           className={`relative flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 font-medium whitespace-nowrap max-sm:px-2 transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink ${option.value === value ? '' : 'text-ink/65 hover:text-ink'}`}
         >
           <input
             type="radio"
             name={name}
             aria-label={option.name}
+            aria-description={option.hint?.['data-tip']}
             checked={option.value === value}
             className="sr-only"
             onChange={() => onChange(option.value)}

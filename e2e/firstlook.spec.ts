@@ -219,6 +219,23 @@ test('loads a page twice only the first time, and out of sight', async ({ page }
   expect(loads).toHaveLength(3)
 })
 
+test('explains a control and its key, without getting in the way of either', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  const play = page.getByRole('button', { name: 'Play' })
+  await expect(play).toBeEnabled({ timeout: 10_000 })
+  const tooltip = page.getByRole('tooltip')
+  await play.hover()
+  await expect(tooltip).toHaveText('Watch the page loadSpace')
+  await page.keyboard.press('Space')
+  await expect(tooltip).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await page.getByText('Pictures', { exact: true }).hover()
+  await expect(tooltip).toHaveText('Every moment side by side3')
+  // Into the user's page, which this document can't see.
+  await page.mouse.move(300, 400)
+  await expect(tooltip).toBeHidden()
+})
+
 test('closes a panel when someone clicks in the page', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByRole('button', { name: 'Visit as you' }).click()

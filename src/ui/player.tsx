@@ -8,13 +8,14 @@ import { describeRow, findCurrent, toLines } from './rows.ts'
 import { Segments } from './segments.tsx'
 import { toPictures } from './stills.ts'
 import { useFirstlook } from './store.ts'
+import { tip } from './tooltip.tsx'
 import { usePlayback } from './use-playback.ts'
 import { formatTime } from './words.ts'
 
 const SPEEDS = [
-  { value: 1, label: 'Real time', name: 'Real time', title: 'As fast as it really was' },
-  { value: 0.25, label: 'Slow', name: 'Slow', title: '4 times slower' },
-  { value: 0.1, label: 'Very slow', name: 'Very slow', title: '10 times slower' },
+  { value: 1, label: 'Real time', name: 'Real time', hint: tip('As fast as it really was') },
+  { value: 0.25, label: 'Slow', name: 'Slow', hint: tip('4 times slower') },
+  { value: 0.1, label: 'Very slow', name: 'Very slow', hint: tip('10 times slower') },
 ]
 
 /** The frames of a load that is still being recorded. */
@@ -96,7 +97,6 @@ export function Player({ recording, time }: PlayerProps) {
           type="range"
           aria-label="Moment"
           aria-valuetext={time === null ? 'Live page' : formatTime(time)}
-          title="Drag to move through the load"
           disabled={!finished}
           min={0}
           max={span}
@@ -170,7 +170,7 @@ function Controls({ playback, status, children }: ControlsProps) {
       <button
         type="button"
         aria-label="Previous picture"
-        title="Previous picture (left arrow)"
+        {...tip('Previous picture', { label: '←', shortcut: 'ArrowLeft' })}
         disabled={!canPlay}
         className={`${iconButton} max-sm:hidden`}
         onClick={() => step(-1)}
@@ -181,7 +181,10 @@ function Controls({ playback, status, children }: ControlsProps) {
         type="button"
         disabled={!canPlay}
         className={`${signalButton} w-22 justify-center`}
-        title={`${isPlaying ? 'Pause' : 'Play'} (space)`}
+        {...tip(isPlaying ? 'Stop here' : 'Watch the page load', {
+          label: 'Space',
+          shortcut: 'Space',
+        })}
         onClick={toggle}
       >
         <PlayIcon aria-hidden className="size-3.5 fill-current" />
@@ -190,7 +193,7 @@ function Controls({ playback, status, children }: ControlsProps) {
       <button
         type="button"
         aria-label="Next picture"
-        title="Next picture (right arrow)"
+        {...tip('Next picture', { label: '→', shortcut: 'ArrowRight' })}
         disabled={!canPlay || time === null}
         className={`${iconButton} max-sm:hidden`}
         onClick={() => step(1)}
@@ -201,7 +204,7 @@ function Controls({ playback, status, children }: ControlsProps) {
         <button
           type="button"
           className={`${quietButton} appear mx-2 whitespace-nowrap max-sm:hidden`}
-          title="Back to the live page (Escape)"
+          {...tip('Use the page again', { label: 'Esc', shortcut: 'Escape' })}
           onClick={() => {
             pause()
             goTo(null)

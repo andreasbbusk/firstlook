@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { iconButton } from './buttons.ts'
 import { toPath } from './paths.ts'
 import { useFirstlook } from './store.ts'
+import { tip } from './tooltip.tsx'
 import { Visitor } from './visitor.tsx'
 
 /** Works like the bar in a browser: reload, the address, and who the page thinks you are. */
@@ -14,7 +15,7 @@ export function AddressBar() {
       <button
         type="button"
         aria-label="Reload page"
-        title="Reload page"
+        {...tip('Load it again')}
         className={iconButton}
         onClick={() => {
           setTurns(turns + 1)
@@ -43,7 +44,7 @@ export function AddressBar() {
         <input
           id="path"
           name="path"
-          title="Type a page in your app and press Enter"
+          {...tip('Type a page in your app', { label: '↵', shortcut: 'Enter' })}
           defaultValue={asked}
           spellCheck={false}
           autoComplete="off"
