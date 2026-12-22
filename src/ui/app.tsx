@@ -28,7 +28,7 @@ export function App() {
           {delayed ? 'Load normally' : 'Reload page'}
         </button>
       </header>
-      <main className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)] gap-5 px-5 pb-4">
+      <main className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)] gap-5 px-5 pb-4 max-md:grid-cols-1 max-md:grid-rows-2 max-md:gap-3">
         <Stage recording={recording} time={moment} ids={row?.ids} />
         <Details recording={recording} row={row} />
       </main>
@@ -40,7 +40,7 @@ export function App() {
 function AddressField({ path }: { path: string }) {
   return (
     <form
-      className="mr-auto min-w-32 flex-1"
+      className="mr-auto min-w-32 flex-1 max-md:basis-[calc(100%-10rem)]"
       onSubmit={(event) => {
         event.preventDefault()
         const input = (new FormData(event.currentTarget).get('path') as string).trim()
