@@ -84,7 +84,9 @@ if (uiOrigin && window.parent !== window) {
       (list.getEntries() as PerformanceResourceTiming[])
         .filter(({ initiatorType }) => /^(fetch|xmlhttprequest)$/.test(initiatorType))
         .map((entry) => {
-          const name = entry.serverTiming.find(({ name }) => name === TIMING.name)?.description
+          const read = (name: string) =>
+            entry.serverTiming.find((timing) => timing.name === name)?.description
+          const name = read(TIMING.name)
           const address = entry.name.replace(location.origin, '').replace(BACKEND_PATH, '')
           return {
             kind: 'request',
@@ -92,6 +94,7 @@ if (uiOrigin && window.parent !== window) {
             url: name ? `${address} (${name})` : address,
             duration: entry.duration,
             status: entry.responseStatus,
+            blocked: read(TIMING.blocked),
           }
         }),
     )

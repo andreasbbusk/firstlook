@@ -19,6 +19,8 @@ type State = {
   cookies: number
   /** What the user brought from the app's own tab. Only ever kept in memory. */
   storage: BrowserStorage | null
+  /** Addresses the user lets through, although firstlook would block them. */
+  allowed: string[]
   /** Goes up by one each time the page has to load again. */
   load: number
   finished: boolean
@@ -39,6 +41,8 @@ type Actions = {
   open: (path: string) => void
   visitAs: (visitor: State['visitor'], storage: State['storage']) => void
   delay: (url: string) => void
+  /** Lets an address through, or blocks it again. */
+  toggleAllowed: (address: string) => void
   goTo: (time: number | null, selected?: number | null) => void
   receive: (message: RecorderMessage) => void
 }
@@ -82,6 +86,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     visitor: 'me',
     cookies: 0,
     storage: null,
+    allowed: [],
     load: 0,
     finished: false,
     isWarmUp: true,
@@ -94,6 +99,11 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     open: (path) => startLoad({ asked: path, path, isWarmUp: true }),
     visitAs: (visitor, storage) => startLoad({ visitor, storage, isWarmUp: true }),
     delay: (url) => startLoad({ normal: get().normal, delayed: { url, ...NOTHING } }),
+    toggleAllowed: (address) => {
+      const others = get().allowed.filter((one) => one !== address)
+      const isAllowed = others.length < get().allowed.length
+      startLoad({ allowed: isAllowed ? others : [...others, address] })
+    },
     goTo: (time, selected = null) => set({ time, selected }),
 
     receive: (message) => {

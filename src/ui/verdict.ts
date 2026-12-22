@@ -10,6 +10,20 @@ const NOTICEABLE = 300
 
 /** The answer in plain words, one sentence each: when the page was there, and what it waited for. */
 export function describeNormal(events: PageEvent[]) {
+  return [...describeLoad(events), ...describeBlocked(events)]
+}
+
+function describeBlocked(events: PageEvent[]) {
+  const blocked = events.flatMap((event) =>
+    event.kind === 'request' && event.blocked ? [nameUrl(event.url)] : [],
+  )
+  if (!blocked.length) return []
+  return [
+    `firstlook blocked ${list(blocked)}, because it could change data. If something is missing on the page, pick the request to let it through.`,
+  ]
+}
+
+function describeLoad(events: PageEvent[]) {
   if (!events.length) {
     return ['Nothing was recorded.', 'Check that your app is running, then reload.']
   }

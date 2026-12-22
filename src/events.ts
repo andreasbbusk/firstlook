@@ -14,7 +14,15 @@ export type PageEvent =
    * address is another server, whose requests do not pass through firstlook. GraphQL requests
    * share one address, so theirs ends with a name: `/graphql (GetUser)`.
    */
-  | { kind: 'request'; at: number; url: string; duration: number; status: number }
+  | {
+      kind: 'request'
+      at: number
+      url: string
+      duration: number
+      status: number
+      /** The method, if firstlook stopped it because it could change data. */
+      blocked?: string
+    }
   /** `isFromHtml` tells what the server sent from what JavaScript added. */
   | { kind: 'shown'; at: number; thing: Thing; isFromHtml: boolean }
   /** `x` and `y` are how far each thing moved, in pixels. Both are 0 when that is unknown. */
@@ -55,8 +63,8 @@ export const OPEN_PATH = '/__firstlook/open'
 export const BACKEND_PATH = '/__firstlook/to/'
 /** Added when the page wants its cookies sent to the backend. */
 export const LOGIN_HEADER = 'x-firstlook-login'
-/** What the proxy tells the recorder about a request, as a `Server-Timing` entry. */
-export const TIMING = { name: 'firstlook-name' }
+/** What the proxy tells the recorder about a request, as `Server-Timing` entries. */
+export const TIMING = { name: 'firstlook-name', blocked: 'firstlook-blocked' }
 export const REPORT_PATH = '/__firstlook/report'
 export const STILL_PATH = '/__firstlook/still'
 
@@ -65,4 +73,6 @@ export type OpenOptions = {
   /** With the cookies this browser has for `localhost`, or as someone who was never here. */
   visitor: 'me' | 'new'
   delay?: { url: string; ms: number }
+  /** Addresses that may be written to, because the user says they only read. */
+  allowed: string[]
 }

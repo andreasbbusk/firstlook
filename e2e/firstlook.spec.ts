@@ -188,7 +188,7 @@ test('works with a backend on another port', async ({ page, context }) => {
   expect(await read(`http://localhost:${targetPort}/api/user`)).toContain('Ada')
 })
 
-test('lets reads through and blocks changes', async ({ page }) => {
+test('lets reads through and blocks changes, unless the user says otherwise', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/posting')
   await page.getByLabel('Page to look at').press('Enter')
@@ -198,6 +198,12 @@ test('lets reads through and blocks changes', async ({ page }) => {
   await expect(live.locator('#savings')).toHaveText('Blocked')
 
   const query = page.getByRole('button', { name: '/graphql (GetUser) took' })
+  await expect(query).toBeEnabled({ timeout: 10_000 })
+  await page.getByRole('button', { name: '/api/savings was blocked' }).click()
+  await page.getByRole('button', { name: 'Let /api/savings through' }).click()
+  await expect(live.locator('#savings')).toContainText('Answer to')
+  await expect(live.locator('#saved')).toHaveText('Blocked')
+
   await expect(query).toBeEnabled({ timeout: 10_000 })
   await query.click()
   await page.getByRole('button', { name: 'Hold /graphql (GetUser) back' }).click()

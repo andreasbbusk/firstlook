@@ -3,7 +3,14 @@ import { buffer, text } from 'node:stream/consumers'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import sirv from 'sirv'
-import { BACKEND_PATH, LOGIN_HEADER, OPEN_PATH, REPORT_PATH, STILL_PATH } from '../events.ts'
+import {
+  BACKEND_PATH,
+  LOGIN_HEADER,
+  OPEN_PATH,
+  REPORT_PATH,
+  STILL_PATH,
+  TIMING,
+} from '../events.ts'
 import { type Jar, toJar } from './cookies.ts'
 import { readQueryName } from './graphql.ts'
 import { createProxy, parseBackend } from './proxy.ts'
@@ -43,6 +50,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       jar: Jar
       script: string
       delay?: { url: string; ms: number }
+      allowed: Set<string>
     }
   >()
   /** What the interface found last, for anything that can read a web address. */
@@ -65,6 +73,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
     const jar = toJar(params.get('visitor') === 'me' ? request.headers.cookie : '')
     visits.set(host, {
       jar,
+      allowed: new Set(params.getAll('allow')),
       script: `<script src="${RECORDER_PATH}" data-ui="${uiOrigin}" data-app="http://localhost:${targetPort}" data-cookies="${jar.size}"></script>`,
       delay: url && ms > 0 && ms <= MAX_DELAY ? { url, ms } : undefined,
     })
@@ -103,7 +112,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
   async function forwardForCopy(
     request: http.IncomingMessage,
     response: http.ServerResponse,
-    { jar, script, delay }: NonNullable<ReturnType<typeof visits.get>>,
+    { jar, script, delay, allowed }: NonNullable<ReturnType<typeof visits.get>>,
   ) {
     const isOwn = isOwnRequest(request, uiOrigin)
     const visit: Parameters<typeof forwardRequest>[2] = {
@@ -124,11 +133,17 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
 
     const { method = 'GET' } = request
     if (!READING.includes(method)) {
+      // Another website could send this too, so what the user allowed is only for the page itself.
       if (!isOwn) return refuse(response, 'Only the page itself can send this')
-      const query = await readQuery(request)
-      if (!query) return refuse(response, 'firstlook blocks requests that could change data')
-      Object.assign(visit, query)
-      url += ` (${query.name})`
+      if (!allowed.has(url.split('?')[0]!)) {
+        const query = await readQuery(request)
+        if (!query) {
+          response.setHeader('server-timing', `${TIMING.blocked};desc="${method}"`)
+          return refuse(response, 'firstlook blocks requests that could change data')
+        }
+        Object.assign(visit, query)
+        url += ` (${query.name})`
+      }
     }
     if (delay?.url === url) await wait(delay.ms)
     if (!response.destroyed) forwardRequest(request, response, visit)
