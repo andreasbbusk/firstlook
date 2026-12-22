@@ -1,4 +1,5 @@
 import http from 'node:http'
+import { text } from 'node:stream/consumers'
 import { setTimeout as wait } from 'node:timers/promises'
 
 /** Its data comes from `demoApi`, a server of its own on another port. */
@@ -45,6 +46,27 @@ const onboarding = `<!doctype html>
   </body>
 </html>`
 
+/** Reads and changes that all travel as POST, so only what they say tells them apart. */
+const posting = `<!doctype html>
+<html lang="en">
+  <head><title>Posting</title></head>
+  <body>
+    <h1>Posting</h1>
+    <p id="user">Loading user</p>
+    <p id="savings">Loading savings</p>
+    <p id="saved">Loading saved</p>
+    <script>
+      const post = (address, body, id) =>
+        fetch(address, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+          .then((r) => r.ok ? r.text() : 'Blocked')
+          .then((text) => { document.getElementById(id).textContent = text })
+      post('/graphql', { query: 'query GetUser { user { name } }' }, 'user')
+      post('/graphql', { query: 'mutation Save { save }' }, 'saved')
+      post('/api/savings', { amount: 1 }, 'savings')
+    </script>
+  </body>
+</html>`
+
 /** A page without a framework: a request that needs another one first, a slow one, and a late banner that moves the layout. */
 export const demo = http.createServer(async (request, response) => {
   if (request.url === '/api/user') {
@@ -58,6 +80,12 @@ export const demo = http.createServer(async (request, response) => {
   if (request.url === '/api/list') {
     await wait(600)
     return response.setHeader('content-type', 'application/json').end('["First","Second"]')
+  }
+  if (request.url === '/posting') {
+    return response.setHeader('content-type', 'text/html; charset=utf-8').end(posting)
+  }
+  if (request.url === '/graphql' || request.url === '/api/savings') {
+    return response.end(`Answer to ${await text(request)}`)
   }
   if (request.url === '/login') {
     // Any POST will do: this only shows how firstlook uses a login from the app's own tab.

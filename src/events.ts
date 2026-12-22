@@ -11,7 +11,8 @@ export type Thing = {
 export type PageEvent =
   /**
    * `url` starts with `/` for the app and with a host for a backend on this machine. A full
-   * address is another server, whose requests do not pass through firstlook.
+   * address is another server, whose requests do not pass through firstlook. GraphQL requests
+   * share one address, so theirs ends with a name: `/graphql (GetUser)`.
    */
   | { kind: 'request'; at: number; url: string; duration: number; status: number }
   /** `isFromHtml` tells what the server sent from what JavaScript added. */
@@ -54,6 +55,8 @@ export const OPEN_PATH = '/__firstlook/open'
 export const BACKEND_PATH = '/__firstlook/to/'
 /** Added when the page wants its cookies sent to the backend. */
 export const LOGIN_HEADER = 'x-firstlook-login'
+/** What the proxy tells the recorder about a request, as a `Server-Timing` entry. */
+export const TIMING = { name: 'firstlook-name' }
 export const REPORT_PATH = '/__firstlook/report'
 export const STILL_PATH = '/__firstlook/still'
 

@@ -188,6 +188,24 @@ test('works with a backend on another port', async ({ page, context }) => {
   expect(await read(`http://localhost:${targetPort}/api/user`)).toContain('Ada')
 })
 
+test('lets reads through and blocks changes', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/posting')
+  await page.getByLabel('Page to look at').press('Enter')
+  const live = page.frameLocator('iframe[title="Your page"]')
+  await expect(live.locator('#user')).toContainText('Answer to')
+  await expect(live.locator('#saved')).toHaveText('Blocked')
+  await expect(live.locator('#savings')).toHaveText('Blocked')
+
+  const query = page.getByRole('button', { name: '/graphql (GetUser) took' })
+  await expect(query).toBeEnabled({ timeout: 10_000 })
+  await query.click()
+  await page.getByRole('button', { name: 'Hold /graphql (GetUser) back' }).click()
+  await expect(page.getByRole('complementary')).toContainText('waits for /graphql (GetUser)', {
+    timeout: 10_000,
+  })
+})
+
 test('starts with the storage the user brings, on every load', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/onboarding')
@@ -229,6 +247,15 @@ test('never lends the login to another website', async ({ page, context }) => {
   expect(seen).toEqual([undefined, undefined])
   for (const frame of evil.frames().slice(1)) expect(frame.url()).toContain('chrome-error')
   evilServer.close()
+  let writes = 0
+  demo.on('request', ({ method }) => {
+    if (method === 'POST') writes++
+  })
+  await evil.evaluate(
+    (url) => fetch(url, { method: 'POST', mode: 'no-cors', body: '{"query":"{ a }"}' }),
+    `${copy}/graphql`,
+  )
+  expect(writes).toBe(0)
   const viaBackend = `${copy}/__firstlook/to/localhost:${apiPort}/me`
   expect((await page.request.get(viaBackend)).status()).toBe(403)
   for (const address of [viaBackend, `${copy}/account`, `http://localhost:${port}/report.json`]) {

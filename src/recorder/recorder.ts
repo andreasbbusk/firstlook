@@ -6,6 +6,7 @@ import {
   type Still,
   type StillsRequest,
   THING_ATTRIBUTE,
+  TIMING,
   type Thing,
   type VisitorState,
 } from '../events.ts'
@@ -82,13 +83,17 @@ if (uiOrigin && window.parent !== window) {
     sendEvents(
       (list.getEntries() as PerformanceResourceTiming[])
         .filter(({ initiatorType }) => /^(fetch|xmlhttprequest)$/.test(initiatorType))
-        .map((entry) => ({
-          kind: 'request',
-          at: entry.startTime,
-          url: entry.name.replace(location.origin, '').replace(BACKEND_PATH, ''),
-          duration: entry.duration,
-          status: entry.responseStatus,
-        })),
+        .map((entry) => {
+          const name = entry.serverTiming.find(({ name }) => name === TIMING.name)?.description
+          const address = entry.name.replace(location.origin, '').replace(BACKEND_PATH, '')
+          return {
+            kind: 'request',
+            at: entry.startTime,
+            url: name ? `${address} (${name})` : address,
+            duration: entry.duration,
+            status: entry.responseStatus,
+          }
+        }),
     )
   })
   requests.observe({ type: 'resource', buffered: true })
