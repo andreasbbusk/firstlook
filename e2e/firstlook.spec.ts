@@ -172,6 +172,28 @@ test('records the same page again when the browser reloads', async ({ page }) =>
   await expect(live.getByRole('heading', { name: 'Step 1' })).toBeVisible()
 })
 
+test('stays still while the page loads again', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  const play = page.getByRole('button', { name: 'Play' })
+  await expect(play).toBeEnabled({ timeout: 10_000 })
+  const boxes = () =>
+    page
+      .locator('main > *, main ol > li, [aria-label="Player"], [aria-label="Player"] button')
+      .evaluateAll((all) =>
+        all.map((one) => {
+          const { x, y, width, height } = one.getBoundingClientRect()
+          return [x, y, width, height].map(Math.round).join(' ')
+        }),
+      )
+  const before = await boxes()
+  await page.getByRole('button', { name: 'Reload page' }).click()
+  await expect(page.getByRole('status')).toBeVisible()
+  expect(await boxes()).toEqual(before)
+  await expect(play).toBeEnabled({ timeout: 10_000 })
+  await expect(page.getByRole('status')).toBeHidden()
+  expect((await boxes()).slice(0, 2)).toEqual(before.slice(0, 2))
+})
+
 test('closes a panel when someone clicks in the page', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByRole('button', { name: 'Visit as you' }).click()

@@ -121,6 +121,8 @@ export function createFilm({ getId, toId, signal }: FilmOptions) {
   )
 
   return {
+    /** When an attribute changed last, because some libraries move things by hand. */
+    changedAt: () => copies.at(-1)?.changes.at(-1)?.at ?? 0,
     /** Takes a copy just before the browser draws, so all changes in the same frame are in it. */
     schedule(at: number) {
       if (!frame && copies.length < STILL_LIMIT) frame = requestAnimationFrame(() => take(at))

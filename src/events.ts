@@ -62,6 +62,8 @@ export type Film = { stills: Still[]; motions: Motion[] }
 export type RecorderMessage =
   | { source: 'firstlook'; type: 'start'; app: string; path: string; cookies: number }
   | { source: 'firstlook'; type: 'events'; events: PageEvent[] }
+  /** Nothing is loading or moving any more, so the interface does not have to wait and see. */
+  | { source: 'firstlook'; type: 'quiet' }
   | { source: 'firstlook'; type: 'stills'; film: Film }
 
 /** From the interface to a copy, once the page is finished. */

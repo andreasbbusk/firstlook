@@ -38,9 +38,14 @@ export const Details = memo(function Details({ recording, current, onPeek }: Det
       <Answer recording={recording} />
       <section
         aria-label="What happened"
+        aria-busy={!finished}
         className="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 [scrollbar-gutter:stable]"
       >
-        <ol onMouseLeave={() => peek(null)}>
+        {recording.isEmpty && <Placeholder />}
+        <ol
+          className={`transition-opacity duration-200 ${finished ? '' : 'opacity-45'}`}
+          onMouseLeave={() => peek(null)}
+        >
           {rows.map((row, index) => (
             <Moment
               key={index}
@@ -72,15 +77,34 @@ export const Details = memo(function Details({ recording, current, onPeek }: Det
   )
 })
 
+/** Where the rows will be, so the first load has a shape instead of a gap. */
+function Placeholder() {
+  return (
+    <div aria-hidden className="space-y-4 px-2 pt-2">
+      {['w-3/4', 'w-3/5', 'w-4/5', 'w-1/2', 'w-2/3'].map((width) => (
+        <div key={width} className="flex gap-4">
+          <span className="h-3 w-11 rounded-full bg-ink/6" />
+          <span className={`h-3 rounded-full bg-ink/6 ${width}`} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function Answer({ recording }: { recording: Recording }) {
-  const { answer, events, finished, heldBack } = recording
+  const { answer, events, finished, heldBack, isEmpty } = recording
   const [headline, ...explanation] = answer
   const reload = useFirstlook((state) => state.reload)
   const suspect = finished && !heldBack && isHalfFinished(events) ? findSuspect(events) : undefined
   return (
     <div>
-      <div aria-live="polite">
-        <p className="text-2xl leading-[1.1] font-bold tracking-[-0.025em] text-balance">
+      <div
+        aria-live="polite"
+        className={`transition-opacity duration-200 ${finished || isEmpty ? '' : 'opacity-45'}`}
+      >
+        <p
+          className={`text-2xl leading-[1.1] font-bold tracking-[-0.025em] text-balance ${isEmpty ? 'min-h-[2lh]' : ''}`}
+        >
           {headline}
         </p>
         {explanation.map((sentence) => (
