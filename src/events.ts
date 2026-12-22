@@ -33,8 +33,15 @@ export type BrowserStorage = { local: Record<string, string>; session: Record<st
 /** The interface gives this to a copy as its `window.name`, the only thing readable at once. */
 export type VisitorState = BrowserStorage & { source: 'firstlook'; cookies: string }
 
+/** From the interface to a still: show this, and outline these things. */
+export type DrawMessage = { source: 'firstlook'; type: 'draw'; html: string; ids: number[] }
+
+/** On an element in a still: the `id` of its `Thing`. */
+export const THING_ATTRIBUTE = 'data-firstlook'
+
 /** Opening a copy through this path sets how it loads, then continues to the page itself. */
 export const OPEN_PATH = '/__firstlook/open'
+export const STILL_PATH = '/__firstlook/still'
 
 export type OpenOptions = {
   path: string
