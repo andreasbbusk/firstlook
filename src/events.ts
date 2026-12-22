@@ -1,6 +1,6 @@
 /** An element as a person would point it out, plus where a developer can find it. */
 export type Thing = {
-  /** Points the element out again in the copy that recorded it. */
+  /** Points the element out again in the stills of the same load. */
   id: number
   tag: string
   selector: string
@@ -20,13 +20,23 @@ export type PageEvent =
   /** The first time the page read this key from the browser's storage. */
   | { kind: 'read'; at: number; storage: 'session' | 'local'; key: string }
 
+/** What the page looked like from this moment on. */
+export type Still = { at: number; html: string }
+
 /** From a copy to the interface. `cookies` is how many the visit started with. */
 export type RecorderMessage =
   | { source: 'firstlook'; type: 'start'; path: string; cookies: number }
   | { source: 'firstlook'; type: 'events'; events: PageEvent[] }
+  | { source: 'firstlook'; type: 'stills'; stills: Still[] }
 
-/** From the interface to a copy: outline these things, and nothing else. */
-export type PointMessage = { source: 'firstlook'; type: 'point'; ids: number[] }
+/** From the interface to a copy, once the page is finished. */
+export type StillsRequest = { source: 'firstlook'; type: 'send-stills' }
+
+/** From the interface to a still: show this, and outline these things. */
+export type DrawMessage = { source: 'firstlook'; type: 'draw'; html: string; ids: number[] }
+
+/** On an element in a still: the `id` of its `Thing`. */
+export const THING_ATTRIBUTE = 'data-firstlook'
 
 export type BrowserStorage = { local: Record<string, string>; session: Record<string, string> }
 
@@ -35,6 +45,7 @@ export type VisitorState = BrowserStorage & { source: 'firstlook'; cookies: stri
 
 /** Opening a copy through this path sets how it loads, then continues to the page itself. */
 export const OPEN_PATH = '/__firstlook/open'
+export const STILL_PATH = '/__firstlook/still'
 
 export type OpenOptions = {
   path: string

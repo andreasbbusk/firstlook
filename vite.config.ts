@@ -7,13 +7,13 @@ export default defineConfig({
   build: { outDir: 'dist/ui' },
   pack: [
     { entry: ['src/server/cli.ts'], format: 'esm', platform: 'node', fixedExtension: false },
-    {
-      entry: ['src/recorder/recorder.ts'],
-      format: 'iife',
-      platform: 'browser',
-      outputOptions: { entryFileNames: 'recorder.js' },
+    ...['recorder', 'still'].map((name) => ({
+      entry: [`src/${name}/${name}.ts`],
+      format: 'iife' as const,
+      platform: 'browser' as const,
+      outputOptions: { entryFileNames: `${name}.js` },
       clean: false,
-    },
+    })),
   ],
   test: { include: ['src/**/*.test.ts'] },
   fmt: { semi: false, singleQuote: true },

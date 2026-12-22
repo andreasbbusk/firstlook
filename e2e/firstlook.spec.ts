@@ -41,7 +41,9 @@ test.afterAll(() => {
 test('shows what the page did, in order', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   const log = page.getByRole('region', { name: 'What happened' })
-  await expect(log).toContainText('Pick a request', { timeout: 10_000 })
+  await expect(page.getByRole('complementary').getByText('Pick a request')).toBeVisible({
+    timeout: 10_000,
+  })
   await expect(log).toContainText('“Save” moved down 18 px')
 
   await expect(log).not.toContainText('getElementById')
@@ -57,15 +59,15 @@ test('shows what the page did, in order', async ({ page }) => {
 test('shows what waits for a request', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByRole('button', { name: '/api/user took' }).click({ timeout: 10_000 })
-  const log = page.getByRole('region', { name: 'What happened' })
-  await expect(log).toContainText(
-    'When /api/user is 1.0 s late, so are “Ada”, “3 new messages” and /api/messages?user=Ada.',
-    { timeout: 10_000 },
-  )
+  await page.getByRole('button', { name: 'Hold /api/user back' }).click()
+  const answer = page.getByRole('complementary', { name: 'Explanation' })
+  await page.mouse.move(0, 0)
+  await expect(answer).toContainText('When /api/user is 1.0 s late, so are', { timeout: 10_000 })
+  await expect(answer).toContainText('“Ada”, “3 new messages”')
+  await expect(page.getByText('Held back', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Load normally' }).click()
-  await expect(log).toContainText('Pick a request')
-  await expect(log).not.toContainText('later')
+  await expect(page.getByText('Held back', { exact: true })).toBeHidden()
 })
 
 test('explains why the main content came late, and points it out', async ({ page, context }) => {
@@ -73,17 +75,32 @@ test('explains why the main content came late, and points it out', async ({ page
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/onboarding')
   await page.getByLabel('Page to look at').press('Enter')
-  const log = page.getByRole('region', { name: 'What happened' })
-  await expect(log).toContainText('it waited for your JavaScript', { timeout: 10_000 })
-  await expect(log).toContainText('“onboarding-step”')
+  const answer = page.getByRole('complementary', { name: 'Explanation' })
+  await expect(answer).toContainText('it waited for your JavaScript', { timeout: 10_000 })
+  await expect(answer).toContainText('“onboarding-step”')
 
-  await log.getByText('Main content: “Step 1').hover()
-  await expect(page.frameLocator('iframe').locator('h1')).toHaveCSS('outline-style', 'solid')
+  await page.getByRole('button', { name: 'Main content: “Step 1' }).hover()
+  const still = page.frameLocator('main iframe[title="A moment of your page"]')
+  await expect(still.locator('h1')).toHaveCSS('outline-style', 'solid')
 
   await page.getByRole('button', { name: 'Copy report' }).click()
   const report = await page.evaluate(() => navigator.clipboard.readText())
   expect(report).toContain('/onboarding')
   expect(report).toContain('`h1`')
+})
+
+test('shows the page as it was at a moment', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  const slider = page.getByRole('slider', { name: 'Moment' })
+  await expect(slider).toBeEnabled({ timeout: 10_000 })
+  const still = page.frameLocator('main iframe[title="A moment of your page"]')
+  await slider.fill('400')
+  await expect(still.locator('body')).toContainText('Loading list')
+  await expect(still.locator('body')).toContainText('3 new messages')
+  await expect(still.locator('body')).not.toContainText('Late banner')
+  await slider.fill('950')
+  await expect(still.locator('body')).toContainText('Late banner')
+  await expect(still.locator('body')).toContainText('Second')
 })
 
 test('uses the login from the app’s own tab, and can visit as a stranger', async ({
@@ -108,9 +125,7 @@ test('uses the login from the app’s own tab, and can visit as a stranger', asy
   await expect(live.getByRole('heading', { name: 'Log in' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(
-    page
-      .getByRole('region', { name: 'What happened' })
-      .getByText('Your app opened /login instead of /account.'),
+    page.getByRole('complementary').getByText('Your app opened /login instead of /account.'),
   ).toBeVisible({
     timeout: 10_000,
   })
@@ -174,8 +189,8 @@ test('only opens pages in the app', async ({ request }) => {
 
 test('a copy cannot change data in the app', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
-  await expect(page.getByText('Pick a request')).toBeVisible({ timeout: 10_000 })
-  const copy = page.frameLocator('iframe')
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
+  const copy = page.frameLocator('iframe[title="Your page"]')
   await copy.getByRole('button', { name: 'Save' }).click()
   await expect(copy.getByRole('button', { name: '403' })).toBeVisible()
 })

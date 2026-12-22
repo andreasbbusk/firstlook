@@ -19,7 +19,7 @@ export function describeNormal(events: PageEvent[]) {
 
   const name = nameInSentence(main.thing)
   const gap = main.at - first.at
-  if (gap < NOTICEABLE) {
+  if (!isHalfFinished(events)) {
     return [
       `The main content, ${name}, was there after ${formatTime(main.at)}.`,
       describeNext(events),
@@ -27,13 +27,13 @@ export function describeNormal(events: PageEvent[]) {
   }
   return [
     `Your page looked half finished for ${formatTime(gap)}: something showed after ${formatTime(first.at)}, but the main content, ${name}, came after ${formatTime(main.at)}.`,
-    ...explainWait(events, first.at, main),
+    ...explainWait(events, main),
   ]
 }
 
-function explainWait(
+/** Why the main content came later than the first thing to see. */
+export function explainWait(
   events: PageEvent[],
-  firstAt: number,
   { at, addedAt }: Extract<PageEvent, { kind: 'main' }>,
 ) {
   if (addedAt === undefined || at - addedAt > NOTICEABLE) {
@@ -42,17 +42,11 @@ function explainWait(
       `It was already ${since} but stayed hidden, so look for an entrance animation or a slow image, font or stylesheet.`,
     ]
   }
-  const answered = events
-    .filter((event) => event.kind === 'request')
-    .filter(({ url, at, duration }) => {
-      return url.startsWith('/') && at + duration > firstAt && at + duration <= addedAt
-    })
-    .toSorted((a, b) => a.at + a.duration - b.at - b.duration)
-    .at(-1)
+  const answered = findSuspect(events)
   const reads = events.filter((event) => event.kind === 'read').filter(({ at }) => at <= addedAt)
   const sentences = [
     answered
-      ? `JavaScript added it after ${answered.url} answered. Pick that request to check if it waited for it.`
+      ? `JavaScript added it after ${answered} answered. Hold that request back to check if it waited for it.`
       : 'It was not in the HTML and no request answered in between, so it waited for your JavaScript.',
   ]
   if (reads.length) {
@@ -64,17 +58,43 @@ function explainWait(
   return sentences
 }
 
+/** Whether the page looked half finished for long enough to notice. */
+export function isHalfFinished(events: PageEvent[]) {
+  const first = events.find(({ kind }) => kind === 'first')
+  const main = events.findLast(({ kind }) => kind === 'main')
+  return first !== undefined && main !== undefined && main.at - first.at >= NOTICEABLE
+}
+
+/** The request that answered last between the first thing to see and the main content. */
+export function findSuspect(events: PageEvent[]) {
+  const first = events.find(({ kind }) => kind === 'first')
+  const main = events.findLast((event) => event.kind === 'main')
+  if (!first || !main?.addedAt) return undefined
+  const { addedAt } = main
+  if (main.at - addedAt > NOTICEABLE) return undefined
+  return events
+    .filter((event) => event.kind === 'request')
+    .map(({ url, at, duration }) => ({ url, end: at + duration }))
+    .filter(({ url, end }) => url.startsWith('/') && end > first.at && end <= addedAt)
+    .toSorted((a, b) => a.end - b.end)
+    .at(-1)?.url
+}
+
 function describeEnd(events: PageEvent[]) {
   const end = Math.max(
     ...events.map((event) => event.at + (event.kind === 'request' ? event.duration : 0)),
   )
-  return [`The page was done after ${formatTime(end)}.`, describeNext(events)]
+  return [
+    `The page was done after ${formatTime(end)}.`,
+    'Your browser didn’t report which part was the main content, so firstlook can’t say if it came late.',
+    describeNext(events),
+  ]
 }
 
 const describeNext = (events: PageEvent[]) =>
   events.some((event) => event.kind === 'request' && event.url.startsWith('/'))
-    ? 'Pick a request to see what waits for it.'
-    : 'It made no requests to your app after loading, so there is nothing to delay.'
+    ? 'Pick a request and hold it back to see what waits for it.'
+    : 'It made no requests to your app after loading, so there is nothing to hold back.'
 
 export function describeDelay(url: string, delay: number, { events, missing }: Comparison) {
   const things = (effect: string) =>

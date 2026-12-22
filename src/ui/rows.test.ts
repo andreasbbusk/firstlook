@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 import type { PageEvent } from '../events.ts'
-import { type Row, toLabelSide, toRows, toScale } from './cascade-rows.ts'
+import { type Row, toLabelSide, toRows, toScale } from './rows.ts'
 
 const shown = (at: number, text: string): { event: PageEvent } => ({
   event: { kind: 'shown', at, thing: { id: 0, tag: 'p', selector: 'p', text } },

@@ -13,3 +13,18 @@
   --color-shift: #b3270f;
   --color-visible: #7a2391;
 }
+
+/* The playhead is drawn over the whole timeline, so the slider itself stays out of sight. */
+.scrubber {
+  appearance: none;
+  background: none;
+}
+.scrubber::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+}
+.scrubber::-moz-range-thumb {
+  width: 1px;
+  border: 0;
+  opacity: 0;
+}

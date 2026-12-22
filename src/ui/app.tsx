@@ -1,18 +1,29 @@
 import { useState } from 'react'
-import { Cascade } from './cascade.tsx'
-import { toOpenUrl, toVisitorState } from './recorder-link.ts'
-import { DELAY, useFirstlook } from './store.ts'
+import { CopyButton } from './copy-button.tsx'
+import { Details } from './details.tsx'
+import { useRecording } from './recording.ts'
+import { toMarkdown } from './report.ts'
+import { Stage } from './stage.tsx'
+import { useFirstlook } from './store.ts'
+import { Timeline, toMoment } from './timeline.tsx'
 import { Visitor } from './visitor.tsx'
 
 export function App() {
-  const { asked, load, delayed, reload } = useFirstlook()
+  const recording = useRecording()
+  const { asked, delayed, finished, time, selected, reload } = useFirstlook()
+  /** The row under the pointer or keyboard focus. It wins until the user moves on. */
+  const [peeked, setPeeked] = useState<number | null>(null)
+
+  const row = finished ? recording.rows[peeked ?? selected ?? -1] : undefined
+  const moment = row ? toMoment(row, recording.firstAt) : time
 
   return (
-    <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)_minmax(0,26rem)] bg-surround text-sm text-ink">
-      <header className="flex items-center gap-3 px-5 py-3">
+    <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)_minmax(0,46dvh)] bg-surround text-sm text-ink">
+      <header className="flex flex-wrap items-center gap-3 px-5 py-3">
         <h1 className="mr-2 text-lg font-bold tracking-tight">firstlook</h1>
         <AddressField key={asked} path={asked} />
         <Visitor />
+        {finished && <CopyButton text={toMarkdown(recording)} label="Copy report" />}
         <button
           type="button"
           className="rounded-md bg-ink px-3.5 py-1.5 font-medium text-panel hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-request"
@@ -21,10 +32,11 @@ export function App() {
           {delayed ? 'Load normally' : 'Reload page'}
         </button>
       </header>
-      <main className="px-5 pb-5">
-        <PageCopy key={load} />
+      <main className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)] gap-5 px-5 pb-4">
+        <Stage recording={recording} time={moment} ids={row?.ids} />
+        <Details recording={recording} row={row} />
       </main>
-      <Cascade />
+      <Timeline recording={recording} time={moment} onPeek={setPeeked} />
     </div>
   )
 }
@@ -32,7 +44,7 @@ export function App() {
 function AddressField({ path }: { path: string }) {
   return (
     <form
-      className="flex-1"
+      className="mr-auto min-w-32 flex-1"
       onSubmit={(event) => {
         event.preventDefault()
         const input = (new FormData(event.currentTarget).get('path') as string).trim()
@@ -50,14 +62,4 @@ function AddressField({ path }: { path: string }) {
       />
     </form>
   )
-}
-
-/** Keeps the address it was created with: the page itself decides where it goes from there. */
-function PageCopy() {
-  const [{ src, name }] = useState(() => {
-    const { asked, visitor, delayed } = useFirstlook.getState()
-    const delay = delayed ? { url: delayed.url, ms: DELAY } : undefined
-    return { src: toOpenUrl({ path: asked, visitor, delay }), name: toVisitorState() }
-  })
-  return <iframe title="Your page" src={src} name={name} className="size-full bg-white" />
 }

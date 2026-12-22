@@ -1,7 +1,7 @@
 import http from 'node:http'
 import { fileURLToPath } from 'node:url'
 import sirv from 'sirv'
-import { OPEN_PATH } from '../events.ts'
+import { OPEN_PATH, STILL_PATH } from '../events.ts'
 import { type Jar, toJar } from './cookies.ts'
 import { createProxy } from './proxy.ts'
 
@@ -14,6 +14,11 @@ type Options = {
 }
 
 const RECORDER_PATH = '/__firstlook/recorder.js'
+const STILL_SCRIPT_PATH = '/__firstlook/still.js'
+const SCRIPTS: Record<string, string> = {
+  [RECORDER_PATH]: '/recorder.js',
+  [STILL_SCRIPT_PATH]: '/still.js',
+}
 const MAX_DELAY = 10_000
 const READING = ['GET', 'HEAD', 'OPTIONS']
 
@@ -24,7 +29,7 @@ const READING = ['GET', 'HEAD', 'OPTIONS']
 export function createServer({ targetPort, assets, uiOrigin }: Options) {
   // `dev` reads files on request: during development the built interface does not exist.
   const serveUi = sirv(fileURLToPath(new URL('ui', assets)), { single: true, dev: true })
-  const serveRecorder = sirv(fileURLToPath(assets), { dev: true })
+  const serveScript = sirv(fileURLToPath(assets), { dev: true })
   const { forwardRequest, forwardUpgrade } = createProxy(targetPort, uiOrigin)
 
   /** How each copy loads, by host. */
@@ -56,6 +61,16 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
     response.writeHead(302, { location: page.href, 'cache-control': 'no-store' }).end()
   }
 
+  /** An empty page that draws stills. It may load the app's styles and images, but run no code. */
+  function sendStillPage(host: string, response: http.ServerResponse) {
+    response
+      .writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'content-security-policy': `default-src * data: blob: 'unsafe-inline'; script-src http://${host}${STILL_SCRIPT_PATH}; connect-src 'none'; frame-src 'none'; frame-ancestors ${uiOrigin}`,
+      })
+      .end(`<!doctype html><script src="${STILL_SCRIPT_PATH}" data-ui="${uiOrigin}"></script>`)
+  }
+
   return http
     .createServer((request, response) => {
       const name = hostname(request)
@@ -71,10 +86,12 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
         return serveUi(request, response)
       }
 
-      if (pathname === RECORDER_PATH) {
-        request.url = '/recorder.js'
-        return serveRecorder(request, response)
+      const script = SCRIPTS[pathname]
+      if (script) {
+        request.url = script
+        return serveScript(request, response)
       }
+      if (pathname === STILL_PATH) return sendStillPage(host, response)
       if (!READING.includes(request.method ?? '')) {
         return refuse(response, 'firstlook blocks requests that could change data')
       }
