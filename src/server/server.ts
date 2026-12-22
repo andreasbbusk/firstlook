@@ -2,6 +2,7 @@ import http from 'node:http'
 import { fileURLToPath } from 'node:url'
 import sirv from 'sirv'
 import { OPEN_PATH } from '../events.ts'
+import { type Jar, toJar } from './cookies.ts'
 import { createProxy } from './proxy.ts'
 
 type Options = {
@@ -18,63 +19,88 @@ const READING = ['GET', 'HEAD', 'OPTIONS']
 
 /**
  * `localhost` serves the interface. Every `<name>.localhost` serves its own copy of the app,
- * so copies do not share cookies or local storage.
+ * so copies do not share cookies or local storage. The interface uses the one called `a`.
  */
 export function createServer({ targetPort, assets, uiOrigin }: Options) {
   // `dev` reads files on request: during development the built interface does not exist.
   const serveUi = sirv(fileURLToPath(new URL('ui', assets)), { single: true, dev: true })
   const serveRecorder = sirv(fileURLToPath(assets), { dev: true })
-  const { forwardRequest, forwardUpgrade } = createProxy(
-    targetPort,
-    `<script src="${RECORDER_PATH}" data-ui="${uiOrigin}"></script>`,
-  )
+  const { forwardRequest, forwardUpgrade } = createProxy(targetPort, uiOrigin)
 
-  /** The request each copy holds back, by host. */
-  const delays = new Map<string, { url: string; ms: number }>()
+  /** How each copy loads, by host. */
+  const visits = new Map<
+    string,
+    { jar: Jar; script: string; delay?: { url: string; ms: number } }
+  >()
 
-  /** Changes how a copy loads and sends it on to the page, so the interface needs no other API. */
-  function open(host: string, params: URLSearchParams, response: http.ServerResponse) {
+  /**
+   * Starts a visit and sends the frame on to the page. This runs on the interface's own host,
+   * because that is where a browser sends the cookies it has for the app: they ignore ports.
+   */
+  function open(
+    request: http.IncomingMessage,
+    params: URLSearchParams,
+    response: http.ServerResponse,
+  ) {
+    const host = `a.${request.headers.host}`
     const page = new URL(params.get('path') ?? '/', `http://${host}`)
     if (page.host !== host) return refuse(response, 'Only pages in your app can be opened')
     const url = params.get('delay')
     const ms = Number(params.get('ms'))
-    if (url && ms > 0 && ms <= MAX_DELAY) delays.set(host, { url, ms })
-    else delays.delete(host)
-    response
-      .writeHead(302, { location: page.pathname + page.search, 'cache-control': 'no-store' })
-      .end()
+    const jar = toJar(params.get('visitor') === 'me' ? request.headers.cookie : '')
+    visits.set(host, {
+      jar,
+      script: `<script src="${RECORDER_PATH}" data-ui="${uiOrigin}" data-cookies="${jar.size}"></script>`,
+      delay: url && ms > 0 && ms <= MAX_DELAY ? { url, ms } : undefined,
+    })
+    response.writeHead(302, { location: page.href, 'cache-control': 'no-store' }).end()
   }
 
   return http
     .createServer((request, response) => {
       const name = hostname(request)
-      if (name === 'localhost') return serveUi(request, response)
+      const host = request.headers.host ?? ''
       // Any other name could be an outside site pointing its domain at this machine.
-      if (!name.endsWith('.localhost')) return refuse(response, 'Unknown host')
-      if (request.url === RECORDER_PATH) {
+      if (name !== 'localhost' && !name.endsWith('.localhost')) {
+        return refuse(response, 'Unknown host')
+      }
+      const { pathname, searchParams } = new URL(request.url ?? '/', `http://${host}`)
+      if (name === 'localhost') {
+        if (pathname === OPEN_PATH) return open(request, searchParams, response)
+        response.setHeader('content-security-policy', "frame-ancestors 'none'")
+        return serveUi(request, response)
+      }
+
+      if (pathname === RECORDER_PATH) {
         request.url = '/recorder.js'
         return serveRecorder(request, response)
       }
-      const host = request.headers.host ?? ''
-      const { pathname, searchParams } = new URL(request.url ?? '/', `http://${host}`)
-      if (pathname === OPEN_PATH) return open(host, searchParams, response)
-      // shortcut: a copy never writes, so login inside it fails; allow it when real apps need it
       if (!READING.includes(request.method ?? '')) {
         return refuse(response, 'firstlook blocks requests that could change data')
       }
-      const delay = delays.get(host)
-      if (!delay || delay.url !== request.url) return forwardRequest(request, response)
+      const visit = visits.get(host)
+      if (!visit) return refuse(response, 'Open this page from firstlook')
+      const { delay, ...rest } = visit
+      const allowed = { ...rest, jar: isOwnRequest(request, uiOrigin) ? visit.jar : undefined }
+      if (!delay || delay.url !== request.url) return forwardRequest(request, response, allowed)
       setTimeout(() => {
-        if (!response.destroyed) forwardRequest(request, response)
+        if (!response.destroyed) forwardRequest(request, response, allowed)
       }, delay.ms)
     })
     .on('upgrade', (request, socket, head) => {
       const isOwnPage =
         hostname(request).endsWith('.localhost') &&
         request.headers.origin === `http://${request.headers.host}`
-      if (isOwnPage) forwardUpgrade(request, socket, head)
-      else socket.destroy()
+      if (isOwnPage) {
+        forwardUpgrade(request, socket, head, visits.get(request.headers.host ?? '')?.jar)
+      } else socket.destroy()
     })
+}
+
+/** Other websites can send requests here too, but those must not use the visitor's login. */
+function isOwnRequest({ headers }: http.IncomingMessage, uiOrigin: string) {
+  if (headers['sec-fetch-site'] === 'same-origin') return true
+  return headers['sec-fetch-dest'] === 'iframe' && headers.referer?.startsWith(`${uiOrigin}/`)
 }
 
 function hostname({ headers }: http.IncomingMessage) {

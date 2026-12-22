@@ -20,14 +20,25 @@ export type PageEvent =
   /** The first time the page read this key from the browser's storage. */
   | { kind: 'read'; at: number; storage: 'session' | 'local'; key: string }
 
+/** From a copy to the interface. `cookies` is how many the visit started with. */
 export type RecorderMessage =
-  | { source: 'firstlook'; type: 'start'; path: string }
+  | { source: 'firstlook'; type: 'start'; path: string; cookies: number }
   | { source: 'firstlook'; type: 'events'; events: PageEvent[] }
 
 /** From the interface to a copy: outline these things, and nothing else. */
 export type PointMessage = { source: 'firstlook'; type: 'point'; ids: number[] }
 
+export type BrowserStorage = { local: Record<string, string>; session: Record<string, string> }
+
+/** The interface gives this to a copy as its `window.name`, the only thing readable at once. */
+export type VisitorState = BrowserStorage & { source: 'firstlook'; cookies: string }
+
 /** Opening a copy through this path sets how it loads, then continues to the page itself. */
 export const OPEN_PATH = '/__firstlook/open'
 
-export type OpenOptions = { path: string; delay?: { url: string; ms: number } }
+export type OpenOptions = {
+  path: string
+  /** With the cookies this browser has for `localhost`, or as someone who was never here. */
+  visitor: 'me' | 'new'
+  delay?: { url: string; ms: number }
+}

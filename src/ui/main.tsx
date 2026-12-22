@@ -6,5 +6,5 @@ import { useFirstlook } from './store.ts'
 import './styles.css'
 
 listenToRecorder()
-useFirstlook.getState().loadNormally()
+useFirstlook.getState().reload()
 createRoot(document.getElementById('root')!).render(<App />)

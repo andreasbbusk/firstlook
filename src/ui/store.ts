@@ -1,12 +1,20 @@
 import { create } from 'zustand'
-import type { PageEvent, RecorderMessage } from '../events.ts'
+import type { BrowserStorage, OpenOptions, PageEvent, RecorderMessage } from '../events.ts'
 
 export const DELAY = 1000
 /** A load counts as finished when nothing has happened for this long. */
 const QUIET = 1500
 
 type State = {
+  /** The page the user asked for. */
+  asked: string
+  /** The page the app opened, which can be a login page instead. */
   path: string
+  visitor: OpenOptions['visitor']
+  /** How many cookies the visit started with. */
+  cookies: number
+  /** What the user brought from the app's own tab. Only ever kept in memory. */
+  storage: BrowserStorage | null
   /** Goes up by one each time the page has to load again. */
   load: number
   finished: boolean
@@ -19,8 +27,9 @@ type State = {
 }
 
 type Actions = {
-  loadNormally: () => void
+  reload: () => void
   open: (path: string) => void
+  visitAs: (visitor: State['visitor'], storage: State['storage']) => void
   delay: (url: string) => void
   receive: (message: RecorderMessage) => void
 }
@@ -52,15 +61,21 @@ export const useFirstlook = create<State & Actions>((set, get) => {
   }
 
   return {
+    asked: '/',
     path: '/',
+    visitor: 'me',
+    cookies: 0,
+    storage: null,
     load: 0,
     finished: false,
     isWarmUp: true,
     normal: [],
     delayed: null,
 
-    loadNormally: () => startLoad({ normal: [], delayed: null }),
-    open: (path) => startLoad({ path, normal: [], delayed: null, isWarmUp: true }),
+    reload: () => startLoad({ normal: [], delayed: null }),
+    open: (path) => startLoad({ asked: path, path, normal: [], delayed: null, isWarmUp: true }),
+    visitAs: (visitor, storage) =>
+      startLoad({ visitor, storage, normal: [], delayed: null, isWarmUp: true }),
     delay: (url) => startLoad({ delayed: { url, events: [] } }),
 
     receive: (message) => {
@@ -72,8 +87,8 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       const isOtherPage = message.path !== get().path
       if (get().delayed && isOtherPage) return get().open(message.path)
       // Only a finished page can have been left by the user. Before that, it was a redirect.
-      if (get().finished && isOtherPage) set({ isWarmUp: true })
-      set({ path: message.path })
+      if (get().finished && isOtherPage) set({ asked: message.path, isWarmUp: true })
+      set({ path: message.path, cookies: message.cookies })
       setEvents(() => [])
     },
   }

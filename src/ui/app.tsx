@@ -1,26 +1,28 @@
 import { useState } from 'react'
 import { Cascade } from './cascade.tsx'
-import { toCopyUrl } from './recorder-link.ts'
+import { toOpenUrl, toVisitorState } from './recorder-link.ts'
 import { DELAY, useFirstlook } from './store.ts'
+import { Visitor } from './visitor.tsx'
 
 export function App() {
-  const { path, load, delayed, loadNormally } = useFirstlook()
+  const { asked, load, delayed, reload } = useFirstlook()
 
   return (
     <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)_minmax(0,26rem)] bg-surround text-sm text-ink">
-      <header className="flex items-center gap-5 px-5 py-3">
-        <h1 className="text-lg font-bold tracking-tight">firstlook</h1>
-        <AddressField key={path} path={path} />
+      <header className="flex items-center gap-3 px-5 py-3">
+        <h1 className="mr-2 text-lg font-bold tracking-tight">firstlook</h1>
+        <AddressField key={asked} path={asked} />
+        <Visitor />
         <button
           type="button"
           className="rounded-md bg-ink px-3.5 py-1.5 font-medium text-panel hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-request"
-          onClick={loadNormally}
+          onClick={reload}
         >
           {delayed ? 'Load normally' : 'Reload page'}
         </button>
       </header>
       <main className="px-5 pb-5">
-        <PageCopy key={load} delayedUrl={delayed?.url} />
+        <PageCopy key={load} />
       </main>
       <Cascade />
     </div>
@@ -51,12 +53,11 @@ function AddressField({ path }: { path: string }) {
 }
 
 /** Keeps the address it was created with: the page itself decides where it goes from there. */
-function PageCopy({ delayedUrl }: { delayedUrl?: string }) {
-  const [src] = useState(() =>
-    toCopyUrl({
-      path: useFirstlook.getState().path,
-      delay: delayedUrl ? { url: delayedUrl, ms: DELAY } : undefined,
-    }),
-  )
-  return <iframe title="Your page" src={src} className="size-full bg-white" />
+function PageCopy() {
+  const [{ src, name }] = useState(() => {
+    const { asked, visitor, delayed } = useFirstlook.getState()
+    const delay = delayed ? { url: delayed.url, ms: DELAY } : undefined
+    return { src: toOpenUrl({ path: asked, visitor, delay }), name: toVisitorState() }
+  })
+  return <iframe title="Your page" src={src} name={name} className="size-full bg-white" />
 }

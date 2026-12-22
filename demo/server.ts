@@ -33,6 +33,30 @@ export const demo = http.createServer(async (request, response) => {
     await wait(600)
     return response.setHeader('content-type', 'application/json').end('["First","Second"]')
   }
+  if (request.url === '/login') {
+    // Any POST will do: this only shows how firstlook uses a login from the app's own tab.
+    if (request.method === 'POST') {
+      return response
+        .writeHead(303, {
+          location: '/account',
+          'set-cookie': ['session=ada; HttpOnly; SameSite=Lax; Path=/', 'theme=dark; Path=/'],
+        })
+        .end()
+    }
+    return response
+      .setHeader('content-type', 'text/html; charset=utf-8')
+      .end('<!doctype html><h1>Log in</h1><form method="post"><button>Log in</button></form>')
+  }
+  if (request.url === '/account') {
+    if (!request.headers.cookie?.includes('session=ada')) {
+      return response.writeHead(303, { location: '/login' }).end()
+    }
+    return response
+      .setHeader('content-type', 'text/html; charset=utf-8')
+      .end(
+        '<!doctype html><h1>Hello Ada</h1><p id="theme"></p><script>document.getElementById("theme").textContent = document.cookie</script>',
+      )
+  }
   if (request.url === '/onboarding') {
     return response.setHeader('content-type', 'text/html; charset=utf-8').end(onboarding)
   }

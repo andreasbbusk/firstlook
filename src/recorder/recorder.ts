@@ -1,4 +1,4 @@
-import type { PageEvent, PointMessage, RecorderMessage, Thing } from '../events.ts'
+import type { PageEvent, PointMessage, RecorderMessage, Thing, VisitorState } from '../events.ts'
 
 type LayoutShift = PerformanceEntry & {
   sources: { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[]
@@ -6,7 +6,7 @@ type LayoutShift = PerformanceEntry & {
 
 type LargestPaint = PerformanceEntry & { element: Element | null }
 
-const uiOrigin = document.currentScript?.dataset.ui
+const { ui: uiOrigin, cookies } = document.currentScript?.dataset ?? {}
 const IGNORED = 'script,style,template,link,meta,noscript,title'
 const TEXT_LIMIT = 80
 
@@ -21,7 +21,13 @@ if (uiOrigin && window.parent !== window) {
     if (events.length) send({ source: 'firstlook', type: 'events', events })
   }
 
-  send({ source: 'firstlook', type: 'start', path: location.pathname + location.search })
+  becomeVisitor()
+  send({
+    source: 'firstlook',
+    type: 'start',
+    path: location.pathname + location.search,
+    cookies: Number(cookies),
+  })
 
   const recordAdded = (records: MutationRecord[], isFromHtml: boolean) => {
     const at = performance.now()
@@ -166,6 +172,22 @@ function toId(element: Element) {
     ids.set(element, id)
   }
   return id
+}
+
+/** Every load starts from the same storage and cookies, or two loads could not be compared. */
+function becomeVisitor() {
+  if (!window.name.startsWith('{"source":"firstlook"')) return
+  const { local, session, cookies } = JSON.parse(window.name) as VisitorState
+  window.name = ''
+  localStorage.clear()
+  sessionStorage.clear()
+  for (const [key, value] of Object.entries(local)) localStorage.setItem(key, value)
+  for (const [key, value] of Object.entries(session)) sessionStorage.setItem(key, value)
+  const attributes = 'path=/; SameSite=None; Secure; Partitioned'
+  for (const pair of document.cookie.split('; ')) {
+    document.cookie = `${pair.split('=')[0]}=; ${attributes}; Max-Age=0`
+  }
+  for (const pair of cookies.split('; ')) if (pair) document.cookie = `${pair}; ${attributes}`
 }
 
 function hasAddedAncestor(node: Node, added: Set<Node>) {
