@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { inkButton } from './buttons.ts'
 import { Filmstrip } from './filmstrip.tsx'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
@@ -36,7 +37,8 @@ export function Timeline({ recording, time, onPeek }: TimelineProps) {
         <button
           type="button"
           disabled={!canPlay}
-          className="w-20 rounded-md bg-ink py-1.5 font-medium text-panel hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-request disabled:opacity-40"
+          className={`${inkButton} w-20`}
+          title="Press space to play or pause, and Escape for the live page"
           onClick={toggle}
         >
           {isPlaying ? 'Pause' : 'Play'}
@@ -53,7 +55,7 @@ export function Timeline({ recording, time, onPeek }: TimelineProps) {
             </option>
           ))}
         </select>
-        <p className="w-16 font-medium tabular-nums">{time === null ? 'Live' : formatTime(time)}</p>
+        <p className="w-16 font-medium">{time === null ? 'Live' : formatTime(time)}</p>
         {chosen !== null && (
           <button
             type="button"
@@ -117,7 +119,7 @@ export function Timeline({ recording, time, onPeek }: TimelineProps) {
               {lines.map((line) => (
                 <div
                   key={line}
-                  className="absolute inset-y-0 border-l border-line pt-1 pl-1.5 text-xs text-quiet tabular-nums"
+                  className="absolute inset-y-0 border-l border-line pt-1 pl-1.5 text-xs text-quiet"
                   style={{ left: `${(line / span) * 100}%` }}
                 >
                   {formatTime(line)}

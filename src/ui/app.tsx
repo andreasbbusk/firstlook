@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { inkButton } from './buttons.ts'
 import { Details } from './details.tsx'
 import { useRecording } from './recording.ts'
 import { Share } from './share.tsx'
@@ -19,19 +20,15 @@ export function App() {
   return (
     <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)_minmax(0,46dvh)] bg-surround text-sm text-ink">
       <header className="flex flex-wrap items-center gap-3 px-5 py-3">
-        <h1 className="mr-2 text-lg font-bold tracking-tight">firstlook</h1>
+        <h1 className="mr-2 text-xl font-bold tracking-tight">firstlook</h1>
         <AddressField key={asked} path={asked} />
         <Visitor />
         <Share recording={recording} />
-        <button
-          type="button"
-          className="rounded-md bg-ink px-3.5 py-1.5 font-medium text-panel hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-request"
-          onClick={reload}
-        >
+        <button type="button" className={inkButton} onClick={reload}>
           {delayed ? 'Load normally' : 'Reload page'}
         </button>
       </header>
-      <main className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)] gap-5 px-5 pb-4">
+      <main className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)] gap-5 px-5 pb-4 max-md:grid-cols-1 max-md:grid-rows-2 max-md:gap-3">
         <Stage recording={recording} time={moment} ids={row?.ids} />
         <Details recording={recording} row={row} />
       </main>
@@ -43,7 +40,7 @@ export function App() {
 function AddressField({ path }: { path: string }) {
   return (
     <form
-      className="mr-auto min-w-32 flex-1"
+      className="mr-auto min-w-32 flex-1 max-md:basis-[calc(100%-10rem)]"
       onSubmit={(event) => {
         event.preventDefault()
         const input = (new FormData(event.currentTarget).get('path') as string).trim()

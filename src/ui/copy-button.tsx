@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { quietButton } from './popover.tsx'
+import { quietButton } from './buttons.ts'
 
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState('')

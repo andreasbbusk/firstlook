@@ -24,15 +24,36 @@ export function usePlayback(end: number) {
     return () => cancelAnimationFrame(frame)
   }, [isPlaying, speed, end])
 
+  const toggle = () => {
+    if (!isPlaying) useFirstlook.getState().goTo(useFirstlook.getState().time ?? 0)
+    setIsPlaying(!isPlaying)
+  }
+
+  useEffect(() => {
+    if (!canPlay) return
+    const listen = (event: KeyboardEvent) => {
+      const { target } = event
+      const isTyping =
+        target instanceof HTMLElement &&
+        target.matches('button, a, select, summary, textarea, pre, input:not([type="range"])')
+      if (event.key === 'Escape' && !document.querySelector(':popover-open')) {
+        setIsPlaying(false)
+        useFirstlook.getState().goTo(null)
+      } else if (event.key === ' ' && !isTyping) {
+        event.preventDefault()
+        toggle()
+      }
+    }
+    window.addEventListener('keydown', listen)
+    return () => window.removeEventListener('keydown', listen)
+  })
+
   return {
     isPlaying,
     speed,
     setSpeed,
     canPlay,
     pause: () => setIsPlaying(false),
-    toggle: () => {
-      if (!isPlaying) useFirstlook.getState().goTo(useFirstlook.getState().time ?? 0)
-      setIsPlaying(!isPlaying)
-    },
+    toggle,
   }
 }

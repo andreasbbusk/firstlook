@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { CopyButton } from './copy-button.tsx'
-import { Popover, quietButton } from './popover.tsx'
+import { quietButton } from './buttons.ts'
+import { Popover } from './popover.tsx'
 import { publishReport, serverOrigin } from './recorder-link.ts'
 import type { Recording } from './recording.ts'
 import { toJson, toMarkdown } from './report.ts'
