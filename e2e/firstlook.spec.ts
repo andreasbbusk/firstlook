@@ -1,6 +1,6 @@
 import { createServer as createHttpServer, type Server } from 'node:http'
 import { type AddressInfo, connect } from 'node:net'
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 import { demo, demoApi } from '../demo/server.ts'
 import { createServer } from '../src/server/server.ts'
 
@@ -234,6 +234,24 @@ test('records the same page again when the browser reloads', async ({ page }) =>
   await expect(page.getByRole('radio', { name: 'Full page' })).toBeChecked()
   const live = page.frameLocator('iframe[title="Your page"]')
   await expect(live.getByRole('heading', { name: 'Step 1' })).toBeVisible()
+})
+
+test('has the same gap on every side of what lies in a bar', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  const box = async (locator: Locator) => (await locator.boundingBox())!
+  const bar = await box(page.locator('header form').locator('..'))
+  const visitor = await box(page.getByRole('button', { name: 'Visit as you' }))
+  const right = bar.x + bar.width - visitor.x - visitor.width
+  const below = bar.y + bar.height - visitor.y - visitor.height
+  expect([visitor.y - bar.y, below]).toEqual([right, right])
+
+  const views = page.getByRole('group', { name: 'View' })
+  const track = await box(views)
+  const thumb = await box(views.locator('> span'))
+  expect([thumb.y - track.y, track.height - thumb.height]).toEqual([
+    thumb.x - track.x,
+    2 * (thumb.x - track.x),
+  ])
 })
 
 test('stays still while the page loads again', async ({ page }) => {

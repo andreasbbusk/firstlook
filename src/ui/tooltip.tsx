@@ -99,10 +99,10 @@ export function Tooltip() {
       ref={panel}
       popover="manual"
       role="tooltip"
-      className="tooltip pointer-events-none fixed inset-auto m-0 max-w-64 items-center gap-2 overflow-visible rounded-lg bg-ink px-2.5 py-1.5 text-xs font-medium text-sheet"
+      className="tooltip pointer-events-none fixed inset-auto m-0 max-w-64 items-center gap-2 overflow-visible rounded-[10px] bg-ink px-2.5 py-1.5 text-xs font-medium text-sheet"
     >
       <span />
-      <kbd className="-mr-1 rounded-sm bg-sheet/18 px-1.5 font-sans" />
+      <kbd className="-mr-1 rounded-[4px] bg-sheet/18 px-1.5 font-sans" />
     </div>
   )
 }

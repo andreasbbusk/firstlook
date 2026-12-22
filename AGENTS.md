@@ -54,6 +54,7 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 - Any website can send requests to the server. One that can't be read must be refused, never thrown on.
 - The recorder says when a page is quiet: no request, finite animation or changing attribute for 600 ms. What comes later is added in one go.
 - Tailwind's `scale-*` sets `scale`, not `transform`. Name `scale` in a transition, or it jumps.
+- A bar is 36 px high and what lies in it 28 px, so the gap is 4 px on every side and the round ends share one centre. Never override a size in `buttons.ts` with a second class: which one wins depends on the order in the stylesheet, and a 28 px button came out as 32 px that way.
 - Explain a control with `tip()` from `tooltip.tsx`, never with `title`. Name the key there too.
 - Never animate the page or the views. Scaling a page with heavy effects dropped to 13-80 frames a second, and view transitions froze for half a second (Quibble, 2026-12-22). Small controls may move, with only `transform` and `opacity`.
 - Listen on loopback only, and send recordings only to the interface's own origin.

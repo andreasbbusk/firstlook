@@ -1,6 +1,6 @@
 import { ChevronRight, HatGlasses, User } from 'lucide-react'
 import { useState } from 'react'
-import { inkButton, quietButton } from './buttons.ts'
+import { barButton, inkButton } from './buttons.ts'
 import { CopyButton } from './copy-button.tsx'
 import { Popover } from './popover.tsx'
 import { parseStorage, READ_STORAGE } from './storage.ts'
@@ -27,7 +27,7 @@ export function Visitor() {
         </>
       }
       title="Who visits?"
-      className={`${quietButton} min-h-7 shrink-0 px-2.5 py-0.5 max-sm:px-2`}
+      className={barButton}
     >
       <fieldset className="mt-4 grid gap-2">
         <legend className="sr-only">Who visits the page</legend>

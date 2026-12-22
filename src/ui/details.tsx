@@ -173,13 +173,13 @@ function Moment({
   return (
     <li
       ref={item}
-      className={`rounded-lg transition-[background-color,opacity] duration-150 ${isSelected ? 'bg-sheet' : isCurrent ? 'bg-ink/6' : ''} ${isAhead ? 'opacity-40 hover:opacity-100 focus-within:opacity-100' : ''}`}
+      className={`rounded-lg transition-[background-color,opacity] duration-150 ${isSelected ? 'bg-sheet' : isCurrent ? 'bg-ink/6' : isDisabled ? '' : 'hover:bg-ink/5'} ${isAhead ? 'opacity-40 hover:opacity-100 focus-within:opacity-100' : ''}`}
     >
       <button
         type="button"
         disabled={isDisabled}
         aria-expanded={isSelected}
-        className="grid w-full grid-cols-[3.25rem_0.75rem_1fr_auto] items-baseline gap-x-2 rounded-lg px-2 py-1.5 text-left enabled:cursor-pointer enabled:hover:bg-ink/5 focus-visible:-outline-offset-2"
+        className="grid w-full grid-cols-[3.25rem_0.75rem_1fr_auto] items-baseline gap-x-2 rounded-lg px-2 py-1.5 text-left enabled:cursor-pointer focus-visible:-outline-offset-2"
         onMouseEnter={onHover}
         onFocus={() => onPeek(true)}
         onBlur={() => onPeek(false)}
