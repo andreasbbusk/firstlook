@@ -10,11 +10,22 @@ See what your page shows while it loads, in which order, and why.
 firstlook runs next to your dev server and opens your page. It works with any framework, because it only looks at the page itself.
 
 - **Read the answer.** "Your page looked half finished for 784 ms", followed by what the main content waited for: a request, your JavaScript, browser storage or an animation.
-- **Move through the load.** Drag over the filmstrip or press Play to see the page as it was at any moment, in slow motion if you like. Space plays and pauses, Escape goes back to the live page.
+- **Move through the load.** Drag over the filmstrip or press Play to see the page as it was at any moment, in slow motion if you like.
+- **Use the page at full size.** Full page gives your page the whole window, live or at any moment, with the player below it.
+- **Look at the pictures.** Pictures shows every moment the page looked different, and how long it stayed that way. Pick one to open it at full size.
 - **Point at anything.** Each line explains what it means, what may have caused it and where it is on the page.
 - **Check a cause.** Hold a request back for a second. The held load appears under the normal one, and everything that waited for it is late too.
 - **Choose who visits.** Use your own login, or see what a stranger sees.
 - **Take it with you.** Copy the findings as text, download them as JSON, or let a script or coding agent read `http://localhost:4400/report.md`.
+
+### Keyboard
+
+| Key         | What it does                                     |
+| ----------- | ------------------------------------------------ |
+| `Space`     | Play or pause                                    |
+| `←` `→`     | The picture before or after this one             |
+| `Esc`       | Back to the live page, then back to the overview |
+| `1` `2` `3` | Overview, full page, pictures                    |
 
 ## Pages behind a login
 

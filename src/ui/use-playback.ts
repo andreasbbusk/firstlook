@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import type { Picture } from './stills.ts'
 import { useFirstlook } from './store.ts'
+import { isTyping } from './views.tsx'
 
 /** Moves through the load at a fraction of its real speed and ends on the live page. */
-export function usePlayback(end: number) {
+export function usePlayback(end: number, pictures: Picture[]) {
   const [isPlaying, setIsPlaying] = useState(false)
   const [speed, setSpeed] = useState(0.25)
   const canPlay = useFirstlook((state) => state.finished)
@@ -29,19 +31,37 @@ export function usePlayback(end: number) {
     setIsPlaying(!isPlaying)
   }
 
+  /** To the picture before or after this one. After the last one comes the live page. */
+  const step = (direction: -1 | 1) => {
+    const { time, goTo } = useFirstlook.getState()
+    const now = time ?? Infinity
+    const next =
+      direction === 1
+        ? pictures.find(({ at }) => at > now)
+        : (pictures.findLast(({ at }) => at < now) ?? pictures[0])
+    setIsPlaying(false)
+    goTo(next?.at ?? null)
+  }
+
   useEffect(() => {
     if (!canPlay) return
     const listen = (event: KeyboardEvent) => {
-      const { target } = event
-      const isTyping =
-        target instanceof HTMLElement &&
-        target.matches('button, a, select, summary, textarea, pre, input:not([type="range"])')
-      if (event.key === 'Escape' && !document.querySelector(':popover-open')) {
+      const { target, key } = event
+      const { view, time, goTo, show } = useFirstlook.getState()
+      if (document.querySelector(':popover-open') || isTyping(target)) return
+      const isControl = target instanceof HTMLElement && target.matches('button, a, summary')
+      const hasArrows = target instanceof HTMLInputElement
+      if (key === 'Escape') {
         setIsPlaying(false)
-        useFirstlook.getState().goTo(null)
-      } else if (event.key === ' ' && !isTyping) {
+        if (time === null) show('overview')
+        else goTo(null)
+      } else if (view === 'pictures') {
+        return
+      } else if (key === ' ' && !isControl) {
         event.preventDefault()
         toggle()
+      } else if ((key === 'ArrowLeft' || key === 'ArrowRight') && !hasArrows) {
+        step(key === 'ArrowLeft' ? -1 : 1)
       }
     }
     window.addEventListener('keydown', listen)
@@ -55,5 +75,6 @@ export function usePlayback(end: number) {
     canPlay,
     pause: () => setIsPlaying(false),
     toggle,
+    step,
   }
 }

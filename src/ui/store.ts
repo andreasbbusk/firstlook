@@ -5,11 +5,18 @@ export const DELAY = 1000
 /** A load counts as finished when nothing has happened for this long. */
 const QUIET = 1500
 
+/**
+ * `overview` explains the load, `page` gives the page the whole window, and `pictures` shows every
+ * moment side by side.
+ */
+export type View = 'overview' | 'page' | 'pictures'
+
 export type Load = { events: PageEvent[]; stills: Still[] }
 
 const NOTHING: Load = { events: [], stills: [] }
 
 type State = {
+  view: View
   /** The address of the user's own server. Known once the page has started. */
   app: string
   /** The page the user asked for. */
@@ -39,6 +46,7 @@ type State = {
 }
 
 type Actions = {
+  show: (view: View) => void
   reload: () => void
   open: (path: string) => void
   visitAs: (visitor: State['visitor'], storage: State['storage']) => void
@@ -83,6 +91,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
   }
 
   return {
+    view: 'overview',
     app: '',
     asked: '/',
     path: '/',
@@ -98,6 +107,15 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     time: null,
     selected: null,
 
+    show: (view) => {
+      const { view: before, finished, normal, delayed } = get()
+      if (view === before) return
+      set({ view, ...(view === 'pictures' && { time: null, selected: null }) })
+      // The page gets another size here, which ends its recording. Half a load says nothing.
+      if (!finished && (view === 'page' || before === 'page')) {
+        startLoad(delayed ? { normal, delayed: { url: delayed.url, ...NOTHING } } : {})
+      }
+    },
     reload: () => startLoad({}),
     open: (path) => startLoad({ asked: path, path, isWarmUp: true }),
     visitAs: (visitor, storage) => startLoad({ visitor, storage, isWarmUp: true }),

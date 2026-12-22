@@ -109,6 +109,35 @@ test('shows the page as it was at a moment', async ({ page }) => {
   await expect(still.locator('body')).toContainText('Second')
 })
 
+test('gives the page the whole window without loading it again', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
+  const live = page.frameLocator('iframe[title="Your page"]')
+  await live.locator('body').evaluate((body) => (body.dataset.same = 'yes'))
+  await page.getByText('Full page').click()
+  await expect(page.getByRole('complementary')).toBeHidden()
+  await expect.poll(() => live.locator('body').evaluate(() => innerWidth)).toBe(1280)
+  await expect.poll(() => live.locator('body').evaluate(() => innerHeight)).toBeLessThan(700)
+  await expect(live.locator('body')).toHaveAttribute('data-same', 'yes')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('complementary')).toBeVisible()
+})
+
+test('shows every picture and opens one, then steps to the next', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
+  await page.keyboard.press('3')
+  const pictures = page.getByRole('region', { name: 'Pictures' })
+  await expect(pictures.getByRole('button').first()).toContainText('A blank screen')
+  await pictures.getByRole('button', { name: '“First”' }).click()
+  await expect(pictures).toBeHidden()
+  const still = page.frameLocator('main iframe[title="A moment of your page"]')
+  await expect(still.locator('body')).toContainText('Second')
+  await expect(still.locator('body')).not.toContainText('Late banner')
+  await page.keyboard.press('ArrowRight')
+  await expect(still.locator('body')).toContainText('Late banner')
+})
+
 test('uses the login from the app’s own tab, and can visit as a stranger', async ({
   page,
   context,

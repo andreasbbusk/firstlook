@@ -85,3 +85,17 @@ test('keeps a load in place while someone looks at it', () => {
   const { finished, normal } = useFirstlook.getState()
   expect([finished, normal.events.length]).toEqual([true, 1])
 })
+
+test('starts over when the page changes size halfway through a load', () => {
+  start('/')
+  record(request(10))
+  const { load, show } = useFirstlook.getState()
+  show('pictures')
+  expect(useFirstlook.getState().load).toBe(load)
+  show('page')
+  expect(useFirstlook.getState().load).toBe(load + 1)
+  start('/')
+  vi.advanceTimersByTime(1500)
+  show('overview')
+  expect(useFirstlook.getState().load).toBe(load + 1)
+})

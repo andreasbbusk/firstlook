@@ -10,27 +10,37 @@ type StageProps = { recording: Recording; time: number | null; ids?: number[] }
 /** The page at the chosen moment. The live page stays underneath, so it can still be used. */
 export function Stage({ recording, time, ids }: StageProps) {
   const load = useFirstlook((state) => state.load)
+  const isFull = useFirstlook((state) => state.view === 'page')
   const area = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(0)
+  const [room, setRoom] = useState({ width: 0, height: 0 })
 
+  // Also right after the view changes, so the page never shows at its old size first.
   useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry!.contentRect
-      setScale(Math.min(width / SCREEN.width, height / SCREEN.height))
-    })
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = area.current!
+      setRoom({ width, height })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
     observer.observe(area.current!)
     return () => observer.disconnect()
-  }, [])
+  }, [isFull])
+
+  const screen = isFull ? room : SCREEN
+  const scale = Math.min(room.width / screen.width, room.height / screen.height) || 0
 
   return (
-    <div ref={area} className="relative aspect-8/5 min-h-0 overflow-hidden md:h-full md:max-w-3/5">
+    <div
+      ref={area}
+      className={`relative min-h-0 overflow-hidden ${isFull ? 'flex-1' : 'aspect-8/5 md:h-full md:max-w-3/5'}`}
+    >
       <div
-        className="overflow-hidden rounded-lg bg-white"
-        style={{ width: SCREEN.width * scale, height: SCREEN.height * scale }}
+        className={`overflow-hidden bg-white ${isFull ? '' : 'rounded-lg'}`}
+        style={{ width: screen.width * scale, height: screen.height * scale }}
       >
         <div
           className="relative origin-top-left"
-          style={{ ...SCREEN, transform: `scale(${scale})` }}
+          style={{ ...screen, transform: isFull ? undefined : `scale(${scale})` }}
         >
           <LivePage key={load} />
           {recording.stills.length > 0 && (

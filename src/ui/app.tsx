@@ -2,16 +2,18 @@ import { useState } from 'react'
 import { AddressBar } from './address-bar.tsx'
 import { Details } from './details.tsx'
 import { Logo } from './logo.tsx'
+import { Pictures } from './pictures.tsx'
 import { useRecording } from './recording.ts'
 import { toMoment } from './rows.ts'
 import { Share } from './share.tsx'
 import { Stage } from './stage.tsx'
 import { useFirstlook } from './store.ts'
 import { Timeline } from './timeline.tsx'
+import { Views } from './views.tsx'
 
 export function App() {
   const recording = useRecording()
-  const { finished, time, selected } = useFirstlook()
+  const { view, finished, time, selected } = useFirstlook()
   /** The row under the pointer or keyboard focus. It wins until the user moves on. */
   const [peeked, setPeeked] = useState<number | null>(null)
 
@@ -29,12 +31,16 @@ export function App() {
           <AddressBar />
         </div>
         <div className="flex items-center justify-end gap-2">
+          <Views />
           <Share recording={recording} />
         </div>
       </header>
-      <main className="flex min-h-0 flex-1 gap-6 px-4 pt-1 pb-4 max-md:flex-col max-md:gap-4 lg:gap-9">
+      <main
+        className={`relative flex min-h-0 flex-1 ${view === 'page' ? '' : 'gap-6 px-4 pt-1 pb-4 max-md:flex-col max-md:gap-4 lg:gap-9'}`}
+      >
         <Stage recording={recording} time={moment} ids={row?.ids} />
-        <Details recording={recording} row={row} />
+        {view === 'overview' && <Details recording={recording} row={row} />}
+        {view === 'pictures' && <Pictures recording={recording} />}
       </main>
       <Timeline recording={recording} time={moment} onPeek={setPeeked} />
     </div>

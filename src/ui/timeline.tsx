@@ -1,11 +1,12 @@
-import { Pause, Play, X } from 'lucide-react'
-import type { CSSProperties } from 'react'
-import { quietButton, signalButton } from './buttons.ts'
+import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react'
+import type { CSSProperties, ReactNode } from 'react'
+import { iconButton, signalButton, quietButton } from './buttons.ts'
 import { Filmstrip } from './filmstrip.tsx'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
 import { describeRow, type Row, toLabelSide, toMoment } from './rows.ts'
 import { Segments } from './segments.tsx'
+import { toPictures } from './stills.ts'
 import { useFirstlook } from './store.ts'
 import { usePlayback } from './use-playback.ts'
 import { formatTime } from './words.ts'
@@ -26,12 +27,20 @@ type TimelineProps = {
 /** Every row sits at its moment, so order reads downwards and time reads across. */
 export function Timeline({ recording, time, onPeek }: TimelineProps) {
   const { rows, span, step, finished, heldBack, stills, firstAt } = recording
-  const { normal, selected, time: chosen, goTo } = useFirstlook()
+  const { view, normal, selected, time: chosen, goTo } = useFirstlook()
   const end = Math.max(0, ...rows.map((row) => row.end))
-  const playback = usePlayback(end)
+  const playback = usePlayback(end, toPictures(recording))
   const { isPlaying, pause } = playback
   const lines = Array.from({ length: Math.round(span / step) }, (_, index) => index * step)
   const normalFirst = normal.events.find(({ kind }) => kind === 'first')?.at ?? 0
+  const isFull = view === 'page'
+  // Rows can lie behind one another in time, so this is not always the last one.
+  const latest = rows
+    .filter(({ kind }) => kind !== 'request')
+    .filter((row) => time !== null && toMoment(row, firstAt) <= time)
+    .toSorted((a, b) => a.start - b.start)
+    .at(-1)
+
   const scrubber = (
     <input
       type="range"
@@ -63,62 +72,86 @@ export function Timeline({ recording, time, onPeek }: TimelineProps) {
   return (
     <section
       aria-label="What happened"
-      className="flex h-[42dvh] flex-col rounded-t-2xl bg-sheet px-4"
+      hidden={view === 'pictures'}
+      className={`flex flex-col bg-sheet px-4 ${isFull ? '' : 'h-[42dvh] rounded-t-2xl'}`}
     >
-      <Controls playback={playback} time={time} />
+      <Controls playback={playback} time={time}>
+        {isFull && latest && (
+          <p className="min-w-0 truncate max-sm:hidden">{describeRow(latest)}</p>
+        )}
+      </Controls>
 
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <div className="relative grid shrink-0 gap-1">
-          {heldBack && (
-            <Filmstrip label="Normal" stills={normal.stills} firstAt={normalFirst} span={span} />
-          )}
-          <Filmstrip
-            label={heldBack && 'Held back'}
-            stills={stills}
-            firstAt={firstAt}
-            span={span}
-          />
+      {isFull ? (
+        <div className="relative mb-3 h-6 shrink-0 rounded-md bg-ink/5">
+          {rows.map((row, index) => (
+            <span
+              key={index}
+              aria-hidden
+              className={`absolute top-1/2 -translate-y-1/2 ${KINDS[row.kind].mark}`}
+              style={{
+                left: `${(row.start / span) * 100}%`,
+                width:
+                  row.kind === 'request' ? `${((row.end - row.start) / span) * 100}%` : undefined,
+              }}
+            />
+          ))}
           {scrubber}
+          {playhead}
         </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto pb-4 [scrollbar-width:none]">
-          <div className="relative min-h-full">
-            <div aria-hidden className="absolute inset-0">
-              {lines.map((line) => (
-                <div
-                  key={line}
-                  className="absolute inset-y-0 border-l border-line pt-1.5 pl-1.5 text-xs text-quiet first:border-transparent first:pl-0"
-                  style={{ left: `${(line / span) * 100}%` }}
-                >
-                  {formatTime(line)}
-                </div>
-              ))}
-            </div>
-            <ol className="relative pt-7" onMouseLeave={() => onPeek(null)}>
-              {rows.map((row, index) => (
-                <TimelineRow
-                  key={index}
-                  row={row}
-                  span={span}
-                  isHeld={row.url !== undefined && row.url === heldBack}
-                  isSelected={index === selected}
-                  isAhead={chosen !== null && selected === null && row.start > chosen}
-                  isDisabled={!finished}
-                  onPeek={(isOver) => onPeek(isOver && !isPlaying ? index : null)}
-                  onSelect={() => {
-                    pause()
-                    goTo(
-                      index === selected ? null : toMoment(row, firstAt),
-                      index === selected ? null : index,
-                    )
-                  }}
-                />
-              ))}
-            </ol>
+      ) : (
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div className="relative grid shrink-0 gap-1">
+            {heldBack && (
+              <Filmstrip label="Normal" stills={normal.stills} firstAt={normalFirst} span={span} />
+            )}
+            <Filmstrip
+              label={heldBack && 'Held back'}
+              stills={stills}
+              firstAt={firstAt}
+              span={span}
+            />
+            {scrubber}
           </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto pb-4 [scrollbar-width:none]">
+            <div className="relative min-h-full">
+              <div aria-hidden className="absolute inset-0">
+                {lines.map((line) => (
+                  <div
+                    key={line}
+                    className="absolute inset-y-0 border-l border-line pt-1.5 pl-1.5 text-xs text-quiet first:border-transparent first:pl-0"
+                    style={{ left: `${(line / span) * 100}%` }}
+                  >
+                    {formatTime(line)}
+                  </div>
+                ))}
+              </div>
+              <ol className="relative pt-7" onMouseLeave={() => onPeek(null)}>
+                {rows.map((row, index) => (
+                  <TimelineRow
+                    key={index}
+                    row={row}
+                    span={span}
+                    isHeld={row.url !== undefined && row.url === heldBack}
+                    isSelected={index === selected}
+                    isAhead={chosen !== null && selected === null && row.start > chosen}
+                    isDisabled={!finished}
+                    onPeek={(isOver) => onPeek(isOver && !isPlaying ? index : null)}
+                    onSelect={() => {
+                      pause()
+                      goTo(
+                        index === selected ? null : toMoment(row, firstAt),
+                        index === selected ? null : index,
+                      )
+                    }}
+                  />
+                ))}
+              </ol>
+            </div>
+          </div>
+          {playhead}
         </div>
-        {playhead}
-      </div>
+      )}
     </section>
   )
 }
@@ -126,14 +159,25 @@ export function Timeline({ recording, time, onPeek }: TimelineProps) {
 type ControlsProps = {
   playback: ReturnType<typeof usePlayback>
   time: number | null
+  children: ReactNode
 }
 
-function Controls({ playback, time }: ControlsProps) {
-  const { isPlaying, speed, setSpeed, canPlay, toggle, pause } = playback
+function Controls({ playback, time, children }: ControlsProps) {
+  const { isPlaying, speed, setSpeed, canPlay, toggle, step, pause } = playback
   const { time: chosen, goTo } = useFirstlook()
   const PlayIcon = isPlaying ? Pause : Play
   return (
     <div className="flex items-center gap-1 py-2.5">
+      <button
+        type="button"
+        aria-label="Previous picture"
+        title="Previous picture (left arrow)"
+        disabled={!canPlay}
+        className={`${iconButton} max-sm:hidden`}
+        onClick={() => step(-1)}
+      >
+        <SkipBack aria-hidden className="size-3.5 fill-current" />
+      </button>
       <button
         type="button"
         disabled={!canPlay}
@@ -144,9 +188,20 @@ function Controls({ playback, time }: ControlsProps) {
         <PlayIcon aria-hidden className="size-3.5 fill-current" />
         {isPlaying ? 'Pause' : 'Play'}
       </button>
+      <button
+        type="button"
+        aria-label="Next picture"
+        title="Next picture (right arrow)"
+        disabled={!canPlay || chosen === null}
+        className={`${iconButton} max-sm:hidden`}
+        onClick={() => step(1)}
+      >
+        <SkipForward aria-hidden className="size-3.5 fill-current" />
+      </button>
       <p className="ml-2 w-16 shrink-0 text-base font-bold tracking-tight">
         {time === null ? 'Live' : formatTime(time)}
       </p>
+      {children}
       <div className="ml-auto flex items-center gap-2 pl-2">
         {chosen !== null && (
           <button
