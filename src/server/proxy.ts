@@ -1,3 +1,4 @@
+import { BACKEND_PATH, LOGIN_HEADER } from '../events.ts'
 import http from 'node:http'
 import net from 'node:net'
 import type { Duplex } from 'node:stream'
@@ -13,16 +14,22 @@ const DROPPED_HEADERS = [
   'transfer-encoding',
 ]
 
+/** Another server on this machine that the app's pages talk to. */
+export type Backend = { hostname: string; port: number; path: string }
+
 type Visit = {
   /** Missing when the request may not use the visitor's login. */
   jar?: Jar
   /** Added to every page. */
   script: string
+  /** Where the request goes, if not to the app itself. */
+  backend?: Backend
 }
 
 /** Forwards a copy's traffic to the app. Only pages from `uiOrigin` may show the copy. */
 export function createProxy(targetPort: number, uiOrigin: string) {
   const targetHost = `localhost:${targetPort}`
+  const appOrigin = `http://${targetHost}`
 
   /** Makes a request look like it came straight from the app's own page. */
   function toTarget(headers: http.IncomingHttpHeaders, jar?: Jar): http.IncomingHttpHeaders {
@@ -37,20 +44,57 @@ export function createProxy(targetPort: number, uiOrigin: string) {
     return result
   }
 
+  /** What the browser would send if the app's own page had asked. */
+  function toBackend(headers: http.IncomingHttpHeaders, backend: Backend, jar?: Jar) {
+    const result: http.IncomingHttpHeaders = {
+      ...toTarget(headers, jar),
+      host: `${backend.hostname}:${backend.port}`,
+      origin: appOrigin,
+      referer: `${appOrigin}/`,
+      'sec-fetch-site': backend.hostname === 'localhost' ? 'same-site' : 'cross-site',
+    }
+    delete result[LOGIN_HEADER]
+    return result
+  }
+
+  /** The page would not have been given this answer either, had it asked without firstlook. */
+  function isRefused(headers: http.IncomingHttpHeaders, needsLogin: boolean) {
+    const allowed = headers['access-control-allow-origin']
+    if (needsLogin) {
+      return allowed !== appOrigin || headers['access-control-allow-credentials'] !== 'true'
+    }
+    return allowed !== '*' && allowed !== appOrigin
+  }
+
+  /** Keeps a redirect inside the copy when it stays on this machine. */
+  function toCopyLocation(location: string, host: string | undefined, backend?: Backend) {
+    if (!backend) return location.replace(appOrigin, `http://${host}`)
+    const url = new URL(location, `http://${backend.hostname}:${backend.port}${backend.path}`)
+    if (url.origin === appOrigin) return url.pathname + url.search
+    return isLocal(url) ? BACKEND_PATH + url.host + url.pathname + url.search : url.href
+  }
+
   function forwardRequest(
     request: http.IncomingMessage,
     response: http.ServerResponse,
-    { jar, script }: Visit,
+    { jar, script, backend }: Visit,
   ) {
     const upstream = http.request(
       {
-        host: 'localhost',
-        port: targetPort,
+        host: backend?.hostname ?? 'localhost',
+        port: backend?.port ?? targetPort,
         method: request.method,
-        path: request.url,
-        headers: { ...toTarget(request.headers, jar), 'accept-encoding': 'identity' },
+        path: backend?.path ?? request.url,
+        headers: {
+          ...(backend ? toBackend(request.headers, backend, jar) : toTarget(request.headers, jar)),
+          'accept-encoding': 'identity',
+        },
       },
       (reply) => {
+        if (backend && isRefused(reply.headers, LOGIN_HEADER in request.headers)) {
+          reply.destroy()
+          return failInPage(response)
+        }
         const headers = { ...reply.headers }
         for (const name of DROPPED_HEADERS) delete headers[name]
         // Every load is a first visit. A cached answer could not be held back or compared.
@@ -61,15 +105,14 @@ export function createProxy(targetPort: number, uiOrigin: string) {
           headers['set-cookie'] = keepCookies(jar, headers['set-cookie'])
         }
         if (headers.location) {
-          headers.location = headers.location.replace(
-            `http://${targetHost}`,
-            `http://${request.headers.host}`,
-          )
+          headers.location = toCopyLocation(headers.location, request.headers.host, backend)
         }
 
         // shortcut: a page the app compresses anyway is shown but not recorded; decompress if one turns up
         const record =
-          reply.headers['content-type']?.includes('text/html') && !reply.headers['content-encoding']
+          !backend &&
+          reply.headers['content-type']?.includes('text/html') &&
+          !reply.headers['content-encoding']
         if (record) delete headers['content-length']
 
         response.writeHead(reply.statusCode ?? 502, headers)
@@ -80,6 +123,7 @@ export function createProxy(targetPort: number, uiOrigin: string) {
     )
     upstream.on('error', () => {
       if (response.headersSent) return response.destroy()
+      if (backend) return failInPage(response)
       response
         .writeHead(502, { 'content-type': 'text/plain; charset=utf-8' })
         .end(`Nothing is answering on http://${targetHost}. Start your app, then reload.`)
@@ -104,4 +148,26 @@ export function createProxy(targetPort: number, uiOrigin: string) {
   }
 
   return { forwardRequest, forwardUpgrade }
+}
+
+/**
+ * Gives the page's code the network error it would get without firstlook. Browsers do not follow
+ * this redirect. Closing the connection instead could make them ask again.
+ */
+function failInPage(response: http.ServerResponse) {
+  response.writeHead(302, { location: 'data:,' }).end()
+}
+
+/** Only plain addresses of this machine. Anything else is reached by the browser itself. */
+const isLocal = ({ protocol, hostname }: URL) =>
+  protocol === 'http:' && (hostname === 'localhost' || hostname === '127.0.0.1')
+
+export function parseBackend(address: string): Backend | undefined {
+  const url = URL.parse(`http://${address}`)
+  if (!url || !isLocal(url)) return undefined
+  return {
+    hostname: url.hostname,
+    port: Number(url.port || 80),
+    path: url.pathname + url.search,
+  }
 }

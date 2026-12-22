@@ -1,7 +1,7 @@
 import { createServer as createHttpServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, test } from '@playwright/test'
-import { demo } from '../demo/server.ts'
+import { demo, demoApi } from '../demo/server.ts'
 import { createServer } from '../src/server/server.ts'
 
 const listen = (server: Server, port = 0) =>
@@ -18,10 +18,12 @@ const freePort = async () => {
 
 let port: number
 let targetPort: number
+let apiPort: number
 let firstlook: Server
 
 test.beforeAll(async () => {
   targetPort = await listen(demo)
+  apiPort = await listen(demoApi)
   port = await freePort()
   firstlook = createServer({
     targetPort,
@@ -32,7 +34,7 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(() => {
-  for (const server of [firstlook, demo]) {
+  for (const server of [firstlook, demo, demoApi]) {
     server.close()
     server.closeAllConnections()
   }
@@ -135,6 +137,57 @@ test('uses the login from the app’s own tab, and can visit as a stranger', asy
   })
 })
 
+test('works with a backend on another port', async ({ page, context }) => {
+  const own = await context.newPage()
+  await own.goto(`http://localhost:${targetPort}/login`)
+  await own.getByRole('button', { name: 'Log in' }).click()
+  await expect(own.getByRole('heading', { name: 'Hello Ada' })).toBeVisible()
+
+  const writes: string[] = []
+  demoApi.on('request', ({ method = '', url = '' }) => {
+    if (method !== 'GET') writes.push(url)
+  })
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill(`/dashboard?api=${apiPort}`)
+  await page.getByLabel('Page to look at').press('Enter')
+  const live = page.frameLocator('iframe[title="Your page"]')
+  await expect(live.locator('#me')).toHaveText('Hello Ada')
+  await expect(live.locator('#orders')).toHaveText('3 orders')
+
+  const me = `localhost:${apiPort}/me`
+  await page.getByRole('button', { name: `${me} took` }).click({ timeout: 10_000 })
+  await page.getByRole('button', { name: `Hold ${me} back` }).click()
+  await expect(page.getByRole('complementary')).toContainText(`When ${me} is 1.0 s late, so`, {
+    timeout: 10_000,
+  })
+  await expect(page.getByRole('complementary')).toContainText('“Hello Ada”')
+
+  await live.getByRole('button', { name: 'Save' }).click()
+  await expect(live.getByRole('button', { name: '403' })).toBeVisible()
+  expect(writes).toEqual([])
+
+  // The page may not read what the backend keeps from it, nor send its login unasked.
+  const read = (url: string) =>
+    live.locator('body').evaluate(
+      (_, address) =>
+        fetch(address).then(
+          (r) => r.text(),
+          () => 'refused',
+        ),
+      url,
+    )
+  let asked = 0
+  demoApi.on('request', ({ url }) => {
+    if (url === '/private') asked++
+  })
+  expect(await read(`http://localhost:${apiPort}/private`)).toBe('refused')
+  expect(asked).toBe(1)
+  expect(await read(`http://localhost:${apiPort}/me`)).toBe('Hello stranger')
+  expect(await read('http://localhost:1/')).toBe('refused')
+  // Apps often know themselves by their full address.
+  expect(await read(`http://localhost:${targetPort}/api/user`)).toContain('Ada')
+})
+
 test('starts with the storage the user brings, on every load', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/onboarding')
@@ -176,7 +229,9 @@ test('never lends the login to another website', async ({ page, context }) => {
   expect(seen).toEqual([undefined, undefined])
   for (const frame of evil.frames().slice(1)) expect(frame.url()).toContain('chrome-error')
   evilServer.close()
-  for (const address of [`${copy}/account`, `http://localhost:${port}/report.json`]) {
+  const viaBackend = `${copy}/__firstlook/to/localhost:${apiPort}/me`
+  expect((await page.request.get(viaBackend)).status()).toBe(403)
+  for (const address of [viaBackend, `${copy}/account`, `http://localhost:${port}/report.json`]) {
     const read = evil.evaluate((url) => fetch(url, { credentials: 'include' }), address)
     await expect(read).rejects.toThrow('Failed to fetch')
   }

@@ -9,6 +9,10 @@ export type Thing = {
 
 /** Times are milliseconds since the page started loading. */
 export type PageEvent =
+  /**
+   * `url` starts with `/` for the app and with a host for a backend on this machine. A full
+   * address is another server, whose requests do not pass through firstlook.
+   */
   | { kind: 'request'; at: number; url: string; duration: number; status: number }
   /** `isFromHtml` tells what the server sent from what JavaScript added. */
   | { kind: 'shown'; at: number; thing: Thing; isFromHtml: boolean }
@@ -46,6 +50,10 @@ export type VisitorState = BrowserStorage & { source: 'firstlook'; cookies: stri
 
 /** Opening a copy through this path sets how it loads, then continues to the page itself. */
 export const OPEN_PATH = '/__firstlook/open'
+/** A copy asks for `http://localhost:8000/a` at this path followed by `localhost:8000/a`. */
+export const BACKEND_PATH = '/__firstlook/to/'
+/** Added when the page wants its cookies sent to the backend. */
+export const LOGIN_HEADER = 'x-firstlook-login'
 export const REPORT_PATH = '/__firstlook/report'
 export const STILL_PATH = '/__firstlook/still'
 

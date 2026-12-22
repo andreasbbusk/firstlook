@@ -2,9 +2,9 @@ import http from 'node:http'
 import { text } from 'node:stream/consumers'
 import { fileURLToPath } from 'node:url'
 import sirv from 'sirv'
-import { OPEN_PATH, REPORT_PATH, STILL_PATH } from '../events.ts'
+import { BACKEND_PATH, LOGIN_HEADER, OPEN_PATH, REPORT_PATH, STILL_PATH } from '../events.ts'
 import { type Jar, toJar } from './cookies.ts'
-import { createProxy } from './proxy.ts'
+import { createProxy, parseBackend } from './proxy.ts'
 
 type Options = {
   targetPort: number
@@ -58,7 +58,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
     const jar = toJar(params.get('visitor') === 'me' ? request.headers.cookie : '')
     visits.set(host, {
       jar,
-      script: `<script src="${RECORDER_PATH}" data-ui="${uiOrigin}" data-cookies="${jar.size}"></script>`,
+      script: `<script src="${RECORDER_PATH}" data-ui="${uiOrigin}" data-app="http://localhost:${targetPort}" data-cookies="${jar.size}"></script>`,
       delay: url && ms > 0 && ms <= MAX_DELAY ? { url, ms } : undefined,
     })
     response.writeHead(302, { location: page.href, 'cache-control': 'no-store' }).end()
@@ -125,9 +125,24 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       }
       const visit = visits.get(host)
       if (!visit) return refuse(response, 'Open this page from firstlook')
-      const { delay, ...rest } = visit
-      const allowed = { ...rest, jar: isOwnRequest(request, uiOrigin) ? visit.jar : undefined }
-      if (!delay || delay.url !== request.url) return forwardRequest(request, response, allowed)
+      const isOwn = isOwnRequest(request, uiOrigin)
+      const allowed: Parameters<typeof forwardRequest>[2] = {
+        script: visit.script,
+        jar: isOwn ? visit.jar : undefined,
+      }
+      let url = request.url
+      if (pathname.startsWith(BACKEND_PATH)) {
+        url = request.url?.slice(BACKEND_PATH.length) ?? ''
+        const backend = parseBackend(url)
+        if (!isOwn || !backend) return refuse(response, 'Only the page itself can use its backend')
+        allowed.backend = backend
+        // Cookies ignore ports, but not host names.
+        if (!(LOGIN_HEADER in request.headers) || backend.hostname !== 'localhost') {
+          delete allowed.jar
+        }
+      }
+      const { delay } = visit
+      if (delay?.url !== url || !delay) return forwardRequest(request, response, allowed)
       setTimeout(() => {
         if (!response.destroyed) forwardRequest(request, response, allowed)
       }, delay.ms)

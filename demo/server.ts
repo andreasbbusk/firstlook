@@ -1,6 +1,32 @@
 import http from 'node:http'
 import { setTimeout as wait } from 'node:timers/promises'
 
+/** Its data comes from `demoApi`, a server of its own on another port. */
+const dashboard = `<!doctype html>
+<html lang="en">
+  <head><title>Dashboard</title></head>
+  <body>
+    <h1>Dashboard</h1>
+    <p id="me">Loading you</p>
+    <p id="orders">Loading orders</p>
+    <button>Save</button>
+    <script>
+      const api = 'http://localhost:' + (new URLSearchParams(location.search).get('api') ?? 4501)
+      const show = (id) => (text) => { document.getElementById(id).textContent = text }
+      fetch(new Request(api + '/me', { credentials: 'include' })).then((r) => r.text()).then(show('me'), show('me'))
+      const orders = new XMLHttpRequest()
+      orders.open('GET', api + '/old-orders')
+      orders.withCredentials = true
+      orders.onload = () => show('orders')(orders.responseText)
+      orders.send()
+      document.querySelector('button').onclick = ({ target }) => {
+        navigator.sendBeacon(api + '/save')
+        fetch(api + '/save', { method: 'POST', body: 'x' }).then((r) => { target.textContent = r.status })
+      }
+    </script>
+  </body>
+</html>`
+
 /** The shell is in the HTML, but the tool needs session storage, so only the browser can add it. */
 const onboarding = `<!doctype html>
 <html lang="en">
@@ -57,6 +83,9 @@ export const demo = http.createServer(async (request, response) => {
         '<!doctype html><h1>Hello Ada</h1><p id="theme"></p><script>document.getElementById("theme").textContent = document.cookie</script>',
       )
   }
+  if (request.url?.startsWith('/dashboard')) {
+    return response.setHeader('content-type', 'text/html; charset=utf-8').end(dashboard)
+  }
   if (request.url === '/onboarding') {
     return response.setHeader('content-type', 'text/html; charset=utf-8').end(onboarding)
   }
@@ -94,6 +123,24 @@ export const demo = http.createServer(async (request, response) => {
 </html>`)
 })
 
+/** A separate backend, which only answers pages on `localhost` and wants a login. */
+export const demoApi = http.createServer(async (request, response) => {
+  const { origin = '', cookie = '' } = request.headers
+  if (/^http:\/\/localhost:\d+$/.test(origin) && request.url !== '/private') {
+    response.setHeader('access-control-allow-origin', origin)
+    response.setHeader('access-control-allow-credentials', 'true')
+  }
+  const isLoggedIn = cookie.includes('session=ada')
+  if (request.url === '/old-orders') {
+    return response.writeHead(302, { location: '/orders' }).end()
+  }
+  await wait(100)
+  if (request.url === '/orders') return response.end(isLoggedIn ? '3 orders' : 'No orders')
+  if (request.url === '/me') return response.end(isLoggedIn ? 'Hello Ada' : 'Hello stranger')
+  response.end('Something else')
+})
+
 if (import.meta.main) {
+  demoApi.listen(4501, '127.0.0.1')
   demo.listen(4500, '127.0.0.1', () => console.log('Demo app on http://localhost:4500'))
 }

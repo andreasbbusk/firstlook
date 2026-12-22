@@ -2,7 +2,7 @@ import type { Recording } from './recording.ts'
 import type { Row } from './rows.ts'
 import { DELAY } from './store.ts'
 import { explainWait, findSuspect } from './verdict.ts'
-import { formatTime } from './words.ts'
+import { canHoldBack, formatTime } from './words.ts'
 
 /** Two things this close together probably belong together. A hint, never proof. */
 const TOGETHER = 50
@@ -27,7 +27,7 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
   const cause = findAnswerBefore(row, rows)
 
   if (row.kind === 'request') {
-    const isOwn = row.url?.startsWith('/')
+    const isOwn = row.url !== undefined && canHoldBack(row.url)
     const next = rows.find(
       ({ kind, start }) => kind === 'shown' && start >= row.end && start - row.end < TOGETHER,
     )
@@ -111,7 +111,8 @@ function findAnswerBefore(row: Row, rows: Row[]) {
     ({ kind, url, end }) =>
       kind === 'request' &&
       url !== row.url &&
-      url?.startsWith('/') &&
+      url !== undefined &&
+      canHoldBack(url) &&
       end <= row.start &&
       row.start - end < TOGETHER,
   )?.url

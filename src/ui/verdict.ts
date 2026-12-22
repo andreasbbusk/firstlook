@@ -1,6 +1,6 @@
 import type { PageEvent, Thing } from '../events.ts'
 import type { Comparison } from './compare.ts'
-import { formatTime, list, nameThing } from './words.ts'
+import { canHoldBack, formatTime, list, nameThing } from './words.ts'
 
 const nameInSentence = (thing: Thing) =>
   nameThing(thing).replace(/^(An?|The) /, (article) => article.toLowerCase())
@@ -75,7 +75,7 @@ export function findSuspect(events: PageEvent[]) {
   return events
     .filter((event) => event.kind === 'request')
     .map(({ url, at, duration }) => ({ url, end: at + duration }))
-    .filter(({ url, end }) => url.startsWith('/') && end > first.at && end <= addedAt)
+    .filter(({ url, end }) => canHoldBack(url) && end > first.at && end <= addedAt)
     .toSorted((a, b) => a.end - b.end)
     .at(-1)?.url
 }
@@ -92,7 +92,7 @@ function describeEnd(events: PageEvent[]) {
 }
 
 const describeNext = (events: PageEvent[]) =>
-  events.some((event) => event.kind === 'request' && event.url.startsWith('/'))
+  events.some((event) => event.kind === 'request' && canHoldBack(event.url))
     ? 'Pick a request and hold it back to see what waits for it.'
     : 'It made no requests to your app after loading, so there is nothing to hold back.'
 
