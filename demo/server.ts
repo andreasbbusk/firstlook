@@ -47,6 +47,27 @@ const onboarding = `<!doctype html>
   </body>
 </html>`
 
+/** The messages wait for a list they don't need, and then push the text below them away. */
+const queue = `<!doctype html>
+<html lang="en">
+  <head>
+    <title>Queue</title>
+    <style>body { margin: 0; padding: 24px }</style>
+  </head>
+  <body>
+    <div id="messages"></div>
+    <p>Loading</p>
+    <script>
+      const get = (url) => fetch(url).then((r) => r.json())
+      get('/api/list').then(() => get('/api/messages?user=Ada')).then((count) => {
+        const heading = document.createElement('h1')
+        heading.textContent = 'You have ' + count + ' new messages today'
+        document.getElementById('messages').append(heading)
+      })
+    </script>
+  </body>
+</html>`
+
 /** One second of each way a page can move, all starting 300 ms after it loads. */
 const moving = `<!doctype html>
 <html lang="en">
@@ -204,6 +225,9 @@ export const demo = http.createServer(async (request, response) => {
   }
   if (request.url?.startsWith('/dashboard')) {
     return response.setHeader('content-type', 'text/html; charset=utf-8').end(dashboard)
+  }
+  if (request.url === '/queue') {
+    return response.setHeader('content-type', 'text/html; charset=utf-8').end(queue)
   }
   if (request.url === '/onboarding') {
     return response.setHeader('content-type', 'text/html; charset=utf-8').end(onboarding)

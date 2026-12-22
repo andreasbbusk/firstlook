@@ -19,12 +19,15 @@ test('says how far something moved', () => {
     { ...thing('span'), x: 0, y: 12 },
     { ...thing('p', 'Sæson 4'), x: 2, y: -12 },
   ]
-  expect(describeMove({ kind: 'shift', at: 0, moved })).toBe('“Sæson 4” and 2 more moved up 12 px')
+  expect(describeMove({ kind: 'shift', at: 0, moved })).toEqual([
+    '“Sæson 4” and 2 more',
+    'moved up 12 px',
+  ])
 })
 
 test('does not trust how far the page itself moved', () => {
   const moved = [{ ...thing('body', 'Everything'), x: 0, y: -13 }]
-  expect(describeMove({ kind: 'shift', at: 0, moved })).toBe('The page moved')
+  expect(describeMove({ kind: 'shift', at: 0, moved })).toEqual(['The page', 'moved'])
 })
 
 test('lists names', () => {

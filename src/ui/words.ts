@@ -32,12 +32,15 @@ export function nameThing({ tag, text }: Pick<Thing, 'tag' | 'text'>) {
   return `“${cut.slice(0, lastSpace > TEXT_LIMIT / 2 ? lastSpace : TEXT_LIMIT)}…”`
 }
 
-export function describeMove({ moved }: Extract<PageEvent, { kind: 'shift' }>) {
+/** What moved, and where it went. */
+export function describeMove({
+  moved,
+}: Extract<PageEvent, { kind: 'shift' }>): [name: string, outcome: string] {
   // Something with words on it is the easiest to recognise, and "the page" says too little.
   const isClear = ({ tag, text }: Thing) => text !== '' && tag !== 'body' && tag !== 'html'
   const thing =
     moved.find((one) => isClear(one) && (one.x || one.y)) ?? moved.find(isClear) ?? moved[0]
-  if (!thing) return 'Something moved'
+  if (!thing) return ['Something', 'moved']
   const { x, y } = thing
   const [distance, direction] =
     Math.abs(y) >= Math.abs(x) ? [y, y > 0 ? 'down' : 'up'] : [x, x > 0 ? 'right' : 'left']
@@ -45,8 +48,8 @@ export function describeMove({ moved }: Extract<PageEvent, { kind: 'shift' }>) {
   const subject = nameThing(thing) + (others > 0 ? ` and ${others} more` : '')
   // The page itself also shrinks and grows, so its own position says little about what moved.
   return distance && isClear(thing)
-    ? `${subject} moved ${direction} ${Math.abs(distance)} px`
-    : `${subject} moved`
+    ? [subject, `moved ${direction} ${Math.abs(distance)} px`]
+    : [subject, 'moved']
 }
 
 /** "A, B and 2 more" */

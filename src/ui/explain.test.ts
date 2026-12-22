@@ -36,7 +36,8 @@ test('never suggests holding back a request to another server', () => {
 test('finds what pushed something away', () => {
   const banner = row({ start: 900, label: '“Late banner”' })
   const shift = row({ kind: 'shift', start: 904 })
-  expect(explain(shift, record(banner, shift)).meaning).toContain('“Late banner” probably')
+  expect(explain(shift, record(banner, shift)).clues[0]).toContain('“Late banner” probably')
+  expect(explain(shift, record(shift)).clues[0]).toContain('image without a set height')
   expect(explain(row({ kind: 'shift', start: 10 }), record()).meaning).toContain('Nobody saw it')
 })
 
@@ -70,4 +71,14 @@ test('only accepts storage with text in it', () => {
   for (const text of ['', 'null', '{}', '{"local":{"a":1},"session":{}}']) {
     expect(parseStorage(text)).toBeNull()
   }
+})
+
+test('tells that the page asked twice at once', () => {
+  const one = row({ kind: 'request', start: 10, end: 300, url: '/api/user' })
+  const twin = row({ kind: 'request', start: 11, end: 600, url: '/api/user' })
+  const later = row({ kind: 'request', start: 700, end: 800, url: '/api/user' })
+  const recording = record(one, twin, later)
+  const count = (some: Row) =>
+    explain(some, recording).clues.filter((clue) => clue.includes('already asked')).length
+  expect([one, twin, later].map(count)).toEqual([0, 1, 0])
 })

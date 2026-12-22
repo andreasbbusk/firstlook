@@ -31,6 +31,8 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 
 - **A request:** the server holds it back 1 s and the page loads again. What comes more than half a second later, and not before the answer, waited for it. Timing within one load is only a hint, so the interface tells the user to check.
 - **Not a request:** the recorder marks what JavaScript added after the HTML, when it became visible, and what was read from browser storage before that. These are clues, so word them as clues.
+- **A queue:** the last request before the main content gets the blame, but it may have waited for another one itself. `explainQueue` names that one too.
+- **A jump:** a page that was ready early can still move later. That belongs in the headline, not only in the list.
 - **What the server sent late:** streamed HTML arrives out of sight and a script moves it into place. The recorder remembers where each element came from, so this is not blamed on JavaScript.
 - **No recorder in the page:** the server knows why (`Missed`): the app is down, sent the visitor elsewhere, or answered with something that isn't a page. Say which, never "nothing was recorded" when we know more.
 - **Dev servers build on the first visit.** The first load of each page and visitor is thrown away, once, behind a cover. Comparing with it once hid a real cause. It ends when the proxy has no open requests (`/__firstlook/built`), because a build announces nothing else. Nothing counts down before the page answers: a slow server was asked twice.

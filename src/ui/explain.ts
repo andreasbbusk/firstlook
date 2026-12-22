@@ -1,11 +1,11 @@
 import type { Recording } from './recording.ts'
 import type { Row } from './rows.ts'
 import { DELAY } from './store.ts'
-import { explainWait, findSuspect } from './verdict.ts'
+import { explainPush, explainWait, findSuspect, isPusher, TOGETHER } from './verdict.ts'
 import { canHoldBack, formatTime, nameUrl } from './words.ts'
 
-/** Two things this close together probably belong together. A hint, never proof. */
-const TOGETHER = 50
+const TWIN =
+  'The page had already asked for this and was still waiting. Browsers often let the second one wait for the first. Some frameworks ask twice, but only while you develop.'
 
 export type Explanation = {
   /** What it means, for someone who has never seen this kind of thing. */
@@ -34,6 +34,9 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
   }
   if (row.kind === 'request') {
     const isOwn = row.url !== undefined && canHoldBack(row.url)
+    const isTwin = rows.some(
+      (one) => one !== row && one.url === row.url && one.start <= row.start && one.end > row.start,
+    )
     const next = rows.find(
       ({ kind, start }) => kind === 'shown' && start >= row.end && start - row.end < TOGETHER,
     )
@@ -43,6 +46,7 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
         : 'Nothing new appeared right after the answer.',
       clues: [
         ...(cause ? [`It started right after ${nameUrl(cause)} answered.`] : []),
+        ...(isTwin ? [TWIN] : []),
         ...(isOwn ? [] : ['It goes to another server, so it can’t be held back.']),
       ],
       check: isOwn ? row.url : undefined,
@@ -66,14 +70,11 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
       }
     }
     const pusher = rows.findLast(
-      ({ kind, start }) =>
-        kind === 'shown' && start > firstAt && start <= row.start && row.start - start < TOGETHER,
+      ({ kind, start }) => kind === 'shown' && isPusher(start, row.start, firstAt),
     )
     return {
-      meaning: pusher
-        ? `${pusher.label} probably pushed it. Keep a space ready for it.`
-        : 'People can lose their place or click the wrong thing.',
-      clues: [],
+      meaning: 'People can lose their place or click the wrong thing.',
+      clues: [explainPush(pusher?.label)],
       term: 'Layout shift (CLS)',
     }
   }

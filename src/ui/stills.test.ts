@@ -7,6 +7,7 @@ const row = (kind: Row['kind'], start: number, label: string): Row => ({
   start,
   end: start,
   label,
+  outcome: kind === 'shown' ? 'appeared' : undefined,
   detail: '',
   ids: [],
 })

@@ -191,7 +191,15 @@ function Moment({
             className={`forced-color-adjust-none ${KINDS[row.kind].mark} ${row.kind === 'request' ? 'w-3' : ''}`}
           />
         </span>
-        <span className={isSelected ? 'wrap-anywhere' : 'truncate'}>{describeRow(row)}</span>
+        {isSelected ? (
+          <span className="wrap-anywhere">{describeRow(row)}</span>
+        ) : (
+          // A long name gives way first: what happened to it is the news.
+          <span className="flex min-w-0 gap-[0.25em]">
+            <span className="truncate">{row.label}</span>{' '}
+            {row.outcome && <span className="shrink-0">{row.outcome}</span>}
+          </span>
+        )}
         <Difference row={row} isHeld={isHeld} />
       </button>
       <div className="unfolding" data-open={isSelected || undefined}>

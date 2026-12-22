@@ -50,7 +50,7 @@ test('shows what the page did, in order', async ({ page }) => {
 
   await expect(log).not.toContainText('getElementById')
 
-  const text = await log.innerText()
+  const text = (await log.textContent())!
   const order = ['The page arrived', '“Ada”', '“First”', '“Late banner”'].map((part) =>
     text.indexOf(part),
   )
@@ -234,6 +234,15 @@ test('records the same page again when the browser reloads', async ({ page }) =>
   await expect(page.getByRole('radio', { name: 'Full page' })).toBeChecked()
   const live = page.frameLocator('iframe[title="Your page"]')
   await expect(live.getByRole('heading', { name: 'Step 1' })).toBeVisible()
+})
+
+test('blames a request that made another one wait, and says what jumped', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/queue')
+  await page.getByLabel('Page to look at').press('Enter')
+  const answer = page.getByRole('complementary', { name: 'Explanation' })
+  await expect(answer).toContainText('right after /api/list answered', { timeout: 10_000 })
+  await expect(answer).toContainText('“You have 3 new messages today” probably pushed it')
 })
 
 test('has the same gap on every side of what lies in a bar', async ({ page }) => {
