@@ -6,7 +6,7 @@ test('orders events by time and starts over on a new page load', () => {
   receive({
     source: 'firstlook',
     type: 'events',
-    events: [{ kind: 'shown', at: 90, target: '#list', text: 'Done' }],
+    events: [{ kind: 'shown', at: 90, thing: { tag: 'ul', selector: '#list', text: 'Done' } }],
   })
   receive({
     source: 'firstlook',

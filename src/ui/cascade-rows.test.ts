@@ -1,11 +1,16 @@
 import { expect, test } from 'vite-plus/test'
-import { toLabelSide, toRows, toScale } from './cascade-rows.ts'
+import type { PageEvent } from '../events.ts'
+import { type Row, toLabelSide, toRows, toScale } from './cascade-rows.ts'
 
-const shown = (at: number, text: string) => ({ kind: 'shown', at, target: 'p', text }) as const
+const shown = (at: number, text: string): PageEvent => ({
+  kind: 'shown',
+  at,
+  thing: { tag: 'p', selector: 'p', text },
+})
 
 test('groups what appeared in the same instant', () => {
   const rows = toRows([shown(20, 'A'), shown(20, 'B'), shown(20, 'C'), shown(50, 'D')])
-  expect(rows.map(({ label }) => label)).toEqual(['A, B and 1 more', 'D'])
+  expect(rows.map(({ label }) => label)).toEqual(['“A”, “B” and 1 more', '“D”'])
 })
 
 test('says when a request failed', () => {
@@ -24,7 +29,7 @@ test('rounds the time span up to a full step', () => {
 
 test('puts a label where there is room', () => {
   const side = (start: number, end: number) =>
-    toLabelSide({ kind: 'request', start, end, label: '' }, 1000)
+    toLabelSide({ kind: 'request', start, end, label: '', detail: '' } as Row, 1000)
   expect(side(35, 640)).toBe('after')
   expect(side(900, 900)).toBe('before')
   expect(side(20, 980)).toBe('over')
