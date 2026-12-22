@@ -1,6 +1,24 @@
 import http from 'node:http'
 import { setTimeout as wait } from 'node:timers/promises'
 
+/** The shell is in the HTML, but the tool needs session storage, so only the browser can add it. */
+const onboarding = `<!doctype html>
+<html lang="en">
+  <head><title>Onboarding</title></head>
+  <body>
+    <header>Welcome</header>
+    <main id="tool"></main>
+    <script>
+      setTimeout(() => {
+        const step = sessionStorage.getItem('onboarding-step') ?? '1'
+        const heading = document.createElement('h1')
+        heading.textContent = 'Step ' + step + ': tell us about your home'
+        document.getElementById('tool').append(heading)
+      }, 800)
+    </script>
+  </body>
+</html>`
+
 /** A page without a framework: a request that needs another one first, a slow one, and a late banner that moves the layout. */
 export const demo = http.createServer(async (request, response) => {
   if (request.url === '/api/user') {
@@ -14,6 +32,9 @@ export const demo = http.createServer(async (request, response) => {
   if (request.url === '/api/list') {
     await wait(600)
     return response.setHeader('content-type', 'application/json').end('["First","Second"]')
+  }
+  if (request.url === '/onboarding') {
+    return response.setHeader('content-type', 'text/html; charset=utf-8').end(onboarding)
   }
   if (request.url !== '/') return response.writeHead(404).end()
   response.setHeader('content-type', 'text/html; charset=utf-8')

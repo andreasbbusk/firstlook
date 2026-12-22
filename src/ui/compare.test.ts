@@ -6,7 +6,7 @@ import { describeDelay, describeNormal } from './verdict.ts'
 const shown = (at: number, text: string): PageEvent => ({
   kind: 'shown',
   at,
-  thing: { tag: 'p', selector: 'p', text },
+  thing: { id: 0, tag: 'p', selector: 'p', text },
 })
 const request = (at: number, url: string, duration = 50): PageEvent => ({
   kind: 'request',
@@ -57,6 +57,14 @@ test('sums up a normal load', () => {
   )
 })
 
+const main = (at: number, addedAt?: number): PageEvent => ({
+  kind: 'main',
+  at,
+  addedAt,
+  thing: { id: 0, tag: 'h1', selector: 'h1', text: 'Step 1' },
+})
+const first: PageEvent = { kind: 'first', at: 100 }
+
 test('does not blame a request for what came before its answer', () => {
   const { events } = compare(
     [request(10, '/api'), shown(20, 'A')],
@@ -65,4 +73,23 @@ test('does not blame a request for what came before its answer', () => {
     1000,
   )
   expect(events[1]?.effect).toBe('same')
+})
+
+test('explains main content that waits for browser storage', () => {
+  const read: PageEvent = { kind: 'read', at: 890, storage: 'session', key: 'step' }
+  expect(describeNormal([first, main(100), read, main(910, 900)]).join(' ')).toBe(
+    "Your page looked half finished for 810 ms: something showed after 100 ms, but the main content, “Step 1”, came after 910 ms. It was not in the HTML and no request answered in between, so it waited for your JavaScript. Before that, the page read “step” from the browser's storage. If the main content needs that, a server can't send it ready-made.",
+  )
+})
+
+test('points to the request to check when one answered just before', () => {
+  expect(
+    describeNormal([first, request(110, '/api/list', 600), main(730, 715)]).join(' '),
+  ).toContain('JavaScript added it after /api/list answered. Pick that request')
+  expect(describeNormal([first, main(900)]).join(' ')).toContain(
+    'already in the HTML but stayed hidden',
+  )
+  expect(describeNormal([first, main(900, 90)]).join(' ')).toContain(
+    'already in the page after 90 ms',
+  )
 })

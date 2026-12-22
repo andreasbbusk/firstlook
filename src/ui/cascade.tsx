@@ -1,7 +1,10 @@
 import type { CSSProperties } from 'react'
 import { type Row, toLabelSide, toRows, toScale } from './cascade-rows.ts'
-import { compare } from './compare.ts'
+import { compare, toTimeline } from './compare.ts'
+import { CopyReport } from './copy-report.tsx'
+import { pointAt } from './recorder-link.ts'
 import { DELAY, useFirstlook } from './store.ts'
+import { toReport } from './report.ts'
 import { describeDelay, describeNormal } from './verdict.ts'
 import { formatTime } from './words.ts'
 
@@ -12,14 +15,16 @@ const KINDS = {
     mark: 'h-2 min-w-1 rounded-xs bg-request',
   },
   shown: { name: 'Appeared', text: 'text-shown', mark: 'size-2 rounded-full bg-shown' },
+  visible: { name: 'Visible', text: 'text-visible', mark: 'size-2 bg-visible' },
   shift: { name: 'Moved', text: 'text-shift', mark: 'size-2 rotate-45 bg-shift' },
 } satisfies Record<Row['kind'], { name: string; text: string; mark: string }>
 
 /** Every row sits at its moment, so order reads downwards and time reads across. */
 export function Cascade() {
-  const { normal, delayed, finished, isWarmUp, delay } = useFirstlook()
+  const { path, normal, delayed, finished, isWarmUp, delay } = useFirstlook()
   const comparison = delayed && compare(normal, delayed.events, delayed.url, DELAY)
-  const rows = toRows(comparison?.events ?? normal.map((event) => ({ event })))
+  const rows = toRows(comparison?.events ?? toTimeline(normal).map((event) => ({ event })))
+  const events = delayed?.events ?? normal
   const { span, step } = toScale(rows)
   const lines = Array.from({ length: span / step }, (_, index) => index * step)
 
@@ -34,9 +39,12 @@ export function Cascade() {
   return (
     <section aria-label="What happened" className="flex min-h-0 flex-col bg-panel">
       <div className="px-5 pt-4 pb-3">
-        <div aria-live="polite" className="max-w-[80ch]">
-          <p className="text-lg leading-snug font-medium">{headline}</p>
-          {explanation.length > 0 && <p className="mt-1">{explanation.join(' ')}</p>}
+        <div className="flex items-start justify-between gap-6">
+          <div aria-live="polite" className="max-w-[80ch]">
+            <p className="text-lg leading-snug font-medium">{headline}</p>
+            {explanation.length > 0 && <p className="mt-1">{explanation.join(' ')}</p>}
+          </div>
+          {finished && <CopyReport report={toReport({ path, verdict, rows, events })} />}
         </div>
         <ul className="mt-2 flex flex-wrap gap-x-4 text-quiet">
           {Object.values(KINDS).map(({ name, mark }) => (
@@ -112,6 +120,8 @@ function CascadeRow({ row, span, isHeld, onDelay }: CascadeRowProps) {
   // Another server never passes through firstlook, so its answers cannot be held back.
   const url = row.url?.startsWith('/') ? row.url : undefined
 
+  const canPoint = onDelay !== undefined && row.ids.length > 0
+
   const label = (
     <>
       <span className="sr-only">
@@ -159,9 +169,16 @@ function CascadeRow({ row, span, isHeld, onDelay }: CascadeRowProps) {
         </button>
       ) : (
         <span
-          className={labelClass}
+          className={`${labelClass} rounded-sm py-0.5 ${canPoint ? 'hover:bg-visible hover:text-white focus-visible:outline-2 focus-visible:outline-visible' : ''}`}
           title={row.url ? `${row.url} is on another server and can't be delayed` : row.detail}
           style={position}
+          {...(canPoint && {
+            tabIndex: 0,
+            onMouseEnter: () => pointAt(row.ids),
+            onMouseLeave: () => pointAt([]),
+            onFocus: () => pointAt(row.ids),
+            onBlur: () => pointAt([]),
+          })}
         >
           {label}
         </span>

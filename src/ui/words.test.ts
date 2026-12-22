@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test'
 import { describeMove, list, nameThing } from './words.ts'
 
-const thing = (tag: string, text = '') => ({ tag, text, selector: '.x' })
+const thing = (tag: string, text = '') => ({ id: 0, tag, text, selector: '.x' })
 
 test('names things by their words, or by what they are', () => {
   expect(nameThing(thing('p', 'Loading'))).toBe('“Loading”')

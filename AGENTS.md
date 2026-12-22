@@ -11,18 +11,19 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 - `src/ui` is the React interface. It receives events with `postMessage` and keeps them in one Zustand store. Views derive everything from those events, in small functions with tests:
   - `compare.ts`: which things waited for a held request.
   - `verdict.ts`: the answer in sentences. `words.ts`: names for elements, moves and times.
-  - `cascade-rows.ts`: rows for `cascade.tsx`, which only draws.
+  - `cascade-rows.ts`: rows for `cascade.tsx`, which only draws. `report.ts`: the same as Markdown.
 
 ## How it finds causes
 
 - **A request:** the server holds it back 1 s and the page loads again. What comes more than half a second later, and not before the answer, waited for it. Timing within one load is only a hint, so the interface tells the user to check.
+- **Not a request:** the recorder marks what JavaScript added after the HTML, when it became visible, and what was read from browser storage before that. These are clues, so word them as clues.
 - **Dev servers build on the first visit.** The first load of each page is thrown away. Comparing with it once hid a real cause.
 
 ## Rules
 
 - Never depend on the user's framework. Everything must work from HTML, requests and DOM changes.
 - Keep the recorder free of dependencies and of layout reads such as `getBoundingClientRect`: it must not change what it measures.
-- Write for someone who does not know the code: name elements by the words on them. Selectors belong in tooltips.
+- Write for someone who does not know the code: name elements by the words on them. Selectors belong in tooltips and the report.
 - Copies must not change data in the user's app.
 - Listen on loopback only, and send recordings only to the interface's own origin.
 - Only trust a copy that is on screen. In Chromium, an off-screen copy reported no layout shifts and times 34-97 ms late (measured in three runs, 2026-12-22). Measure copies in view, one at a time.

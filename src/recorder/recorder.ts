@@ -1,12 +1,19 @@
-import type { PageEvent, RecorderMessage, Thing } from '../events.ts'
+import type { PageEvent, PointMessage, RecorderMessage, Thing } from '../events.ts'
 
 type LayoutShift = PerformanceEntry & {
   sources: { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[]
 }
 
+type LargestPaint = PerformanceEntry & { element: Element | null }
+
 const uiOrigin = document.currentScript?.dataset.ui
 const IGNORED = 'script,style,template,link,meta,noscript,title'
 const TEXT_LIMIT = 80
+
+const things: WeakRef<Element>[] = []
+const ids = new WeakMap<Element, number>()
+/** When JavaScript added an element. Elements from the HTML are not in here. */
+const addedAt = new WeakMap<Element, number>()
 
 if (uiOrigin && window.parent !== window) {
   const send = (message: RecorderMessage) => window.parent.postMessage(message, uiOrigin)
@@ -16,7 +23,7 @@ if (uiOrigin && window.parent !== window) {
 
   send({ source: 'firstlook', type: 'start', path: location.pathname + location.search })
 
-  const mutations = new MutationObserver((records) => {
+  const recordAdded = (records: MutationRecord[], isFromHtml: boolean) => {
     const at = performance.now()
     const added = new Set<Node>()
     for (const { type, target, addedNodes } of records) {
@@ -26,6 +33,7 @@ if (uiOrigin && window.parent !== window) {
     sendEvents(
       [...added].flatMap((node): PageEvent[] => {
         const element = node instanceof Element ? node : node.parentElement
+        if (element && !isFromHtml) addedAt.set(element, at)
         if (!element || !document.body?.contains(element) || element.closest(IGNORED)) return []
         if (!(node instanceof Element) && (node.nodeType !== Node.TEXT_NODE || !readText(node)))
           return []
@@ -33,6 +41,13 @@ if (uiOrigin && window.parent !== window) {
         return [{ kind: 'shown', at, thing: describe(element, node) }]
       }),
     )
+  }
+  const mutations = new MutationObserver((records) =>
+    recordAdded(records, document.readyState === 'loading'),
+  )
+  // The last of the HTML would otherwise be delivered when the page no longer counts as loading.
+  document.addEventListener('readystatechange', () => recordAdded(mutations.takeRecords(), true), {
+    once: true,
   })
   mutations.observe(document, { subtree: true, childList: true, characterData: true })
 
@@ -71,10 +86,43 @@ if (uiOrigin && window.parent !== window) {
   })
   shifts.observe({ type: 'layout-shift', buffered: true })
 
+  const paints = new PerformanceObserver((list) => {
+    sendEvents(
+      list
+        .getEntriesByName('first-contentful-paint')
+        .map(({ startTime }) => ({ kind: 'first', at: startTime })),
+    )
+  })
+  paints.observe({ type: 'paint', buffered: true })
+
+  const largest = new PerformanceObserver((list) => {
+    sendEvents(
+      (list.getEntries() as LargestPaint[]).flatMap(({ element, startTime }): PageEvent[] =>
+        element
+          ? [{ kind: 'main', at: startTime, thing: describe(element), addedAt: findAdded(element) }]
+          : [],
+      ),
+    )
+  })
+  largest.observe({ type: 'largest-contentful-paint', buffered: true })
+
+  // Content that depends on the browser's storage cannot come from a server, so reads are a clue.
+  const keysRead = new Set<string>()
+  // oxlint-disable-next-line typescript/unbound-method -- it is called on the right storage below
+  const getItem = Storage.prototype.getItem
+  Storage.prototype.getItem = function (key) {
+    const storage = this === window.sessionStorage ? 'session' : 'local'
+    if (!stop.signal.aborted && !keysRead.has(`${storage} ${key}`)) {
+      keysRead.add(`${storage} ${key}`)
+      sendEvents([{ kind: 'read', at: performance.now(), storage, key: String(key) }])
+    }
+    return getItem.call(this, key)
+  }
+
   // A recording is about loading. What happens after the first click or scroll is the user's doing.
   const stop = new AbortController()
   const stopRecording = () => {
-    for (const observer of [mutations, requests, shifts]) observer.disconnect()
+    for (const observer of [mutations, requests, shifts, paints, largest]) observer.disconnect()
     stop.abort()
   }
   for (const type of ['pointerdown', 'keydown', 'wheel']) {
@@ -84,6 +132,40 @@ if (uiOrigin && window.parent !== window) {
       signal: stop.signal,
     })
   }
+
+  let outlines: Animation[] = []
+  window.addEventListener('message', ({ origin, data }: MessageEvent<PointMessage>) => {
+    if (origin !== uiOrigin || data?.source !== 'firstlook' || data.type !== 'point') return
+    // Scrolling to something can make the page load more, which is no longer part of loading.
+    if (data.ids.length) stopRecording()
+    for (const outline of outlines) outline.cancel()
+    const elements = data.ids.flatMap((id) => things[id]?.deref() ?? [])
+    elements[0]?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    // An animation draws the outline without touching the page's own attributes or elements.
+    outlines = elements.map((element) =>
+      element.animate(
+        { outline: ['3px solid #e0218a', '3px solid #e0218a'], outlineOffset: ['-3px', '-3px'] },
+        { duration: 1, fill: 'forwards' },
+      ),
+    )
+  })
+}
+
+function findAdded(element: Element) {
+  for (let current: Element | null = element; current; current = current.parentElement) {
+    const at = addedAt.get(current)
+    if (at !== undefined) return at
+  }
+  return undefined
+}
+
+function toId(element: Element) {
+  let id = ids.get(element)
+  if (id === undefined) {
+    id = things.push(new WeakRef(element)) - 1
+    ids.set(element, id)
+  }
+  return id
 }
 
 function hasAddedAncestor(node: Node, added: Set<Node>) {
@@ -113,6 +195,7 @@ function describe(element: Element, node: Node = element): Thing {
     .map((name) => element.getAttribute(name))
     .find(Boolean)
   return {
+    id: toId(element),
     tag: element.localName,
     selector: element.id
       ? `#${element.id}`

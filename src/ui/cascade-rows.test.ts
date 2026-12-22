@@ -3,7 +3,7 @@ import type { PageEvent } from '../events.ts'
 import { type Row, toLabelSide, toRows, toScale } from './cascade-rows.ts'
 
 const shown = (at: number, text: string): { event: PageEvent } => ({
-  event: { kind: 'shown', at, thing: { tag: 'p', selector: 'p', text } },
+  event: { kind: 'shown', at, thing: { id: 0, tag: 'p', selector: 'p', text } },
 })
 
 test('groups what appeared in the same instant', () => {
