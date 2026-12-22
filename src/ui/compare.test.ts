@@ -136,3 +136,24 @@ test('sees a slow push as one move', () => {
     push(900),
   ])
 })
+
+test('says when the whole page waits, and leaves out what nobody saw', () => {
+  const drawn = (at: number): PageEvent => ({ kind: 'first', at })
+  const answer = describeDelay(
+    '/api',
+    1000,
+    compare(
+      [request(10, '/api'), shown(70, 'A'), drawn(80), main(80, 70)],
+      [
+        request(10, '/api', 1050),
+        shown(30, 'Spinner'),
+        shown(1070, 'A'),
+        drawn(1080),
+        main(1080, 1070),
+      ],
+      '/api',
+      1000,
+    ),
+  ).join(' ')
+  expect(answer).toBe('Your whole page waits for /api. The screen stays blank until it answers.')
+})

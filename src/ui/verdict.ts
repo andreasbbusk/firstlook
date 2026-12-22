@@ -186,23 +186,29 @@ const describeNext = (events: PageEvent[]) =>
     : []
 
 export function describeDelay(url: string, delay: number, { events, missing }: Comparison) {
-  const things = (effect: string) =>
+  const first = events.find(({ event }) => event.kind === 'first')
+  const things = (effect: string, from = 0) =>
     events.flatMap(({ event, effect: own }) =>
-      own === effect && event.kind === 'shown' ? [nameInSentence(event.thing)] : [],
+      own === effect && event.kind === 'shown' && event.at >= from
+        ? [nameInSentence(event.thing)]
+        : [],
     )
   const lateRequests = events.flatMap(({ event, effect }) =>
     effect === 'late' && event.kind === 'request' && event.url !== url ? [nameUrl(event.url)] : [],
   )
   const isMainLate = events.some(({ event, effect }) => effect === 'late' && event.kind === 'main')
   const late = [...things('late'), ...lateRequests]
-  const meanwhile = things('new')
+  // On a blank screen nobody saw it.
+  const meanwhile = things('new', first?.event.at)
   const gone = missing.flatMap((event) =>
     event.kind === 'shown' ? [nameInSentence(event.thing)] : [],
   )
 
   const name = nameUrl(url)
   const sentences: string[] = []
-  if (isMainLate) {
+  if (first?.effect === 'late') {
+    sentences.push(`Your whole page waits for ${name}.`, 'The screen stays blank until it answers.')
+  } else if (isMainLate) {
     sentences.push(`The main content waits for ${name}.`)
     if (late.length) sentences.push(`So ${isPlural(late) ? 'do' : 'does'} ${list(late)}.`)
   } else if (late.length) {
