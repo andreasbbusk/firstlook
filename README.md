@@ -11,6 +11,7 @@ firstlook runs next to your dev server and opens your page. It works with any fr
 
 - **Read the answer.** "Your page looked half finished for 784 ms", and what the main content waited for: a request, your JavaScript, browser storage or an animation.
 - **See what moves.** Every transition and animation lies under the requests, with its delay, duration, easing and the properties it changes. Repeat any of them in slow motion, without DevTools.
+- **Look at one thing at a time.** Show only requests, what enters, what moves or what jumps. Or pick an element on the page to see only what happened to it.
 - **Move through the load.** Drag over the filmstrip or press Play to see the page as it was at any moment, in slow motion if you like.
 - **Use the page at full size.** Full page gives your page the whole window, live or at any moment, with the player below it.
 - **Look at the pictures.** Pictures shows every moment the page looked different, and how long it stayed that way. Pick one to open it at full size.
@@ -26,6 +27,8 @@ firstlook runs next to your dev server and opens your page. It works with any fr
 | `Space`     | Play or pause                                    |
 | `←` `→`     | The picture before or after this one             |
 | `Esc`       | Back to the live page, then back to the overview |
+| `E`         | A larger timeline with a line for everything     |
+| `P`         | Pick an element on the page                      |
 | `1` `2` `3` | Overview, full page, pictures                    |
 
 Reloading the browser records the same page again.

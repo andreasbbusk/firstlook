@@ -14,6 +14,9 @@ export function Stage({ recording, time, ids }: StageProps) {
   const rate = useFirstlook((state) => state.rate)
   const isFull = useFirstlook((state) => state.view === 'page')
   const isWarmUp = useFirstlook((state) => state.isWarmUp && !state.finished)
+  const isPicking = useFirstlook((state) => state.isPicking)
+  const look = useFirstlook((state) => state.look)
+  const isLive = time === null && !isPicking
   const area = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState({ width: 0, height: 0 })
 
@@ -46,12 +49,18 @@ export function Stage({ recording, time, ids }: StageProps) {
           style={{ ...screen, transform: isFull ? undefined : `scale(${scale})` }}
         >
           {/* It rests while a moment covers it. Only then, or it would stop drawing what we record. */}
-          <div className={`size-full ${time === null ? '' : 'invisible'}`}>
+          <div className={`size-full ${isLive ? '' : 'invisible'}`}>
             <LivePage key={load} load={load} />
           </div>
           {recording.stills.length > 0 && (
-            <div className={`absolute inset-0 ${time === null ? 'invisible' : ''}`}>
-              <StillFrame moments={recording} time={time ?? recording.span} rate={rate} ids={ids} />
+            <div className={`absolute inset-0 ${isLive ? 'invisible' : ''}`}>
+              <StillFrame
+                moments={recording}
+                time={time ?? recording.span}
+                rate={rate}
+                ids={ids}
+                onPick={isPicking ? (focus) => look({ focus, isPicking: false }) : undefined}
+              />
             </div>
           )}
         </div>

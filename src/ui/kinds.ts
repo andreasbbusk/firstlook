@@ -1,6 +1,6 @@
 import type { Row } from './rows.ts'
 
-const VISIBLE = { name: 'Visible', text: 'text-visible', mark: 'size-2 bg-visible' }
+const VISIBLE = { name: 'Visible', text: 'text-shown', mark: 'size-2 bg-shown' }
 
 /** Each kind has its own shape as well as its own colour. */
 export const KINDS: Record<Row['kind'], { name: string; text: string; mark: string }> = {

@@ -15,18 +15,20 @@ const SPEEDS = [
 type ControlsProps = {
   playback: ReturnType<typeof usePlayback>
   status?: string
+  /** What the moment on screen shows, where there is no list to say so. */
+  note?: string
   children: ReactNode
 }
 
 /** Play, step and speed. */
-export function Controls({ playback, status, children }: ControlsProps) {
+export function Controls({ playback, status, note, children }: ControlsProps) {
   const { isPlaying, speed, setSpeed, canPlay, toggle, step, pause } = playback
   const isLive = useFirstlook(({ time }) => time === null)
   const goTo = useFirstlook((state) => state.goTo)
   const playButton = useRef<HTMLButtonElement>(null)
   const PlayIcon = isPlaying ? Pause : Play
   return (
-    <div className="flex items-center gap-1 pt-2.5 pb-8">
+    <div className="flex items-center gap-x-1 max-lg:flex-wrap gap-y-2 pt-2.5 pb-8">
       <button
         type="button"
         aria-label="Previous picture"
@@ -63,10 +65,12 @@ export function Controls({ playback, status, children }: ControlsProps) {
       >
         <SkipForward aria-hidden className="size-3.5 fill-current" />
       </button>
+      {children}
+      {/* What comes and goes stands after the rest, so nothing gets pushed. */}
       {!isLive && (
         <button
           type="button"
-          className={`${quietButton} appear mx-2 whitespace-nowrap max-sm:hidden`}
+          className={`${quietButton} appear mx-2 shrink-0 whitespace-nowrap max-sm:hidden`}
           {...tip('Use the page again', { label: 'Esc', shortcut: 'Escape' })}
           onClick={() => {
             // This button goes away now.
@@ -79,13 +83,16 @@ export function Controls({ playback, status, children }: ControlsProps) {
         </button>
       )}
       {status && (
-        <p role="status" className="appear mx-2 flex min-w-0 items-center gap-2">
+        <p
+          role="status"
+          className="appear mx-2 flex min-w-0 flex-1 items-center gap-2 max-sm:sr-only"
+        >
           <span aria-hidden className="recording size-2 shrink-0 rounded-full bg-shift" />
           <span className="truncate">{status}</span>
         </p>
       )}
-      {children}
-      <div className="ml-auto pl-2">
+      {note && <p className="mx-2 min-w-0 flex-1 truncate max-sm:hidden">{note}</p>}
+      <div className="ml-auto shrink-0 pl-2">
         <Segments label="Playback speed" value={speed} options={SPEEDS} onChange={setSpeed} />
       </div>
     </div>

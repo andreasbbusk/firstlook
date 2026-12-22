@@ -110,6 +110,15 @@ export type DrawMessage = { source: 'firstlook' } & (
   | { type: 'draw'; still?: Still; motions: Motion[] }
   /** Go to this moment, and outline these things. `rate` is how fast time passes from there. */
   | { type: 'seek'; time: number; rate: number; ids: number[] }
+  /** Whether the next click picks an element. */
+  | { type: 'pick'; isPicking: boolean }
+)
+
+/** From a still to the interface: it can draw, or someone picked an element in it. */
+export type StillMessage = { source: 'firstlook' } & (
+  | { type: 'ready' }
+  /** The element's number, then those of what it lies in. */
+  | { type: 'picked'; ids: number[]; tag: string; text: string }
 )
 
 /** On an element in a still: the `id` of its `Thing`. */

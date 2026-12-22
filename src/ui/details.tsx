@@ -1,12 +1,13 @@
-import { Pause, Play } from 'lucide-react'
 import { memo, type MouseEvent, useEffect, useRef, useState } from 'react'
 import { inkButton, quietButton, requestButton, signalButton } from './buttons.ts'
 import { explain } from './explain.ts'
+import { describeTimings, isWanted } from './filter.ts'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
 import { describeRow, type Row, toMoment } from './rows.ts'
 import { DELAY, useFirstlook, usePick } from './store.ts'
 import { tip } from './tooltip.tsx'
+import { RepeatButton } from './repeat-button.tsx'
 import { findSuspect, isHalfFinished } from './verdict.ts'
 import { formatTime, nameUrl } from './words.ts'
 
@@ -23,7 +24,15 @@ type DetailsProps = {
 /** The answer, then everything that happened, like the transcript next to a video. */
 export const Details = memo(function Details({ recording, current, onPeek }: DetailsProps) {
   const { rows, firstAt, finished, heldBack } = recording
-  const { selected, goTo } = usePick('selected', 'goTo')
+  const { selected, goTo, filter, focus, isTall } = usePick(
+    'selected',
+    'goTo',
+    'filter',
+    'focus',
+    'isTall',
+  )
+  const wanted = rows.filter((row) => isWanted(row, filter, focus))
+  const timings = filter === 'motion' ? describeTimings(wanted) : undefined
   const isMoment = useFirstlook(({ time }) => time !== null)
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined)
   const pointer = useRef('')
@@ -44,35 +53,47 @@ export const Details = memo(function Details({ recording, current, onPeek }: Det
         className="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 [scrollbar-gutter:stable]"
       >
         {recording.isEmpty && !finished && <Placeholder />}
+        {timings && <p className="px-2 pb-2">{timings}</p>}
+        {finished && rows.length > 0 && !wanted.length && (
+          <p className="px-2 pt-1.5">
+            Nothing like that happened{focus ? ` to ${focus.name}` : ''}.
+          </p>
+        )}
+        {isTall && finished && wanted.length > 0 && selected === null && (
+          <p className="px-2 pt-1.5 text-quiet">Pick a line below to see what it is.</p>
+        )}
         <ol
           className={`transition-opacity duration-200 ${finished ? '' : 'opacity-45'}`}
           onMouseLeave={() => peek(null)}
         >
-          {rows.map((row, index) => (
-            <Moment
-              key={index}
-              recording={recording}
-              row={row}
-              isHeld={row.url !== undefined && row.url === heldBack}
-              isSelected={index === selected}
-              isCurrent={isMoment && selected === null && index === current}
-              isAhead={isMoment && selected === null && index > current}
-              isDisabled={!finished}
-              onPeek={(isOver) => peek(isOver ? index : null)}
-              onHover={({ screenX, screenY }) => {
-                // Rows also slide under a pointer that stands still, when another one closes.
-                const place = `${screenX} ${screenY}`
-                if (place !== pointer.current) peek(index, REST)
-                pointer.current = place
-              }}
-              onSelect={({ screenX, screenY }) => {
-                pointer.current = `${screenX} ${screenY}`
-                peek(null)
-                if (index === selected) goTo(null)
-                else goTo(toMoment(row, firstAt), index)
-              }}
-            />
-          ))}
+          {rows.map(
+            (row, index) =>
+              (isTall ? index === selected : isWanted(row, filter, focus)) && (
+                <Moment
+                  key={index}
+                  recording={recording}
+                  row={row}
+                  isHeld={row.url !== undefined && row.url === heldBack}
+                  isSelected={index === selected}
+                  isCurrent={isMoment && selected === null && index === current}
+                  isAhead={isMoment && selected === null && index > current}
+                  isDisabled={!finished}
+                  onPeek={(isOver) => peek(isOver ? index : null)}
+                  onHover={({ screenX, screenY }) => {
+                    // Rows also slide under a pointer that stands still, when another one closes.
+                    const place = `${screenX} ${screenY}`
+                    if (place !== pointer.current) peek(index, REST)
+                    pointer.current = place
+                  }}
+                  onSelect={({ screenX, screenY }) => {
+                    pointer.current = `${screenX} ${screenY}`
+                    peek(null)
+                    if (index === selected) goTo(null)
+                    else goTo(toMoment(row, firstAt), index)
+                  }}
+                />
+              ),
+          )}
         </ol>
       </section>
     </aside>
@@ -169,8 +190,8 @@ function Moment({
   const [hasOpened, setHasOpened] = useState(false)
   if (isSelected && !hasOpened) setHasOpened(true)
   useEffect(() => {
-    if (isCurrent) item.current?.scrollIntoView({ block: 'nearest' })
-  }, [isCurrent])
+    if (isCurrent || isSelected) item.current?.scrollIntoView({ block: 'nearest' })
+  }, [isCurrent, isSelected])
 
   return (
     <li
@@ -253,29 +274,16 @@ function Explanation({ recording, row }: { recording: Recording; row: Row }) {
           ))}
         </p>
       )}
-      {row.moves && row.end > row.start && <PlayPart row={row} firstAt={recording.firstAt} />}
+      {row.moves && row.end > row.start && (
+        <RepeatButton
+          row={row}
+          firstAt={recording.firstAt}
+          className={`${signalButton} mt-3 mr-2 w-42 justify-center`}
+        />
+      )}
       {check && check !== recording.heldBack && <HoldBack url={check} />}
       {row.url && <LetThrough url={row.url} isBlocked={row.blocked !== undefined} />}
     </div>
-  )
-}
-
-/** Watching a transition takes more than one go, so it starts over until someone stops it. */
-function PlayPart({ row, firstAt }: { row: Row; firstAt: number }) {
-  const { playing, playPart } = usePick('playing', 'playPart')
-  const Icon = playing ? Pause : Play
-  return (
-    <button
-      type="button"
-      className={`${signalButton} mt-3 mr-2 w-42 justify-center`}
-      onClick={() => {
-        if (playing) useFirstlook.setState({ playing: false })
-        else playPart(Math.max(row.start, firstAt), row.end)
-      }}
-    >
-      <Icon aria-hidden className="size-3.5 fill-current" />
-      {playing ? 'Pause' : 'Repeat this part'}
-    </button>
   )
 }
 

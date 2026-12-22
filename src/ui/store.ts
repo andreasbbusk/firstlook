@@ -10,6 +10,8 @@ import type {
   RecorderMessage,
 } from '../events.ts'
 
+import type { Filter, Focus } from './filter.ts'
+
 export const DELAY = 1000
 /** A page that does not say it is quiet counts as finished when nothing happened for this long. */
 const QUIET = 1500
@@ -71,12 +73,22 @@ export type State = {
   rate: number
   /** The row the user picked. */
   selected: number | null
+  /** What to look at, out of everything that happened. */
+  filter: Filter
+  /** Only what happened to this element. */
+  focus: Focus | null
+  /** The next click on the page picks an element. */
+  isPicking: boolean
+  /** The timeline has a line for everything. */
+  isTall: boolean
   playing: boolean
   /** Plays only this part, over and over. */
   part: { from: number; to: number } | null
 }
 
 type Actions = {
+  look: (change: Partial<Pick<State, 'filter' | 'focus' | 'isPicking'>>) => void
+  toggleTall: () => void
   show: (view: View) => void
   reload: () => void
   open: (path: string) => void
@@ -155,6 +167,9 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       missed: null,
       time: null,
       selected: null,
+      // Another load numbers its elements again.
+      focus: null,
+      isPicking: false,
       playing: false,
       part: null,
     }))
@@ -184,9 +199,20 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     time: null,
     rate: 0,
     selected: null,
+    filter: 'all',
+    focus: null,
+    isPicking: false,
+    isTall: false,
     playing: false,
     part: null,
 
+    look: (change) => set({ ...change, selected: null, playing: false, part: null }),
+    toggleTall: () => {
+      const { isTall, finished, view, holding } = get()
+      set({ isTall: !isTall })
+      // As when the view changes: the page gets another size, which ends its recording.
+      if (!finished && view === 'page') startLoad({ holding })
+    },
     show: (view) => {
       const { view: before, finished, holding } = get()
       if (view === before) return
@@ -240,6 +266,8 @@ export const useFirstlook = create<State & Actions>((set, get) => {
           cookies,
           time: null,
           selected: null,
+          focus: null,
+          isPicking: false,
           playing: false,
           part: null,
           missed: null,

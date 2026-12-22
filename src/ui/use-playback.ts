@@ -56,14 +56,19 @@ export function usePlayback(canPlay: boolean, end: number, pictures: Picture[]) 
 
   useKeys((event) => {
     const { target, key } = event
-    const { view, time, goTo, show } = useFirstlook.getState()
+    const { view, time, goTo, show, isPicking, focus, look, toggleTall } = useFirstlook.getState()
     const isControl = target instanceof HTMLElement && target.matches('button, a, summary')
     const hasArrows = target instanceof HTMLInputElement
     if (key === 'Escape') {
-      if (time === null) show('overview')
+      if (isPicking || (focus && time === null)) look({ isPicking: false, focus: null })
+      else if (time === null) show('overview')
       else goTo(null)
     } else if (!canPlay || view === 'pictures') {
       return
+    } else if (key === 'e') {
+      toggleTall()
+    } else if (key === 'p') {
+      look({ isPicking: !isPicking })
     } else if (key === ' ' && !isControl) {
       event.preventDefault()
       toggle()

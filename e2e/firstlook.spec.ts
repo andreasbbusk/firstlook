@@ -160,6 +160,39 @@ test('lists what moves next to the requests, and repeats one part of it', async 
   await expect(repeat).toBeVisible()
 })
 
+test('shows one kind of thing, or one element, at a time', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/moving')
+  await page.getByLabel('Page to look at').press('Enter')
+  const rows = page.getByRole('region', { name: 'What happened' }).getByRole('listitem')
+  await expect(rows.filter({ hasText: '“The end”' })).toBeVisible({ timeout: 10_000 })
+  const show = page.getByRole('group', { name: 'Show' })
+  await show.locator('label', { hasText: 'Motion' }).click()
+  await expect(rows).toHaveCount(4)
+  await expect(page.getByText('Everything that comes in uses 1.0 s linear.')).toBeVisible()
+  await show.locator('label', { hasText: 'All' }).click()
+
+  await page.getByRole('button', { name: 'Pick an element' }).click()
+  const still = page.frameLocator('main iframe[title="A moment of your page"]')
+  await still.locator('#keyframes').click()
+  await expect(rows.filter({ hasText: 'faded in' })).toHaveCount(1)
+  await expect(rows.filter({ hasText: '“Keyframes” faded in' })).toBeVisible()
+
+  await page.keyboard.press('e')
+  const line = page
+    .getByRole('list', { name: 'Timeline' })
+    .getByRole('button', { name: 'faded in' })
+  await expect(line).toHaveCount(1)
+  await line.click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('CSS animation “show”')
+
+  await page.getByRole('button', { name: '“Keyframes”', exact: true }).click()
+  await expect(page.getByRole('list', { name: 'Timeline' }).getByRole('listitem')).not.toHaveCount(
+    1,
+  )
+})
+
 test('finishes a page that never rests, and still replays all of it', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/restless')
