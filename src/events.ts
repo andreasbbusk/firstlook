@@ -10,7 +10,8 @@ export type Thing = {
 /** Times are milliseconds since the page started loading. */
 export type PageEvent =
   | { kind: 'request'; at: number; url: string; duration: number; status: number }
-  | { kind: 'shown'; at: number; thing: Thing }
+  /** `isFromHtml` tells what the server sent from what JavaScript added. */
+  | { kind: 'shown'; at: number; thing: Thing; isFromHtml: boolean }
   /** `x` and `y` are how far each thing moved, in pixels. Both are 0 when that is unknown. */
   | { kind: 'shift'; at: number; moved: (Thing & { x: number; y: number })[] }
   /** The first moment there was anything to see. */

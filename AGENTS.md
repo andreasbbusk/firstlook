@@ -12,6 +12,7 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 - `src/ui` is the React interface. It receives events with `postMessage` and keeps them in one Zustand store. Views derive everything from those events, in small functions with tests:
   - `compare.ts`: which things waited for a held request.
   - `verdict.ts`: the answer in sentences. `words.ts`: names for elements, moves and times.
+  - `explain.ts`: what one row means, and the request to check.
   - `rows.ts`: rows for `timeline.tsx`. `stills.ts`: what was on screen at a moment.
   - `recording.ts` puts these together once for all views. `report.ts` turns that into Markdown.
 

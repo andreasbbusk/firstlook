@@ -80,6 +80,7 @@ test('explains why the main content came late, and points it out', async ({ page
   await expect(answer).toContainText('“onboarding-step”')
 
   await page.getByRole('button', { name: 'Main content: “Step 1' }).hover()
+  await expect(answer).toContainText('Largest Contentful Paint')
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
   await expect(still.locator('h1')).toHaveCSS('outline-style', 'solid')
 

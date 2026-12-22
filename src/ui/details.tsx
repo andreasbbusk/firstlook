@@ -1,3 +1,4 @@
+import { explain } from './explain.ts'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
 import type { Row } from './rows.ts'
@@ -5,7 +6,7 @@ import { DELAY, useFirstlook } from './store.ts'
 import { findSuspect, isHalfFinished } from './verdict.ts'
 import { formatTime } from './words.ts'
 
-/** The answer for the whole page, or one moment while the user looks at it. */
+/** The answer for the whole page, or what one moment means while the user looks at it. */
 export function Details({ recording, row }: { recording: Recording; row?: Row }) {
   return (
     <aside
@@ -36,8 +37,7 @@ function Answer({ recording: { answer, events, finished, heldBack } }: { recordi
 }
 
 function Moment({ recording, row }: { recording: Recording; row: Row }) {
-  // Another server never passes through firstlook, so its answers cannot be held back.
-  const check = row.url?.startsWith('/') ? row.url : undefined
+  const { meaning, clues, check, term } = explain(row, recording)
   const { name, text, mark } = KINDS[row.kind]
   return (
     <>
@@ -48,11 +48,27 @@ function Moment({ recording, row }: { recording: Recording; row: Row }) {
       <p className="mt-1 text-xl leading-snug font-semibold tracking-tight text-balance wrap-anywhere">
         {row.label}
       </p>
+      <p className="mt-3">{meaning}</p>
+      {clues.map((clue) => (
+        <p key={clue} className="mt-3 wrap-anywhere">
+          {clue}
+        </p>
+      ))}
       {check && check !== recording.heldBack && <HoldBack url={check} />}
-      {row.detail && (
+      {(term ?? row.detail) && (
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-line pt-3 text-quiet">
-          <dt>In your code</dt>
-          <dd className="wrap-anywhere select-all">{row.detail}</dd>
+          {term && (
+            <>
+              <dt>Also called</dt>
+              <dd>{term}</dd>
+            </>
+          )}
+          {row.detail && (
+            <>
+              <dt>In your code</dt>
+              <dd className="wrap-anywhere select-all">{row.detail}</dd>
+            </>
+          )}
         </dl>
       )}
     </>

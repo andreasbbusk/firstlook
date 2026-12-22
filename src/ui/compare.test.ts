@@ -5,6 +5,7 @@ import { describeDelay, describeNormal, findSuspect, isHalfFinished } from './ve
 
 const shown = (at: number, text: string): PageEvent => ({
   kind: 'shown',
+  isFromHtml: false,
   at,
   thing: { id: 0, tag: 'p', selector: 'p', text },
 })
