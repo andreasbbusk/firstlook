@@ -1,4 +1,5 @@
 import { RotateCw } from 'lucide-react'
+import { useState } from 'react'
 import { iconButton } from './buttons.ts'
 import { toPath } from './paths.ts'
 import { useFirstlook } from './store.ts'
@@ -7,6 +8,7 @@ import { Visitor } from './visitor.tsx'
 /** Works like the bar in a browser: reload, the address, and who the page thinks you are. */
 export function AddressBar() {
   const { app, asked, load, finished, reload } = useFirstlook()
+  const [turns, setTurns] = useState(0)
   return (
     <div className="relative flex h-9 w-full items-center gap-1 rounded-full bg-sheet px-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-request">
       <button
@@ -14,9 +16,16 @@ export function AddressBar() {
         aria-label="Reload page"
         title="Reload page"
         className={iconButton}
-        onClick={reload}
+        onClick={() => {
+          setTurns(turns + 1)
+          reload()
+        }}
       >
-        <RotateCw aria-hidden className="size-3.5" />
+        <RotateCw
+          aria-hidden
+          className="size-3.5 transition-transform duration-500 ease-out motion-reduce:transition-none"
+          style={{ transform: `rotate(${turns * 360}deg)` }}
+        />
       </button>
       <form
         key={asked}

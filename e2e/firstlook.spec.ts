@@ -172,6 +172,15 @@ test('records the same page again when the browser reloads', async ({ page }) =>
   await expect(live.getByRole('heading', { name: 'Step 1' })).toBeVisible()
 })
 
+test('closes a panel when someone clicks in the page', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByRole('button', { name: 'Visit as you' }).click()
+  const panel = page.getByRole('dialog', { name: 'Who visits?' })
+  await expect(panel).toBeVisible()
+  await page.mouse.click(100, 400)
+  await expect(panel).toBeHidden()
+})
+
 test('uses the login from the app’s own tab, and can visit as a stranger', async ({
   page,
   context,

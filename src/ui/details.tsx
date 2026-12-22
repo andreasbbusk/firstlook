@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from 'react'
+import { memo, type MouseEvent, useEffect, useRef, useState } from 'react'
 import { inkButton, quietButton, requestButton } from './buttons.ts'
 import { explain } from './explain.ts'
 import { KINDS } from './kinds.ts'
@@ -7,6 +7,9 @@ import { describeRow, type Row, toMoment } from './rows.ts'
 import { DELAY, useFirstlook } from './store.ts'
 import { findSuspect, isHalfFinished } from './verdict.ts'
 import { formatTime, nameUrl } from './words.ts'
+
+/** A pointer passing over rows on its way does not ask for them. In milliseconds. */
+const REST = 60
 
 type DetailsProps = {
   recording: Recording
@@ -20,14 +23,24 @@ export const Details = memo(function Details({ recording, current, onPeek }: Det
   const { rows, firstAt, finished, heldBack } = recording
   const { selected, goTo } = useFirstlook()
   const isMoment = useFirstlook(({ time }) => time !== null)
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const pointer = useRef('')
+  const peek = (index: number | null, wait = 0) => {
+    clearTimeout(resting.current)
+    if (wait) resting.current = setTimeout(onPeek, wait, index)
+    else onPeek(index)
+  }
   return (
     <aside
       aria-label="Explanation"
       className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 leading-normal text-pretty"
     >
       <Answer recording={recording} />
-      <section aria-label="What happened" className="-mx-2 min-h-0 flex-1 overflow-y-auto pb-2">
-        <ol onMouseLeave={() => onPeek(null)}>
+      <section
+        aria-label="What happened"
+        className="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 [scrollbar-gutter:stable]"
+      >
+        <ol onMouseLeave={() => peek(null)}>
           {rows.map((row, index) => (
             <Moment
               key={index}
@@ -38,8 +51,16 @@ export const Details = memo(function Details({ recording, current, onPeek }: Det
               isCurrent={isMoment && selected === null && index === current}
               isAhead={isMoment && selected === null && index > current}
               isDisabled={!finished}
-              onPeek={(isOver) => onPeek(isOver ? index : null)}
-              onSelect={() => {
+              onPeek={(isOver) => peek(isOver ? index : null)}
+              onHover={({ screenX, screenY }) => {
+                // Rows also slide under a pointer that stands still, when another one closes.
+                const place = `${screenX} ${screenY}`
+                if (place !== pointer.current) peek(index, REST)
+                pointer.current = place
+              }}
+              onSelect={({ screenX, screenY }) => {
+                pointer.current = `${screenX} ${screenY}`
+                peek(null)
                 if (index === selected) goTo(null)
                 else goTo(toMoment(row, firstAt), index)
               }}
@@ -51,7 +72,8 @@ export const Details = memo(function Details({ recording, current, onPeek }: Det
   )
 })
 
-function Answer({ recording: { answer, events, finished, heldBack } }: { recording: Recording }) {
+function Answer({ recording }: { recording: Recording }) {
+  const { answer, events, finished, heldBack } = recording
   const [headline, ...explanation] = answer
   const reload = useFirstlook((state) => state.reload)
   const suspect = finished && !heldBack && isHalfFinished(events) ? findSuspect(events) : undefined
@@ -87,7 +109,8 @@ type MomentProps = {
   isAhead: boolean
   isDisabled: boolean
   onPeek: (isOver: boolean) => void
-  onSelect: () => void
+  onHover: (event: MouseEvent) => void
+  onSelect: (event: MouseEvent) => void
 }
 
 function Moment({
@@ -99,9 +122,13 @@ function Moment({
   isAhead,
   isDisabled,
   onPeek,
+  onHover,
   onSelect,
 }: MomentProps) {
   const item = useRef<HTMLLIElement>(null)
+  /** Stays after it was opened once, so it can also close smoothly. */
+  const [hasOpened, setHasOpened] = useState(false)
+  if (isSelected && !hasOpened) setHasOpened(true)
   useEffect(() => {
     if (isCurrent) item.current?.scrollIntoView({ block: 'nearest' })
   }, [isCurrent])
@@ -116,7 +143,7 @@ function Moment({
         disabled={isDisabled}
         aria-expanded={isSelected}
         className="grid w-full grid-cols-[3.25rem_0.75rem_1fr_auto] items-baseline gap-x-2 rounded-lg px-2 py-1.5 text-left enabled:cursor-pointer enabled:hover:bg-ink/5 focus-visible:-outline-offset-2"
-        onMouseEnter={() => onPeek(true)}
+        onMouseEnter={onHover}
         onFocus={() => onPeek(true)}
         onBlur={() => onPeek(false)}
         onClick={onSelect}
@@ -125,12 +152,12 @@ function Moment({
         <span aria-hidden className="grid h-2 place-items-center self-center">
           <span className={`${KINDS[row.kind].mark} ${row.kind === 'request' ? 'w-3' : ''}`} />
         </span>
-        <span className={isSelected ? 'font-semibold wrap-anywhere' : 'truncate'}>
-          {describeRow(row)}
-        </span>
+        <span className={isSelected ? 'wrap-anywhere' : 'truncate'}>{describeRow(row)}</span>
         <Difference row={row} isHeld={isHeld} />
       </button>
-      {isSelected && <Explanation recording={recording} row={row} />}
+      <div className="unfolding" data-open={isSelected || undefined}>
+        <div>{hasOpened && <Explanation recording={recording} row={row} />}</div>
+      </div>
     </li>
   )
 }
@@ -158,7 +185,7 @@ function Explanation({ recording, row }: { recording: Recording; row: Row }) {
   const news = clues.filter((clue) => !recording.answer.includes(clue))
   const facts = [term, row.detail && (row.url ? undefined : row.detail)].filter(Boolean)
   return (
-    <div className="appear pr-3 pb-3 pl-22 wrap-anywhere">
+    <div className="pr-3 pb-3 pl-22 wrap-anywhere">
       <p>{[meaning, ...news].join(' ')}</p>
       {facts.length > 0 && (
         <p className="mt-1.5 text-xs text-quiet">
