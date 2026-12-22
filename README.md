@@ -5,10 +5,11 @@ See what your page shows while it loads, in which order, and why.
 firstlook runs next to your dev server and opens your page. It works with any framework, because it only looks at the page itself.
 
 - **Read the answer.** "Your page looked half finished for 784 ms", followed by what the main content waited for: a request, your JavaScript, browser storage or an animation.
-- **Check a request.** Pick one to load the page again with that request a second late. Everything that waited for it is late too.
-- **Point at things.** Hover over a line to outline it on the page.
-- **Pass it on.** "Copy report" gives you the same as text, for an issue or a coding agent.
+- **Move through the load.** Drag over the filmstrip or press Play to see the page as it was at any moment, in slow motion if you like.
+- **Point at anything.** Hover over a line to outline it on the page.
+- **Check a cause.** Hold a request back for a second. The held load appears under the normal one, and everything that waited for it is late too.
 - **Choose who visits.** Use your own login, or see what a stranger sees.
+- **Pass it on.** "Copy report" gives you the same as text, for an issue or a coding agent.
 
 ## Pages behind a login
 
@@ -41,6 +42,7 @@ No app at hand? Run `bun run demo` in another terminal and use port 4500. Its `/
 - Logins kept in IndexedDB, as Firebase does, don't come along yet.
 - A backend on another port sees the copy as a different website and may refuse it. Its requests aren't blocked or held back either.
 - "Main content" is the largest text or image, as browsers measure it. A form made of many small fields may not count.
+- Moments are redrawn from the page's HTML. Canvas, video and CSS animations halfway through look different.
 - Layout shifts are only reported in Chromium browsers.
 - Everything stays on your machine.
 

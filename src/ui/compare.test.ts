@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test'
 import type { PageEvent } from '../events.ts'
 import { compare } from './compare.ts'
-import { describeDelay, describeNormal } from './verdict.ts'
+import { describeDelay, describeNormal, findSuspect, isHalfFinished } from './verdict.ts'
 
 const shown = (at: number, text: string): PageEvent => ({
   kind: 'shown',
@@ -53,7 +53,7 @@ test('pairs repeated things in order', () => {
 
 test('sums up a normal load', () => {
   expect(describeNormal([request(10, '/api', 1200)]).join(' ')).toBe(
-    'The page was done after 1.2 s. Pick a request to see what waits for it.',
+    'The page was done after 1.2 s. Your browser didn’t report which part was the main content, so firstlook can’t say if it came late. Pick a request and hold it back to see what waits for it.',
   )
 })
 
@@ -85,11 +85,17 @@ test('explains main content that waits for browser storage', () => {
 test('points to the request to check when one answered just before', () => {
   expect(
     describeNormal([first, request(110, '/api/list', 600), main(730, 715)]).join(' '),
-  ).toContain('JavaScript added it after /api/list answered. Pick that request')
+  ).toContain('JavaScript added it after /api/list answered. Hold that request back')
   expect(describeNormal([first, main(900)]).join(' ')).toContain(
     'already in the HTML but stayed hidden',
   )
   expect(describeNormal([first, main(900, 90)]).join(' ')).toContain(
     'already in the page after 90 ms',
   )
+})
+
+test('mentions the request that answered before main content on a fast page too', () => {
+  const events = [first, request(110, '/api/messages', 60), main(172, 170)]
+  expect(findSuspect(events)).toBe('/api/messages')
+  expect(isHalfFinished(events)).toBe(false)
 })

@@ -1,9 +1,13 @@
 import { create } from 'zustand'
-import type { BrowserStorage, OpenOptions, PageEvent, RecorderMessage } from '../events.ts'
+import type { BrowserStorage, OpenOptions, PageEvent, RecorderMessage, Still } from '../events.ts'
 
 export const DELAY = 1000
 /** A load counts as finished when nothing has happened for this long. */
 const QUIET = 1500
+
+export type Load = { events: PageEvent[]; stills: Still[] }
+
+const NOTHING: Load = { events: [], stills: [] }
 
 type State = {
   /** The page the user asked for. */
@@ -21,9 +25,13 @@ type State = {
   /** A dev server builds a page on its first visit. That load says nothing about the page. */
   isWarmUp: boolean
   /** The page as it normally loads. */
-  normal: PageEvent[]
+  normal: Load
   /** The same page with one request held back. */
-  delayed: { url: string; events: PageEvent[] } | null
+  delayed: ({ url: string } & Load) | null
+  /** The moment on screen. `null` is the live page. */
+  time: number | null
+  /** The row the user picked. */
+  selected: number | null
 }
 
 type Actions = {
@@ -31,6 +39,7 @@ type Actions = {
   open: (path: string) => void
   visitAs: (visitor: State['visitor'], storage: State['storage']) => void
   delay: (url: string) => void
+  goTo: (time: number | null, selected?: number | null) => void
   receive: (message: RecorderMessage) => void
 }
 
@@ -41,23 +50,30 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     clearTimeout(timer)
     const wait = QUIET + (get().delayed ? DELAY : 0)
     timer = setTimeout(() => {
-      if (get().isWarmUp) startLoad({ normal: [], isWarmUp: false })
+      if (get().isWarmUp) startLoad({ isWarmUp: false })
       else set({ finished: true })
     }, wait)
   }
 
   function startLoad(change: Partial<State>) {
-    set(({ load }) => ({ ...change, load: load + 1, finished: false }))
+    set(({ load }) => ({
+      normal: NOTHING,
+      delayed: null,
+      ...change,
+      load: load + 1,
+      finished: false,
+      time: null,
+      selected: null,
+    }))
     waitUntilQuiet()
   }
 
-  function setEvents(change: (events: PageEvent[]) => PageEvent[]) {
+  function setLoad(change: (load: Load) => Partial<Load>) {
     set(({ normal, delayed }) =>
       delayed
-        ? { finished: false, delayed: { ...delayed, events: change(delayed.events) } }
-        : { finished: false, normal: change(normal) },
+        ? { delayed: { ...delayed, ...change(delayed) } }
+        : { normal: { ...normal, ...change(normal) } },
     )
-    waitUntilQuiet()
   }
 
   return {
@@ -69,27 +85,37 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     load: 0,
     finished: false,
     isWarmUp: true,
-    normal: [],
+    normal: NOTHING,
     delayed: null,
+    time: null,
+    selected: null,
 
-    reload: () => startLoad({ normal: [], delayed: null }),
-    open: (path) => startLoad({ asked: path, path, normal: [], delayed: null, isWarmUp: true }),
-    visitAs: (visitor, storage) =>
-      startLoad({ visitor, storage, normal: [], delayed: null, isWarmUp: true }),
-    delay: (url) => startLoad({ delayed: { url, events: [] } }),
+    reload: () => startLoad({}),
+    open: (path) => startLoad({ asked: path, path, isWarmUp: true }),
+    visitAs: (visitor, storage) => startLoad({ visitor, storage, isWarmUp: true }),
+    delay: (url) => startLoad({ normal: get().normal, delayed: { url, ...NOTHING } }),
+    goTo: (time, selected = null) => set({ time, selected }),
 
     receive: (message) => {
+      if (message.type === 'stills') return setLoad(() => ({ stills: message.stills }))
       if (message.type === 'events') {
+        // Someone is looking at this load. A page that never rests must not take it away.
+        if (get().finished && get().time !== null) return
         // The browser reports requests when they finish, so they can arrive out of order.
-        return setEvents((events) => [...events, ...message.events].toSorted((a, b) => a.at - b.at))
+        setLoad(({ events }) => ({
+          events: [...events, ...message.events].toSorted((a, b) => a.at - b.at),
+        }))
+      } else {
+        // Another page cannot be compared with this one, so it starts over without the delay.
+        const isOtherPage = message.path !== get().path
+        if (get().delayed && isOtherPage) return get().open(message.path)
+        // Only a finished page can have been left by the user. Before that, it was a redirect.
+        if (get().finished && isOtherPage) set({ asked: message.path, isWarmUp: true })
+        set({ path: message.path, cookies: message.cookies, time: null, selected: null })
+        setLoad(() => NOTHING)
       }
-      // Another page cannot be compared with this one, so it starts over without the delay.
-      const isOtherPage = message.path !== get().path
-      if (get().delayed && isOtherPage) return get().open(message.path)
-      // Only a finished page can have been left by the user. Before that, it was a redirect.
-      if (get().finished && isOtherPage) set({ asked: message.path, isWarmUp: true })
-      set({ path: message.path, cookies: message.cookies })
-      setEvents(() => [])
+      set({ finished: false })
+      waitUntilQuiet()
     },
   }
 })

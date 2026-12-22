@@ -2,15 +2,18 @@ import { PORT } from '../config.ts'
 import {
   OPEN_PATH,
   type OpenOptions,
-  type PointMessage,
   type RecorderMessage,
+  STILL_PATH,
+  type StillsRequest,
   type VisitorState,
 } from '../events.ts'
 import { useFirstlook } from './store.ts'
 
 const port = import.meta.env.DEV ? PORT : location.port
 const copyOrigin = `http://a.localhost:${port}`
+
 const serverOrigin = `http://localhost:${port}`
+export const stillUrl = copyOrigin + STILL_PATH
 
 export function toOpenUrl({ path, visitor, delay }: OpenOptions) {
   const params = new URLSearchParams({ path, visitor })
@@ -33,20 +36,20 @@ export function toVisitorState() {
   } satisfies VisitorState)
 }
 
-let copy: MessageEventSource | null = null
-
-/** Outlines things in the page on screen. */
-export function pointAt(ids: number[]) {
-  const message: PointMessage = { source: 'firstlook', type: 'point', ids }
-  copy?.postMessage(message, { targetOrigin: copyOrigin })
-}
-
 /** Call before the page loads, or its first events are lost. */
 export function listenToRecorder() {
+  let copy: Window | null = null
   window.addEventListener('message', ({ origin, source, data }: MessageEvent<RecorderMessage>) => {
-    if (origin === copyOrigin && data?.source === 'firstlook') {
-      copy = source
-      useFirstlook.getState().receive(data)
-    }
+    if (origin !== copyOrigin || data?.source !== 'firstlook') return
+    if (data.type === 'start') copy = source as Window
+    // The page that was there before may still have something to say.
+    if (source === copy) useFirstlook.getState().receive(data)
+  })
+  useFirstlook.subscribe(({ finished }, before) => {
+    if (!finished || before.finished) return
+    copy?.postMessage(
+      { source: 'firstlook', type: 'send-stills' } satisfies StillsRequest,
+      copyOrigin,
+    )
   })
 }

@@ -2,7 +2,7 @@ import type { Compared, Effect } from './compare.ts'
 import { describeMove, formatTime, list, nameThing } from './words.ts'
 
 export type Row = {
-  kind: 'request' | 'shown' | 'shift' | 'visible'
+  kind: 'request' | 'shown' | 'shift' | 'first' | 'main'
   start: number
   end: number
   label: string
@@ -24,11 +24,11 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
   for (const { event, effect, normalAt } of events) {
     const base = { start: event.at, end: event.at, effect, normalStart: normalAt, ids: [] }
     if (event.kind === 'first') {
-      rows.push({ ...base, kind: 'visible', label: 'First thing to see', detail: '' })
+      rows.push({ ...base, kind: 'first', label: 'First thing to see', detail: '' })
     } else if (event.kind === 'main') {
       const { id, selector } = event.thing
       const label = `Main content: ${nameThing(event.thing)}`
-      rows.push({ ...base, kind: 'visible', label, detail: selector, ids: [id] })
+      rows.push({ ...base, kind: 'main', label, detail: selector, ids: [id] })
     } else if (event.kind === 'request') {
       const outcome = event.status >= 400 ? `failed with ${event.status} after` : 'took'
       rows.push({
