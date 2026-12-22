@@ -23,7 +23,7 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 - Only add the jar to requests that pass `isOwnRequest`. Every website the user visits can send requests to this machine.
 - Keep `frame-ancestors` on every page of a copy: the app's own protection is removed.
 - When the app renews a cookie the user came with, hand it back to their browser on `localhost` (`renewed` in `server.ts`). Otherwise a one-time token logs them out of their own tab. Never hand back a logout.
-- Never put cookies or storage values in an address, a log or a report. Storage reaches the copy through `window.name`.
+- Never put cookies or storage values in an address, a log, a report or `session.ts`. Storage reaches the copy through `window.name`.
 - The recorder sends requests for other local servers to `/__firstlook/to/`. The proxy checks the backend's CORS headers itself, because the browser no longer does. Without that check, a page could read any service on this machine.
 - `e2e` attacks this from another address. Keep that test when you change the server.
 
