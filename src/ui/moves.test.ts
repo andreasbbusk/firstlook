@@ -31,6 +31,28 @@ test('shows cards that follow each other as one movement', () => {
   expect(describeMoves(row!.moves!)).toContainEqual(['Stagger', '50 ms'])
 })
 
+test('reads the numbers from the code, and does not call different ones the same', () => {
+  // A start is measured on the next frame, and a delay is not.
+  const [cards] = toMoveRows([
+    motion(1, 'A'),
+    motion(2, 'B', { from: 166, to: 666, delay: 70 }),
+    motion(3, 'C', { from: 249, to: 749, delay: 140 }),
+  ])
+  expect(describeMoves(cards!.moves!)).toContainEqual(['Stagger', '70 ms'])
+  const meteor = (id: number, delay: number, duration: number) =>
+    motion(id, '', { from: 100 + delay, to: null, delay, duration, source: 'animation' })
+  const [shower] = toMoveRows(
+    [meteor(1, 0, 4000), meteor(2, 700, 7000), meteor(3, 900, 5000)].map((one) => ({
+      ...one,
+      name: 'meteor',
+    })),
+  )
+  expect(shower!.label).toBe('meteor on 3 elements')
+  const facts = describeMoves(shower!.moves!)
+  expect(facts).toContainEqual(['Duration', '4.0 s to 7.0 s'])
+  expect(facts.map(([name]) => name)).not.toContain('Stagger')
+})
+
 test('keeps movements apart that were made differently or come much later', () => {
   const rows = toMoveRows([
     motion(1, 'A'),
@@ -54,7 +76,6 @@ test('joins what the browser and a script move on one element, and names the num
     ['Delay', '40 ms'],
     ['opacity', '0 → 1'],
     ['transform', 'translateY(8px) → none'],
-    ['Cost', 'compositor only'],
   ])
 })
 

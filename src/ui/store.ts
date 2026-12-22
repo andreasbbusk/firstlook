@@ -21,14 +21,15 @@ const WARM_UP_QUIET = 600
 const PATIENCE = 2000
 
 /**
- * `overview` explains the load, `page` gives the page the whole window, and `pictures` shows every
- * moment side by side.
+ * `overview` explains the load, and `page` gives the page the whole window.
  */
-export type View = 'overview' | 'page' | 'pictures'
+export type View = 'overview' | 'page'
 
 export type Load = { events: PageEvent[] } & Film
 
 const NOTHING: Load = { events: [], stills: [], motions: [] }
+
+export type Range = { from: number; to: number }
 
 export type State = {
   view: View
@@ -79,16 +80,18 @@ export type State = {
   focus: Focus | null
   /** The next click on the page picks an element. */
   isPicking: boolean
-  /** The timeline has a line for everything. */
-  isTall: boolean
+  /** The part of the time axis that fills the timeline. `null` is all of it. */
+  zoom: Range | null
+  /** The page loads again while a row was open. It opens again when the new results have it. */
+  isReturning: boolean
   playing: boolean
   /** Plays only this part, over and over. */
-  part: { from: number; to: number } | null
+  part: Range | null
 }
 
 type Actions = {
   look: (change: Partial<Pick<State, 'filters' | 'focus' | 'isPicking'>>) => void
-  toggleTall: () => void
+  zoomTo: (zoom: Range | null) => void
   show: (view: View) => void
   reload: () => void
   open: (path: string) => void
@@ -160,7 +163,6 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       holding: null,
       delayed: null,
       isWarmUp: !isBuilt(asked, visitor),
-      ...change,
       load: load + 1,
       finished: false,
       isDeveloping: false,
@@ -172,6 +174,9 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       isPicking: false,
       playing: false,
       part: null,
+      zoom: null,
+      isReturning: false,
+      ...change,
     }))
   }
 
@@ -202,25 +207,22 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     filters: [],
     focus: null,
     isPicking: false,
-    isTall: false,
+    zoom: null,
+    isReturning: false,
     playing: false,
     part: null,
 
-    look: (change) => set({ ...change, selected: null, playing: false, part: null }),
-    toggleTall: () => {
-      const { isTall, finished, view, holding } = get()
-      set({ isTall: !isTall })
-      // As when the view changes: the page gets another size, which ends its recording.
-      if (!finished && view === 'page') startLoad({ holding })
-    },
+    look: (change) =>
+      set({ ...change, selected: null, isReturning: false, playing: false, part: null }),
+    zoomTo: (zoom) => set({ zoom }),
     show: (view) => {
-      const { view: before, finished, holding } = get()
-      if (view === before) return
-      set({ view, ...(view === 'pictures' && { time: null, selected: null, playing: false }) })
+      const { finished, holding } = get()
+      if (view === get().view) return
+      set({ view })
       // The page gets another size here, which ends its recording. Half a load says nothing.
-      if (!finished && (view === 'page' || before === 'page')) startLoad({ holding })
+      if (!finished) startLoad({ holding })
     },
-    reload: () => startLoad({}),
+    reload: () => startLoad({ zoom: get().zoom, isReturning: get().selected !== null }),
     open: (path) => startLoad({ asked: path, path, normal: NOTHING }),
     visitAs: (visitor, storage) => startLoad({ visitor, storage, normal: NOTHING }),
     delay: (url) => startLoad({ holding: url }),
@@ -229,7 +231,15 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       const isAllowed = others.length < get().allowed.length
       startLoad({ allowed: isAllowed ? others : [...others, address] })
     },
-    goTo: (time, selected = null) => set({ time, selected, playing: false, part: null }),
+    // Moving through the load keeps the open row, or the panel would change under the hand.
+    goTo: (time, selected = time === null ? null : get().selected) =>
+      set({
+        time,
+        selected,
+        isReturning: false,
+        playing: false,
+        part: null,
+      }),
     playPart: (from, to) => set({ time: from, playing: true, part: { from, to } }),
 
     receive: (message) => {
@@ -265,6 +275,9 @@ export const useFirstlook = create<State & Actions>((set, get) => {
           status,
           cookies,
           time: null,
+          // The dev server also reloads the page, after a change in the code.
+          isReturning: !isOtherPage && (get().isReturning || get().selected !== null),
+          ...(isOtherPage && { zoom: null }),
           selected: null,
           focus: null,
           isPicking: false,
@@ -278,11 +291,12 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       }
     },
     endWarmUp: (ended) => {
-      const { load, isDeveloping, isWarmUp, asked, path, visitor, built, visit } = get()
+      const { load, isDeveloping, isWarmUp, asked, path, visitor, built, visit, isReturning } =
+        get()
       if (ended !== load || !isDeveloping || !isWarmUp) return
       const visits = [toVisit(asked, visitor), toVisit(path, visitor)]
       set({ built: [...new Set([...built, ...visits])] })
-      startLoad({ visit })
+      startLoad({ visit, isReturning })
     },
     settle: (load, answer) => {
       if (hasStarted || load !== get().load) return

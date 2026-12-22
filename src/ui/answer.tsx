@@ -1,4 +1,4 @@
-import { ANSWER, focusAnswer } from './answer-focus.ts'
+import { focusAnswer } from './answer-focus.ts'
 import { inkButton, quietButton } from './buttons.ts'
 import { DelayButton } from './delay-button.tsx'
 import { tip } from './hotkeys.ts'
@@ -19,26 +19,32 @@ export function Answer({ recording }: { recording: Recording }) {
   const suspect = isWhole && isHalfFinished(events) ? findSuspect(events) : undefined
   const entrance = isWhole ? findEntrance(events, rows) : undefined
   return (
-    <div id={ANSWER} tabIndex={-1} className="outline-none">
+    <div>
       <Metrics recording={recording} />
       <div
         aria-live="polite"
-        className={`mt-4 transition-opacity duration-200 ${finished || isEmpty ? '' : 'opacity-45'}`}
+        className={`mt-5 transition-opacity duration-200 ${finished || isEmpty ? '' : 'opacity-45'}`}
       >
-        <p className="text-lg leading-tight font-bold tracking-[-0.015em] text-balance">
-          {headline}
-        </p>
-        {explanation.length > 0 && <p className="mt-1.5 text-ink/75">{explanation.join(' ')}</p>}
+        {headline && (
+          <p className="text-lg leading-tight font-bold tracking-[-0.015em] text-balance">
+            {headline}
+          </p>
+        )}
+        {explanation.length > 0 && (
+          <p className="mt-2 leading-relaxed text-ink/75">{explanation.join(' ')}</p>
+        )}
       </div>
       {(suspect || entrance || heldBack) && (
-        <div className="mt-3">
+        <div className="mt-4">
           {suspect && <DelayButton url={suspect} isDisabled={!finished} />}
           {entrance && (
             <button
               type="button"
               disabled={!finished}
               className={quietButton}
-              onClick={() => goTo(toMoment(entrance, firstAt), rows.indexOf(entrance))}
+              onClick={() => {
+                goTo(toMoment(entrance, firstAt), rows.indexOf(entrance))
+              }}
             >
               Show the animation
             </button>
@@ -65,8 +71,8 @@ function Metrics({ recording }: { recording: Recording }) {
   const { rows, firstAt, finished, isEmpty } = recording
   const { goTo, look } = usePick('goTo', 'look')
   const open = ({ row, filter }: Metric) => {
-    look({ filters: filter ? [filter] : [], focus: null })
     if (row !== undefined) goTo(toMoment(rows[row]!, firstAt), row)
+    else look({ filters: [filter], focus: null })
   }
   return (
     <div
@@ -78,7 +84,7 @@ function Metrics({ recording }: { recording: Recording }) {
         <button
           key={metric.name}
           type="button"
-          disabled={!finished || isEmpty || (metric.row === undefined && !metric.filter)}
+          disabled={!finished || isEmpty || (metric.row === undefined && metric.filter === 'paint')}
           className="flex items-baseline gap-1.5 rounded-lg px-2 py-1 transition-colors duration-150 enabled:cursor-pointer enabled:hover:bg-ink/5"
           {...tip(metric.meaning)}
           onClick={() => open(metric)}

@@ -1,6 +1,6 @@
 import type { Film, Still } from '../events.ts'
 import type { Recording } from './recording.ts'
-import { describeRow, toMoment } from './rows.ts'
+import { toMoment } from './rows.ts'
 
 /** The screen the page loads on, in pixels. */
 export const SCREEN = { width: 1280, height: 800 }
@@ -17,19 +17,11 @@ export function findStill(
 /** What a view needs to draw any moment. */
 export type Moments = Film & Pick<Recording, 'firstAt'>
 
-export type Picture = {
-  at: number
-  /** How long it stayed that way. Not known for the last one. */
-  duration?: number
-  /** What was new since the picture before it. */
-  changes: string[]
-}
-
-/** Nobody can tell pictures apart that follow each other faster than a screen draws. */
+/** Nobody can tell moments apart that follow each other faster than a screen draws. */
 const ONE_FRAME = 17
 
-/** The load as a series of pictures: one for each time something changed on screen. */
-export function toPictures({ rows, ...moments }: Moments & Pick<Recording, 'rows'>) {
+/** Every moment something changed on screen, for the arrow keys. */
+export function toSteps({ rows, ...moments }: Moments & Pick<Recording, 'rows'>) {
   const { stills, motions, firstAt } = moments
   if (!stills.length) return []
   const isDifferent = (before: number, after: number) => {
@@ -41,20 +33,14 @@ export function toPictures({ rows, ...moments }: Moments & Pick<Recording, 'rows
       motions.some(isBetween)
     )
   }
-
-  const pictures: Picture[] = [{ at: 0, changes: ['A blank screen'] }]
+  const steps = [0]
   const seen = rows
     .filter(({ kind }) => kind !== 'request' && kind !== 'motion')
-    .map((row) => ({ at: toMoment(row, firstAt), change: describeRow(row) }))
-    .toSorted((a, b) => a.at - b.at)
-  for (const { at, change } of seen) {
-    const last = pictures.at(-1)!
-    const isNew = at - last.at >= ONE_FRAME && isDifferent(last.at, at)
-    if (pictures.length > 1 && !isNew) last.changes.push(change)
-    else pictures.push({ at, changes: [change] })
+    .map((row) => toMoment(row, firstAt))
+    .toSorted((a, b) => a - b)
+  for (const at of seen) {
+    const last = steps.at(-1)!
+    if (steps.length === 1 || (at - last >= ONE_FRAME && isDifferent(last, at))) steps.push(at)
   }
-  return pictures.map((picture, index) => {
-    const next = pictures[index + 1]
-    return next ? { ...picture, duration: next.at - picture.at } : picture
-  })
+  return steps
 }

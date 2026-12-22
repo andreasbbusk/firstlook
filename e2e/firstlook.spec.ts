@@ -40,18 +40,17 @@ test.afterAll(() => {
   }
 })
 
-test('shows what the page did, in order', async ({ page }) => {
+test('shows what the page did per track, in order', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
-  const log = page.getByRole('region', { name: 'What happened' })
-  await expect(page.getByRole('complementary').getByText('Pick a request')).toBeVisible({
-    timeout: 10_000,
-  })
-  await expect(log).toContainText('Shift “Save” 18 px down')
+  const log = page.getByRole('group', { name: 'Timeline' })
+  await expect(log).toContainText('Shift “Save” 18 px down', { timeout: 10_000 })
 
   await expect(log).not.toContainText('getElementById')
 
   const text = (await log.textContent())!
-  const order = ['HTML', '“Ada”', '“First”', '“Late banner”'].map((part) => text.indexOf(part))
+  const order = ['Fetch', 'HTML', '“Ada”', '“First”', '“Late banner”', 'Shift'].map((part) =>
+    text.indexOf(part),
+  )
   expect(order).not.toContain(-1)
   expect(order).toEqual(order.toSorted((a, b) => a - b))
 })
@@ -65,10 +64,10 @@ test('shows what waits for a request', async ({ page }) => {
   await expect(answer).toContainText('“Ada”, “3 new messages” and 1 more wait for /api/user', {
     timeout: 10_000,
   })
-  await expect(page.getByText('Delayed', { exact: true })).toBeVisible()
+  await expect(page.getByText('delayed', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Load normally' }).click()
-  await expect(page.getByText('Delayed', { exact: true })).toBeHidden()
+  await expect(page.getByText('delayed', { exact: true })).toBeHidden()
 })
 
 test('explains why the main content came late, and points it out', async ({ page, context }) => {
@@ -85,8 +84,7 @@ test('explains why the main content came late, and points it out', async ({ page
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
   await expect(still.locator('h1')).toHaveCSS('outline-style', 'solid')
 
-  await page.getByRole('button', { name: 'Share' }).click()
-  await page.getByRole('button', { name: 'Copy text' }).click()
+  await page.getByRole('button', { name: 'Copy for agent' }).click()
   const report = await page.evaluate(() => navigator.clipboard.readText())
   expect(report).toContain('/onboarding')
   expect(report).toContain('`h1`')
@@ -132,19 +130,23 @@ test('lists what moves next to the requests, and repeats one part of it', async 
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/moving')
   await page.getByLabel('Page to look at').press('Enter')
-  const log = page.getByRole('region', { name: 'What happened' })
+  const log = page.getByRole('group', { name: 'Timeline' })
   for (const row of ['Transition “Transition”', 'Keyframes “Keyframes”', 'WAAPI “Script”']) {
     await expect(log).toContainText(`${row} 1.0 s`, { timeout: 10_000 })
   }
   // Measured from what the script did on each frame, so it can miss one.
   await expect(log).toContainText(/rAF “Frames” (1\.0 s|9\d\d ms)/)
   await log.getByRole('button', { name: '“Keyframes”' }).click()
+  const details = page.getByRole('complementary')
   for (const fact of ['Nameshow', 'Duration1.0 s', 'Easinglinear', 'opacity0 → 1']) {
-    await expect(log).toContainText(fact)
+    await expect(details).toContainText(fact)
   }
 
-  await page.getByText('Real time').click()
-  const repeat = log.getByRole('button', { name: 'Loop' })
+  const speed = page.getByRole('button', { name: /^Playback speed/ })
+  await speed.click()
+  await speed.click()
+  await expect(speed).toHaveText('1×')
+  const repeat = details.getByRole('button', { name: 'Loop' })
   await expect(repeat).toBeInViewport({ ratio: 1 })
   await repeat.click()
   const slider = page.getByRole('slider', { name: 'Moment' })
@@ -152,7 +154,7 @@ test('lists what moves next to the requests, and repeats one part of it', async 
   await expect.poll(time).toBeGreaterThan(1200)
   // It starts over by itself, and stops where someone stops it.
   await expect.poll(time).toBeLessThan(700)
-  await log.getByRole('button', { name: 'Pause' }).click()
+  await details.getByRole('button', { name: 'Pause' }).click()
   const stopped = await time()
   await page.waitForTimeout(200)
   expect(await time()).toBe(stopped)
@@ -164,15 +166,13 @@ test('shows one track, a few of them, or one element', async ({ page }) => {
   await page.getByLabel('Page to look at').fill('/moving')
   await page.getByLabel('Page to look at').press('Enter')
   const answer = page.getByRole('complementary', { name: 'Explanation' })
-  const rows = page.getByRole('region', { name: 'What happened' }).getByRole('listitem')
+  const rows = page.getByRole('group', { name: 'Timeline' }).getByRole('listitem')
   await expect(rows.filter({ hasText: '“The end”' })).toBeVisible({ timeout: 10_000 })
   const all = await rows.count()
   const show = page.getByRole('group', { name: 'Show' })
   await show.getByRole('button', { name: 'Animation' }).click()
   await expect(rows).toHaveCount(4)
   await expect(answer).toContainText('Everything uses 1.0 s linear.')
-  // What is filtered out is gone from the timeline too.
-  await expect(page.locator('[aria-label="Player"] .bg-shown:not(button *)')).toHaveCount(0)
   await show.getByRole('button', { name: 'Paint' }).click({ modifiers: ['Shift'] })
   await expect(rows).toHaveCount(all)
   await page.keyboard.press('l')
@@ -184,36 +184,63 @@ test('shows one track, a few of them, or one element', async ({ page }) => {
   await page.getByRole('button', { name: 'Inspect an element' }).click()
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
   await still.locator('#keyframes').click()
-  await expect(rows.filter({ hasText: 'Keyframes “Keyframes”' })).toBeVisible()
   await expect(rows.filter({ hasText: 'WAAPI' })).toHaveCount(0)
+  // Only one thing happened to it, so that is open already.
+  await expect(answer).toContainText('Nameshow')
+  await page.keyboard.press('Escape')
+  await expect(answer).not.toContainText('Nameshow')
+  await page.keyboard.press('Escape')
+  await expect(rows).toHaveCount(all)
+})
 
-  await page.keyboard.press('e')
-  const line = page
-    .getByRole('list', { name: 'Timeline' })
-    .getByRole('button', { name: 'Keyframes “Keyframes”' })
-  await expect(line).toHaveCount(1)
-  await line.click()
-  await expect(rows).toHaveCount(1)
-  await expect(rows).toContainText('Nameshow')
+test('keeps the open row and the zoom when the page is recorded again', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/moving')
+  await page.getByLabel('Page to look at').press('Enter')
+  const row = page.getByRole('button', { name: 'Keyframes “Keyframes”' })
+  await row.click({ timeout: 10_000 })
+  const slider = page.getByRole('slider', { name: 'Moment' })
+  await expect(slider).toHaveAttribute('min', '0')
+  await page.keyboard.press('z')
+  await expect(slider).not.toHaveAttribute('min', '0')
+  const zoomed = await slider.getAttribute('min')
+
+  await page.keyboard.press('r')
+  await expect(row).toBeDisabled()
+  const details = page.getByRole('complementary')
+  await expect(details).toContainText('Nameshow')
+  await expect(row).toBeEnabled({ timeout: 10_000 })
+  await expect(row).toHaveAttribute('aria-pressed', 'true')
+  await expect(details).toContainText('Nameshow')
+  await expect(slider).toHaveAttribute('min', zoomed!)
+
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(slider).toHaveAttribute('min', '0')
+  await page.getByRole('group', { name: 'Timeline' }).hover()
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -200)
+  await page.keyboard.up('Control')
+  await expect.poll(async () => Number(await slider.getAttribute('min'))).toBeGreaterThan(0)
 })
 
 test('goes through the rows with the arrow keys, and plays the open one', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/moving')
   await page.getByLabel('Page to look at').press('Enter')
-  const list = page.getByRole('region', { name: 'What happened' })
+  const list = page.getByRole('group', { name: 'Timeline' })
   await expect(list).toContainText('“The end”', { timeout: 10_000 })
   await page.getByLabel('Page to look at').blur()
   await page.keyboard.press('a')
   await page.keyboard.press('ArrowDown')
-  const open = list.locator('[aria-expanded="true"]')
+  const open = list.locator('[aria-pressed="true"]')
   const first = await open.textContent()
   await page.keyboard.press('ArrowDown')
   await expect(open).not.toHaveText(first!)
   await page.keyboard.press('ArrowUp')
   await expect(open).toHaveText(first!)
   await page.keyboard.press('Space')
-  await expect(list.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect(page.getByRole('complementary').getByRole('button', { name: 'Pause' })).toBeVisible()
 })
 
 test('finishes a page that never rests, and still replays all of it', async ({ page }) => {
@@ -221,7 +248,7 @@ test('finishes a page that never rests, and still replays all of it', async ({ p
   await page.getByLabel('Page to look at').fill('/restless')
   await page.getByLabel('Page to look at').press('Enter')
   await expect(page.getByRole('button', { name: '“The end”' })).toBeEnabled({ timeout: 10_000 })
-  const log = page.getByRole('region', { name: 'What happened' })
+  const log = page.getByRole('group', { name: 'Timeline' })
   await expect(log.getByRole('button', { name: 'Fetch /api/user' })).toHaveCount(3)
   expect(await log.getByRole('listitem').count()).toBeLessThan(12)
 
@@ -245,10 +272,12 @@ test('knows a slow server from slow JavaScript', async ({ page }) => {
 
 test('gives the page the whole window without loading it again', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({
+    timeout: 10_000,
+  })
   const live = page.frameLocator('iframe[title="Your page"]')
   await live.locator('body').evaluate((body) => (body.dataset.same = 'yes'))
-  await page.getByText('Full page').click()
+  await page.getByRole('button', { name: 'Full page' }).click()
   await expect(page.getByRole('complementary')).toBeHidden()
   await expect.poll(() => live.locator('body').evaluate(() => innerWidth)).toBe(1280)
   await expect.poll(() => live.locator('body').evaluate(() => innerHeight)).toBeLessThan(700)
@@ -257,15 +286,15 @@ test('gives the page the whole window without loading it again', async ({ page }
   await expect(page.getByRole('complementary')).toBeVisible()
 })
 
-test('shows every picture and opens one, then steps to the next', async ({ page }) => {
+test('steps through what changed with the arrow keys', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
-  await page.keyboard.press('3')
-  const pictures = page.getByRole('region', { name: 'Pictures' })
-  await expect(pictures.getByRole('button').first()).toContainText('A blank screen')
-  await pictures.getByRole('button', { name: '“First”' }).click()
-  await expect(pictures).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({
+    timeout: 10_000,
+  })
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
+  await page.keyboard.press('ArrowLeft')
+  await expect(still.locator('body')).toContainText('Late banner')
+  await page.keyboard.press('ArrowLeft')
   await expect(still.locator('body')).toContainText('Second')
   await expect(still.locator('body')).not.toContainText('Late banner')
   await page.keyboard.press('ArrowRight')
@@ -274,14 +303,9 @@ test('shows every picture and opens one, then steps to the next', async ({ page 
 
 test('keeps the keyboard where it was when a button goes away', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
-  const play = page.getByRole('button', { name: 'Play' })
+  const play = page.getByRole('button', { name: 'Play', exact: true })
   await expect(play).toBeEnabled({ timeout: 10_000 })
-  await page.getByRole('button', { name: 'Previous picture' }).press('Enter')
-  const next = page.getByRole('button', { name: 'Next picture' })
-  await next.press('Enter')
-  await expect(page.getByRole('button', { name: 'Back to live' })).toBeHidden()
-  await expect(next).toBeFocused()
-  await page.getByRole('button', { name: 'Previous picture' }).press('Enter')
+  await page.keyboard.press('ArrowLeft')
   await page.getByRole('button', { name: 'Back to live' }).press('Enter')
   await expect(play).toBeFocused()
 
@@ -293,19 +317,24 @@ test('keeps the keyboard where it was when a button goes away', async ({ page })
 
 test('leaves alone what is not meant for it', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({
+    timeout: 10_000,
+  })
   const address = page.getByLabel('Page to look at')
   await address.fill('localhost:1/account')
   await address.press('Enter')
   expect(await address.evaluate((input: HTMLInputElement) => input.validationMessage)).toContain(
     `localhost:${targetPort}`,
   )
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled()
-  // In a field 3 is a number, and with Alt an arrow belongs to the browser.
-  await address.press('3')
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled()
+  // In a field F is a letter, and with Alt an arrow belongs to the browser.
+  await address.press('f')
   await address.blur()
   await page.keyboard.press('Alt+ArrowLeft')
-  await expect(page.getByRole('radio', { name: 'Overview' })).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Full page' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
   await expect(page.getByRole('button', { name: 'Back to live' })).toBeHidden()
 })
 
@@ -313,11 +342,17 @@ test('records the same page again when the browser reloads', async ({ page }) =>
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/onboarding')
   await page.getByLabel('Page to look at').press('Enter')
-  await page.getByText('Full page').click()
-  await expect(page.getByRole('radio', { name: 'Full page' })).toBeChecked()
+  await page.getByRole('button', { name: 'Full page' }).click()
+  await expect(page.getByRole('button', { name: 'Full page' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   await page.reload()
   await expect(page.getByLabel('Page to look at')).toHaveValue('/onboarding')
-  await expect(page.getByRole('radio', { name: 'Full page' })).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Full page' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   const live = page.frameLocator('iframe[title="Your page"]')
   await expect(live.getByRole('heading', { name: 'Step 1' })).toBeVisible()
 })
@@ -328,6 +363,11 @@ test('blames a request that made another one wait, and says what jumped', async 
   await page.getByLabel('Page to look at').press('Enter')
   const answer = page.getByRole('complementary', { name: 'Explanation' })
   await expect(answer).toContainText('right after /api/list answered', { timeout: 10_000 })
+  await expect(answer).toContainText('“Loading” moved 64 px down')
+  await page
+    .getByRole('group', { name: 'Show' })
+    .getByRole('button', { name: 'Layout shift' })
+    .click()
   await expect(answer).toContainText('“You have 3 new messages today” probably pushed it')
 })
 
@@ -339,14 +379,6 @@ test('has the same gap on every side of what lies in a bar', async ({ page }) =>
   const right = bar.x + bar.width - visitor.x - visitor.width
   const below = bar.y + bar.height - visitor.y - visitor.height
   expect([visitor.y - bar.y, below]).toEqual([right, right])
-
-  const views = page.getByRole('group', { name: 'View' })
-  const track = await box(views)
-  const thumb = await box(views.locator('> span'))
-  expect([thumb.y - track.y, track.height - thumb.height]).toEqual([
-    thumb.x - track.x,
-    2 * (thumb.x - track.x),
-  ])
 })
 
 test('stays still while the page loads again', async ({ page }) => {
@@ -355,11 +387,11 @@ test('stays still while the page loads again', async ({ page }) => {
   await page.getByLabel('Page to look at').fill('/queue')
   await page.getByLabel('Page to look at').press('Enter')
   await expect(page.getByRole('button', { name: /^Delay/ })).toBeEnabled({ timeout: 10_000 })
-  const play = page.getByRole('button', { name: 'Play' })
+  const play = page.getByRole('button', { name: 'Play', exact: true })
   await expect(play).toBeEnabled({ timeout: 10_000 })
   const boxes = () =>
     page
-      .locator('main > *, main ol > li, [aria-label="Player"], [aria-label="Player"] button')
+      .locator('main > *, [aria-label="Player"], [aria-label="Player"] button')
       .evaluateAll((all) =>
         all.map((one) => {
           const { x, y, width, height } = one.getBoundingClientRect()
@@ -381,16 +413,14 @@ test('loads a page twice only the first time, and out of sight', async ({ page }
     if (url === '/onboarding') loads.push(headers['sec-fetch-dest'] as string)
   })
   await page.goto(`http://localhost:${port}`)
-  const play = page.getByRole('button', { name: 'Play' })
+  const play = page.getByRole('button', { name: 'Play', exact: true })
   await expect(play).toBeEnabled({ timeout: 10_000 })
   const open = async (path: string) => {
     await page.getByLabel('Page to look at').fill(path)
     await page.getByLabel('Page to look at').press('Enter')
   }
   await open('/onboarding')
-  await expect(
-    page.getByRole('complementary').getByText('Getting your dev server ready'),
-  ).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('Getting your dev server ready')
   await expect(play).toBeEnabled({ timeout: 10_000 })
   expect(loads).toHaveLength(2)
   await open('/')
@@ -402,7 +432,7 @@ test('loads a page twice only the first time, and out of sight', async ({ page }
 
 test('explains a control and its key, without getting in the way of either', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
-  const play = page.getByRole('button', { name: 'Play' })
+  const play = page.getByRole('button', { name: 'Play', exact: true })
   await expect(play).toBeEnabled({ timeout: 10_000 })
   const tooltip = page.getByRole('tooltip')
   await play.hover()
@@ -410,10 +440,10 @@ test('explains a control and its key, without getting in the way of either', asy
   await page.keyboard.press('Space')
   await expect(tooltip).toBeHidden()
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
-  await page.getByText('Pictures', { exact: true }).hover()
-  await expect(tooltip).toHaveText('Every moment side by side3')
+  await page.getByRole('button', { name: 'Full page' }).hover()
+  await expect(tooltip).toHaveText('Give the page the whole windowF')
   // Into the user's page, which this document can't see.
-  await page.mouse.move(300, 400)
+  await page.mouse.move(300, 200)
   await expect(tooltip).toBeHidden()
 })
 
@@ -422,7 +452,7 @@ test('closes a panel when someone clicks in the page', async ({ page }) => {
   await page.getByRole('button', { name: 'Visit as you' }).click()
   const panel = page.getByRole('dialog', { name: 'Who visits?' })
   await expect(panel).toBeVisible()
-  await page.mouse.click(100, 400)
+  await page.mouse.click(100, 200)
   await expect(panel).toBeHidden()
 })
 
@@ -539,7 +569,9 @@ test('keeps the user logged in when the app renews the login', async ({ page, co
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/renewing')
   await page.getByLabel('Page to look at').press('Enter')
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({
+    timeout: 10_000,
+  })
   await expect(page.frameLocator('iframe[title="Your page"]').getByRole('heading')).toHaveText(
     'Renewed 3 times',
   )
@@ -644,13 +676,13 @@ test('waits for an app that is not running yet', async ({ page }) => {
   await page.goto(`http://localhost:${ownPort}`)
   const answer = page.getByRole('complementary', { name: 'Explanation' })
   await expect(answer).toContainText(`Start it on localhost:${appPort}`)
-  await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled()
 
   const app = createHttpServer((_, response) =>
     response.setHeader('content-type', 'text/html').end('<!doctype html><h1>Awake</h1>'),
   )
   await listen(app, appPort)
-  await expect(answer).toContainText('LCP “Awake”', { timeout: 10_000 })
+  await expect(page.getByRole('button', { name: 'LCP “Awake”' })).toBeVisible({ timeout: 10_000 })
   for (const server of [own, app]) {
     server.close()
     server.closeAllConnections()
@@ -683,7 +715,9 @@ test('records a page that the app always compresses', async ({ page }) => {
 
 test('a copy cannot change data in the app', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({
+    timeout: 10_000,
+  })
   const copy = page.frameLocator('iframe[title="Your page"]')
   await copy.getByRole('button', { name: 'Save' }).click()
   await expect(copy.getByRole('button', { name: '403' })).toBeVisible()

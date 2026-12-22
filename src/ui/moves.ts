@@ -13,8 +13,10 @@ type Move = Look & { thing: Thing; name?: string }
 export type Moves = Omit<Look, 'from' | 'to'> & {
   name?: string
   count: number
-  /** How long after each other they start. */
+  /** How long after each other they start. 0 when that differs. */
   stagger: number
+  /** The slowest of them, when they are not all as fast. */
+  slowest: number
 }
 
 /**
@@ -34,7 +36,6 @@ export function toMoveRows(motions: Motion[]): Row[] {
   }
   return groups.map((group) => {
     const [first] = group as [Move]
-    const last = group.at(-1)!
     const { thing: _, from, to, ...look } = first
     const end = to === null ? from : Math.max(...group.map((one) => one.to ?? one.from))
     const count = new Set(group.map(({ thing }) => thing.id)).size
@@ -45,17 +46,37 @@ export function toMoveRows(motions: Motion[]): Row[] {
       start: from,
       end,
       label:
-        names.size === 1 && count > 1 ? `${[...names][0]} and ${count - 1} more` : list([...names]),
+        look.name && group.every(({ thing }) => !thing.text)
+          ? // Without words, the name of the keyframes says more than the first class.
+            look.name + (count > 1 ? ` on ${count} elements` : '')
+          : names.size === 1 && count > 1
+            ? `${[...names][0]} and ${count - 1} more`
+            : list([...names]),
       outcome: to === null ? 'infinite' : formatTime(end - from),
       detail: [...new Set(group.map(({ thing }) => thing.selector))].join(', '),
       ids: group.map(({ thing }) => thing.id),
       moves: {
         ...look,
         count,
-        stagger: count > 1 ? Math.round((last.from - from) / (group.length - 1)) : 0,
+        stagger: count > 1 ? findStagger(group) : 0,
+        slowest: Math.max(...group.map(({ duration }) => duration)),
       },
     }
   })
+}
+
+/** Reads it from the delays in the code if they have any, because a measured start waits for a frame. */
+function findStagger(group: Move[]) {
+  const toGaps = (times: number[]) =>
+    times
+      .toSorted((a, b) => a - b)
+      .slice(1)
+      .map((time, index, later) => time - (index ? later[index - 1]! : Math.min(...times)))
+  const delays = toGaps(group.map(({ delay }) => delay))
+  const isSet = delays.some((gap) => gap > 0)
+  const gaps = isSet ? delays : toGaps(group.map(({ from }) => from))
+  const isEven = Math.max(...gaps) - Math.min(...gaps) <= (isSet ? 1 : SEEN)
+  return isEven ? Math.round(gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length) : 0
 }
 
 /** Everything that starts on one element in the same instant, as one. */
@@ -123,16 +144,19 @@ function describeCost({ source, changes }: Moves) {
   if (changes.some(({ property }) => LAYOUT.test(property))) return 'layout on every frame'
   if (source === 'frames') return 'style on every frame, on the main thread'
   return changes.every(({ property }) => COMPOSITED.test(property))
-    ? 'compositor only'
+    ? undefined
     : 'paint on every frame'
 }
 
 /** The numbers to change in the code, by the name they have there. */
 export function describeMoves(moves: Moves): [name: string, value: string][] {
-  const { source, name, duration, easing, delay, stagger, changes } = moves
+  const { source, name, duration, slowest, easing, delay, stagger, changes } = moves
+  const cost = describeCost(moves)
+  const range = slowest - duration > 1 ? ` to ${formatTime(slowest)}` : ''
   const facts: [string, string][] = []
   if (name) facts.push(['Name', name])
-  if (source !== 'frames') facts.push(['Duration', formatTime(duration)], ['Easing', easing])
+  if (source !== 'frames')
+    facts.push(['Duration', formatTime(duration) + range], ['Easing', easing])
   if (delay) facts.push(['Delay', formatTime(delay)])
   if (stagger) facts.push(['Stagger', formatTime(stagger)])
   return [
@@ -141,7 +165,8 @@ export function describeMoves(moves: Moves): [name: string, value: string][] {
       property,
       values.map(shorten).join(' → '),
     ]),
-    ['Cost', describeCost(moves)],
+    // Only what is worth a change.
+    ...(cost ? [['Cost', cost] as [string, string]] : []),
   ]
 }
 

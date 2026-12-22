@@ -3,7 +3,7 @@ import { memo, useState } from 'react'
 import { iconButton } from './buttons.ts'
 import { toPath } from './paths.ts'
 import { usePick } from './store.ts'
-import { tip } from './hotkeys.ts'
+import { tip, useKeys } from './hotkeys.ts'
 import { Visitor } from './visitor.tsx'
 
 /** Works like the bar in a browser: reload, the address, and who the page thinks you are. */
@@ -17,17 +17,19 @@ export const AddressBar = memo(function AddressBar() {
     'open',
   )
   const [turns, setTurns] = useState(0)
+  const again = () => {
+    setTurns(turns + 1)
+    reload()
+  }
+  useKeys([{ hotkey: 'R', callback: again }])
   return (
     <div className="relative flex h-9 w-full items-center gap-1 rounded-full bg-sheet px-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-request">
       <button
         type="button"
         aria-label="Reload page"
-        {...tip('Load it again')}
+        {...tip('Record it again', 'R')}
         className={iconButton}
-        onClick={() => {
-          setTurns(turns + 1)
-          reload()
-        }}
+        onClick={again}
       >
         <RotateCw
           aria-hidden

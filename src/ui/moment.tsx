@@ -1,134 +1,53 @@
-import { type MouseEvent, useEffect, useRef, useState } from 'react'
+import { X } from 'lucide-react'
 import { focusAnswer } from './answer-focus.ts'
-import { quietButton, requestButton, signalButton } from './buttons.ts'
+import { iconButton, quietButton, requestButton, signalButton } from './buttons.ts'
 import { CopyButton } from './copy-button.tsx'
 import { DelayButton } from './delay-button.tsx'
 import { explain } from './explain.ts'
+import { tip } from './hotkeys.ts'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
 import { RepeatButton } from './repeat-button.tsx'
 import { describeRow, type Row } from './rows.ts'
 import { usePick } from './store.ts'
-import { summarize } from './summary.ts'
 import { formatTime, nameUrl } from './words.ts'
 
-type MomentProps = {
-  recording: Recording
-  row: Row
-  isHeld: boolean
-  isSelected: boolean
-  isCurrent: boolean
-  /** It has not happened yet at the moment on screen. */
-  isAhead: boolean
-  isDisabled: boolean
-  onPeek: (isOver: boolean) => void
-  onHover: (event: MouseEvent) => void
-  onSelect: (event: MouseEvent) => void
-}
-
-export function Moment({
-  recording,
-  row,
-  isHeld,
-  isSelected,
-  isCurrent,
-  isAhead,
-  isDisabled,
-  onPeek,
-  onHover,
-  onSelect,
-}: MomentProps) {
-  const item = useRef<HTMLLIElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-  /** Stays after it was opened once, so it can also close smoothly. */
-  const [hasOpened, setHasOpened] = useState(false)
-  if (isSelected && !hasOpened) setHasOpened(true)
-  useEffect(() => {
-    if (isCurrent || isSelected) item.current?.scrollIntoView({ block: 'nearest' })
-    // The arrow keys open the next row, so the focus has to come along.
-    const list = item.current?.parentElement
-    if (isSelected && list?.contains(document.activeElement)) {
-      button.current?.focus({ preventScroll: true })
-    }
-  }, [isCurrent, isSelected])
-
-  return (
-    <li
-      ref={item}
-      className={`rounded-lg transition-[background-color,opacity] duration-150 ${isSelected ? 'bg-sheet' : isCurrent ? 'bg-ink/6' : isDisabled ? '' : 'hover:bg-ink/5'} ${isAhead ? 'opacity-40 hover:opacity-100 focus-within:opacity-100' : ''}`}
-    >
-      <button
-        ref={button}
-        type="button"
-        disabled={isDisabled}
-        aria-expanded={isSelected}
-        className="grid w-full grid-cols-[3.25rem_4.25rem_1fr_auto] items-baseline gap-x-2 rounded-lg px-2 py-1.5 text-left enabled:cursor-pointer focus-visible:-outline-offset-2"
-        onMouseEnter={onHover}
-        onFocus={() => onPeek(true)}
-        onBlur={() => onPeek(false)}
-        onClick={onSelect}
-      >
-        <span className="text-right text-quiet">{formatTime(row.start)}</span>{' '}
-        <span className={`text-xs font-semibold ${KINDS[row.kind].text}`}>{row.term}</span>{' '}
-        <span className={isSelected ? 'wrap-anywhere' : 'truncate'}>{row.label}</span>{' '}
-        <span className="flex items-baseline gap-1.5">
-          <span className="text-quiet">{row.outcome}</span>
-          <Difference row={row} isHeld={isHeld} />
-        </span>
-      </button>
-      <div
-        className="unfolding"
-        data-open={isSelected || undefined}
-        // Only now it has its full height, and what it offers may lie below the edge.
-        onTransitionEnd={({ target, currentTarget }) => {
-          if (isSelected && target === currentTarget)
-            item.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-        }}
-      >
-        <div>{hasOpened && <Explanation recording={recording} row={row} />}</div>
-      </div>
-    </li>
-  )
-}
-
-/** What delaying a request did to this row. */
-function Difference({ row, isHeld }: { row: Row; isHeld: boolean }) {
-  const text = isHeld
-    ? 'delayed'
-    : row.effect === 'late'
-      ? `+${formatTime(row.start - (row.normalStart ?? 0))}`
-      : row.effect === 'new' && 'only now'
-  if (!text) return null
-  return (
-    <span
-      className={`rounded-full px-1.5 text-xs leading-5 font-medium ${row.effect === 'late' && !isHeld ? 'bg-signal' : 'bg-ink/8'}`}
-    >
-      {text}
-    </span>
-  )
-}
-
 /** The spec sheet of one row: what a developer would otherwise look up in DevTools. */
-function Explanation({ recording, row }: { recording: Recording; row: Row }) {
+export function Moment({ recording, row }: { recording: Recording; row: Row }) {
+  const { goTo } = usePick('goTo')
   const { notes, facts, check } = explain(row, recording)
-  const { filters, focus } = usePick('filters', 'focus')
-  // The answer above may already say it.
-  const answer = summarize(recording, filters, focus)
-  const news = notes.filter((note) => !answer.includes(note))
   const text = [describeRow(row), ...facts.map((fact) => fact.join(': ')), ...notes].join('\n')
   return (
-    <div className="px-2 pt-0.5 pb-2.5 wrap-anywhere">
-      {news.length > 0 && <p className="pb-2">{news.join(' ')}</p>}
-      <dl className="grid grid-cols-[3.25rem_4.25rem_1fr] gap-x-2 gap-y-0.5 text-xs leading-5">
+    <div className="pb-3 wrap-anywhere">
+      <div className="flex items-start gap-1">
+        <h2 className="min-w-0 flex-1 text-lg leading-tight font-bold tracking-[-0.015em] text-balance">
+          <span className={`block pb-1 text-xs tracking-normal ${KINDS[row.kind].text}`}>
+            {row.term}
+          </span>
+          {row.label}
+        </h2>
+        <CopyButton text={text} label="Copy" className={iconButton} isIcon />
+        <button
+          type="button"
+          aria-label="Close"
+          className={iconButton}
+          {...tip('Back to the answer', 'Escape')}
+          onClick={() => {
+            focusAnswer()
+            goTo(null)
+          }}
+        >
+          <X aria-hidden className="size-4" />
+        </button>
+      </div>
+      {notes.length > 0 && <p className="mt-2 leading-relaxed text-ink/75">{notes.join(' ')}</p>}
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5">
+        <Fact name="Start" value={formatTime(row.start)} />
         {facts.map(([name, value]) => (
-          // Under the name of the row, so the eye goes straight down.
-          <div key={name} className="col-span-full grid grid-cols-subgrid">
-            <dt className="col-span-2 text-quiet">{name}</dt>
-            <dd className="font-medium select-all">{value}</dd>
-          </div>
+          <Fact key={name} name={name} value={value} />
         ))}
       </dl>
-      <div className="mt-2.5 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2 empty:hidden">
         {row.moves && row.end > row.start && (
           <RepeatButton
             row={row}
@@ -138,11 +57,17 @@ function Explanation({ recording, row }: { recording: Recording; row: Row }) {
         )}
         {check && check !== recording.heldBack && <DelayButton url={check} />}
         {row.url && <LetThrough url={row.url} isBlocked={row.blocked !== undefined} />}
-        <CopyButton text={text} label="Copy" />
       </div>
     </div>
   )
 }
+
+const Fact = ({ name, value }: { name: string; value: string }) => (
+  <div className="col-span-full grid grid-cols-subgrid">
+    <dt className="text-quiet">{name}</dt>
+    <dd className="font-medium select-all">{value}</dd>
+  </div>
+)
 
 /** Only the user knows whether a request that could change data does. */
 function LetThrough({ url, isBlocked }: { url: string; isBlocked: boolean }) {

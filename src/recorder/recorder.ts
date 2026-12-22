@@ -351,6 +351,12 @@ function readText(node: Node) {
   return result.trim().slice(0, TEXT_LIMIT)
 }
 
+/** A card is easier to recognise by its title than by the badge that comes before it. */
+function readHeading(element: Element, node: Node) {
+  const heading = node === element && element.querySelector('h1, h2, h3, h4')
+  return heading ? readText(heading) : ''
+}
+
 function describe(element: Element, node: Node = element): Thing {
   const [firstClass] = element.classList
   const label = ['aria-label', 'alt', 'placeholder', 'title']
@@ -362,6 +368,6 @@ function describe(element: Element, node: Node = element): Thing {
     selector: element.id
       ? `#${element.id}`
       : element.localName + (firstClass ? `.${firstClass}` : ''),
-    text: readText(node) || (label ?? ''),
+    text: readHeading(element, node) || readText(node) || (label ?? ''),
   }
 }

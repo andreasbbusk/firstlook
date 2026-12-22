@@ -116,27 +116,6 @@
   transition-duration: 200ms;
 }
 
-/* A row opens in place while another closes, so what lies between them glides instead of jumping. */
-.unfolding {
-  display: grid;
-  grid-template-rows: 0fr;
-  visibility: hidden;
-  opacity: 0;
-  transition:
-    grid-template-rows 200ms var(--ease-out),
-    opacity 120ms ease,
-    visibility 200ms;
-}
-.unfolding > div {
-  min-height: 0;
-  overflow: hidden;
-}
-.unfolding[data-open] {
-  grid-template-rows: 1fr;
-  visibility: visible;
-  opacity: 1;
-}
-
 .unfold {
   interpolate-size: allow-keywords;
 }
@@ -152,15 +131,6 @@
 .unfold[open]::details-content {
   height: auto;
   opacity: 1;
-}
-
-/* The playhead goes to the row you point at, so you see where in the load it is. During playback, while
-   dragging and with the keyboard it is simply there. */
-.glide {
-  transition: transform 180ms var(--ease-out);
-}
-:root:has(:focus-visible) .glide {
-  transition: none;
 }
 
 .recording {
@@ -184,15 +154,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .unfolding,
   .unfold::details-content {
     transition-property: opacity, visibility, content-visibility;
   }
   .recording {
     animation: none;
-  }
-  .glide {
-    transition: none;
   }
   .tooltip {
     scale: 1 !important;

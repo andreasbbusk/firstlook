@@ -9,9 +9,11 @@ See what your page shows while it loads, in which order, and why.
 
 firstlook runs next to your dev server and opens your page. It works with any framework, because it only looks at the page itself.
 
-It answers five questions, one for each filter:
+Your page is at the top, with what held it back next to it. Below is one timeline: names on the left, bars on the right, and a rule between the tracks. Pick a row to see that moment and its details.
 
-| Filter       | Question                                                                     |
+It answers five questions, one for all tracks together and one for each:
+
+| Track        | Question                                                                     |
 | ------------ | ---------------------------------------------------------------------------- |
 | All          | What held LCP back: a request, JavaScript, the server or an animation?       |
 | Network      | Which fetch waited for which, and what did that cost?                        |
@@ -19,14 +21,15 @@ It answers five questions, one for each filter:
 | Animation    | Do all transitions, keyframes, WAAPI and rAF animations use the same timing? |
 | Layout shift | What moved, how far, and what pushed it?                                     |
 
-- **Pinpoint one thing.** Open a row for its spec sheet: duration, easing, delay, stagger, the values it animates, what it costs per frame and its selector. Loop it in slow motion, or copy it.
-- **Filter for real.** A filter hides the rest, also in the timeline. Shift-click combines them, such as Network with Animation. Or inspect an element to see only what happened to it.
-- **Move through the load.** Drag over the filmstrip or press Play to see the page as it was at any moment, in slow motion if you like.
+- **Pinpoint one thing.** Pick a row for its spec sheet: duration, easing, delay, stagger, the values it animates, what it costs per frame and its selector. Loop it in slow motion, or copy it.
+- **Filter for real.** A track hides the rest. Shift-click combines them, such as Network with Animation. Or inspect an element to see only what happened to it.
+- **Fix and look again.** Change your code and press `R`. The same row opens again with its new numbers.
+- **Zoom in.** Pinch, or press `Z` on a row, to spread out what happens in a few milliseconds.
+- **Move through the load.** Drag along the time axis or press Play to see the page as it was at any moment, in slow motion if you like.
 - **Use the page at full size.** Full page gives your page the whole window, live or at any moment, with the player below it.
-- **Look at the pictures.** Pictures shows every moment the page looked different, and how long it stayed that way. Pick one to open it at full size.
-- **Check a cause.** Delay a request by a second. The delayed load appears under the normal one, and everything that waited for it is late too.
+- **Check a cause.** Delay a request by a second. Everything that waited for it says how much later it came.
 - **Choose who visits.** Use your own login, or see what a stranger sees.
-- **Take it with you.** Copy the findings as text, download them as JSON, or let a script or coding agent read `http://localhost:4400/report.md`.
+- **Hand it to an agent.** Copy the findings, or let a script or coding agent read `http://localhost:4400/report.md` or `/report.json`.
 
 ### Keyboard
 
@@ -35,11 +38,12 @@ It answers five questions, one for each filter:
 | `N` `P` `A` `L` | Only network, paint, animation or layout shift      |
 | `↑` `↓`         | The row before or after this one                    |
 | `Space`         | Loop the open animation, or play and pause the page |
-| `←` `→`         | The picture before or after this one                |
+| `←` `→`         | The change before or after this one                 |
+| `Z`             | Zoom in on the open row, and out again              |
+| `R`             | Record again, with the same row open                |
 | `I`             | Inspect an element                                  |
-| `E`             | A larger timeline with a line for everything        |
 | `Esc`           | One step back, until everything is shown again      |
-| `1` `2` `3`     | Overview, full page, pictures                       |
+| `F`             | Full page, and back                                 |
 
 Reloading the browser records the same page again.
 

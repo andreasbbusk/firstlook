@@ -14,8 +14,8 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
   - `verdict.ts`: the answer in sentences. `words.ts`: names for elements, moves and times.
   - `explain.ts`: the spec sheet of one row, and the request to delay. `summary.ts`: the answer to each filter's question. `metrics.ts`: FCP, LCP and CLS.
   - `moves.ts`: what people see as one movement, out of dozens of animations.
-  - `filter.ts`: which rows someone wants to see. The list and the timeline drop the others. Fading them was tried: people still saw them. Shift-click combines tracks for when one thing is late because of another.
-  - `rows.ts`: rows for `details.tsx` and `moment.tsx`, and their marks in `player.tsx`. `stills.ts`: what was on screen at a moment, and the pictures worth showing.
+  - `filter.ts`: which rows someone wants to see. The timeline drops the others. Fading them was tried: people still saw them. Shift-click combines tracks for when one thing is late because of another.
+  - `rows.ts`: rows for `lanes.tsx` and `moment.tsx`. `tracks.ts` puts them in groups. `stills.ts`: what was on screen at a moment, and the moments worth stepping to.
   - `recording.ts` puts these together once for all views. `report.ts` turns that into Markdown and JSON.
 
 ## The login
@@ -60,7 +60,10 @@ Diagnosing everything a page paints: what moves and what enters, set against the
 - Copies must not change data in the user's app. Only GET, HEAD and OPTIONS pass, plus GraphQL documents that hold nothing but queries (`graphql.ts`) and addresses the user let through. When unsure, block and say so in the timeline.
 - The logo is one disc with one cut, in one colour. In the app the cut is the playhead. Change `logo.tsx`, `docs/logo*.svg` and `public/favicon.svg` together.
 - The live page is one frame that never remounts: changing the view must not load it again. The views only move and cover it. Never hide it with `display: none`, or it stops drawing.
-- Four colours, one for each filter: network, paint, animation, layout shift. Never add a colour without a filter.
+- Four colours, one for each filter: network, paint, animation, layout shift. They live in `tracks.ts`. Never add a colour without a filter.
+- One place for each thing: the page, next to it the answer or the picked row (`details.tsx`), and below it one timeline (`lanes.tsx`). A filmstrip, a view with every moment side by side, a small strip of marks, a second list of rows, counts and an open-and-close panel were all tried and removed: they showed the same facts again and made it hard to read (2026-12-22). Before adding something, find what it replaces.
+- Check what a row says against the code that made it. A group with different durations was shown as if they were all as fast as the first, and an animation was linked to whichever request happened to end before it (Quibble, 2026-12-22). When several values differ, say so; when a cause is a guess, leave it out.
+- The timeline has columns for names, bars and sizes. Never write text over the bars, and never fade what is in it.
 - The interface stays quiet so the page and the rows stand out: one neutral field, one white sheet, `signal` only for Play and what is picked. Colours live in `styles.css`.
 - The interface stands still while a page loads. `store.ts` collects a load out of sight and shows it all at once; until then the last results stay, faded. Shown piece by piece, one reload moved the interface 8 times (2026-12-22).
 - Give everything around the page a fixed size, also when it is empty. The page takes the space that is left, so anything that grows resizes it.
@@ -73,7 +76,6 @@ Diagnosing everything a page paints: what moves and what enters, set against the
 - A bar is 36 px high and what lies in it 28 px, so the gap is 4 px on every side and the round ends share one centre. Never override a size in `buttons.ts` with a second class: which one wins depends on the order in the stylesheet, and a 28 px button came out as 32 px that way.
 - Explain a control with `tip()` from `hotkeys.ts`, never with `title`. Name the key there too.
 - Never animate the page or the views. Scaling a page with heavy effects dropped to 13-80 frames a second, and view transitions froze for half a second (Quibble, 2026-12-22). Small controls may move, with only `transform` and `opacity`.
-- The playhead glides only to a row someone points at. Playback, dragging and keys move it at once.
 - Listen on loopback only, and send recordings only to the interface's own origin.
 - Only trust a copy that is on screen. In Chromium, an off-screen copy reported no layout shifts and times 34-97 ms late (measured in three runs, 2026-12-22). Measure copies in view, one at a time.
 

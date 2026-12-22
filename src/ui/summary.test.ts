@@ -42,14 +42,14 @@ test('names the request that cost another one its time, but only when it is wort
     '/orders waited 300 ms for /me.',
   )
   expect(ask('network', request(10, '/me', 4), request(20, '/orders', 50))).toBe(
-    'No request waited long for another. The slowest is /orders, with 50 ms.',
+    '/orders was the slowest, with 50 ms.',
   )
 })
 
-test('says in how many steps content came, and who added it', () => {
+test('says in how many steps content came', () => {
   const events = [shown(50, 'A', true), shown(400, 'B'), shown(420, 'C'), shown(900, 'D')]
   expect(ask('paint', ...events)).toBe(
-    'Content was added in 2 steps after FCP. At 400 ms and 900 ms. JavaScript added “B”, “C” and 1 more.',
+    'Content was added in 2 steps after FCP. At 400 ms and 900 ms.',
   )
   expect(ask('paint', shown(50, 'A'))).toContain('nothing shows until it runs')
 })

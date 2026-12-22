@@ -118,32 +118,28 @@ const toSeen = ({ start }: Row, firstAt: number) => Math.max(start, firstAt)
 export const toMoment = (row: Row, firstAt: number) =>
   Math.max(toSeen(row, firstAt), row.kind === 'motion' ? (row.start + row.end) / 2 : 0)
 
+/** The gap between gridlines, so that at most eight fit. */
+export const toStep = (length: number) =>
+  [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((size) => length / size <= 8) ?? 10_000
+
 /** A round time span that fits every row, with the gap between its gridlines. */
 export function toScale(rows: Row[]) {
   const last = Math.max(100, ...rows.map(({ end }) => end))
-  const step = [20, 50, 100, 200, 500, 1000, 2000, 5000].find((size) => last / size <= 8) ?? 10_000
+  const step = toStep(last)
   return { step, span: Math.ceil(last / step) * step }
 }
 
-/** Which line a request or a movement goes on, so those at the same time stay apart. */
-export function toLines(rows: Row[]) {
-  const lines = { request: [0, 0, 0], motion: [0, 0, 0, 0, 0] }
-  return rows.map(({ kind, start, end }) => {
-    if (kind !== 'request' && kind !== 'motion') return 0
-    const ends = lines[kind]
-    const free = ends.findIndex((busyUntil) => busyUntil <= start)
-    const line = free < 0 ? ends.indexOf(Math.min(...ends)) : free
-    ends[line] = end
-    return line
-  })
-}
-
-/** The last thing people could see happen at this moment, or -1. */
-export function findCurrent(rows: Row[], firstAt: number, time: number) {
-  let current = -1
-  rows.forEach((row, index) => {
-    const isBefore = row.kind !== 'request' && toSeen(row, firstAt) <= time
-    if (isBefore && row.start >= (rows[current]?.start ?? 0)) current = index
-  })
-  return current
+/**
+ * The same row in another recording, or -1. After a change in the code more or fewer elements can
+ * share a row, or another API moves them, so then the first thing it is about decides.
+ */
+export function findSame(rows: Row[], { term, label }: Row) {
+  const [first = label] = label.split(/, | and | on \d/)
+  const isAlike = (row: Row) => row.label.startsWith(first)
+  const tests = [
+    (row: Row) => row.term === term && row.label === label,
+    (row: Row) => row.term === term && isAlike(row),
+    (row: Row) => row.moves !== undefined && isAlike(row),
+  ]
+  return tests.map((test) => rows.findIndex(test)).find((index) => index >= 0) ?? -1
 }

@@ -1,173 +1,121 @@
-import { Fragment, memo, useMemo } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import { Controls } from './controls.tsx'
-import { Filters } from './filters.tsx'
-import { isWanted } from './filter.ts'
-import { Lanes } from './lanes.tsx'
-import { Filmstrip } from './filmstrip.tsx'
-import { KINDS } from './kinds.ts'
+import { COLUMNS, Lanes } from './lanes.tsx'
 import type { Recording } from './recording.ts'
-import { describeRow, findCurrent, toLines } from './rows.ts'
-import { toPictures } from './stills.ts'
-import { usePick } from './store.ts'
+import { toMoment, toStep } from './rows.ts'
+import { toSteps } from './stills.ts'
+import { useFirstlook, usePick } from './store.ts'
 import { usePlayback } from './use-playback.ts'
 import { formatTime } from './words.ts'
-
-/** The frames of a load that is still being recorded. */
-const NOT_YET = { stills: [], motions: [], firstAt: 0 }
+import { fit, toRowRange, useZoomWheel } from './zoom.ts'
 
 type PlayerProps = {
   recording: Recording
-  /** The moment on screen, also while the user only points at a row. */
+  /** The moment on screen. */
   time: number | null
-  /** The moment is that of a row, so the playhead shows the way there. */
-  isRow: boolean
 }
 
-/** Plays the load like a video, with the page itself as the time axis. */
-export function Player({ recording, time, isRow }: PlayerProps) {
-  const { rows, span, finished, heldBack, isCompared, isEmpty, firstAt } = recording
-  const { view, normal, goTo, isTall } = usePick('view', 'normal', 'goTo', 'isTall')
-  const end = Math.max(0, ...rows.map((row) => row.end))
-  const pictures = useMemo(() => toPictures(recording), [recording])
-  const canPlay = finished && !isEmpty
-  const playback = usePlayback(recording, canPlay, end, pictures)
-  const normalMoments = useMemo(
-    () => ({ ...normal, firstAt: normal.events.find(({ kind }) => kind === 'first')?.at ?? 0 }),
-    [normal],
+/** The time axis to drag along, and everything that happened below it. */
+export function Player({ recording, time }: PlayerProps) {
+  const { rows, span, finished, isEmpty, firstAt } = recording
+  const { view, goTo, selected, zoom, zoomTo } = usePick(
+    'view',
+    'goTo',
+    'selected',
+    'zoom',
+    'zoomTo',
   )
-  const current = time === null ? undefined : rows[findCurrent(rows, firstAt, time)]
-  const position = Math.min(100, ((time ?? end) / span) * 100)
+  const end = Math.max(0, ...rows.map((row) => row.end))
+  const steps = useMemo(() => toSteps(recording), [recording])
+  const canPlay = finished && !isEmpty
+  const playback = usePlayback(recording, canPlay, end, steps)
   /** Only moves what is already drawn, because it happens on every frame of the playback. */
-  const moveTo = (x: string) => ({ transform: `translateX(${x})` })
-  const glide = isRow ? 'glide' : ''
+  const { from, to } = zoom ?? { from: 0, to: span }
+  const place = (Math.min(span, time ?? end) - from) / (to - from)
+  const position = { transform: `translateX(${place * 100}cqw)` }
+  const area = useRef<HTMLDivElement>(null)
+  const axis = useRef<HTMLDivElement>(null)
+  useZoomWheel(area, axis, span, !canPlay)
+
+  const row = rows[selected ?? -1]
+  const seen = row && toMoment(row, firstAt)
+  useEffect(() => {
+    // The row someone goes to may lie outside what is in view.
+    const { zoom: range } = useFirstlook.getState()
+    if (seen === undefined || !range || (seen >= range.from && seen <= range.to)) return
+    const length = range.to - range.from
+    zoomTo(fit(seen - length / 2, length, span))
+  }, [seen, span, zoomTo])
+  const onZoom =
+    canPlay && (zoom || row) ? () => zoomTo(zoom ? null : toRowRange(row!, span)) : undefined
+
   const isFull = view === 'page'
+  // Without names to line up with, the axis takes the whole width.
+  const columns = isFull ? 'px-4' : COLUMNS
 
   return (
-    <section
-      aria-label="Player"
-      hidden={view === 'pictures'}
-      className="relative z-20 rounded-t-2xl bg-sheet px-4 pb-2.5"
-    >
-      <Controls
-        playback={playback}
-        status={isEmpty && !isFull ? undefined : recording.status}
-        note={isFull && !isTall && current ? describeRow(current) : undefined}
-      >
-        <Filters rows={rows} isDisabled={!canPlay} />
-      </Controls>
-
-      <div className="@container relative">
-        <div
-          className={`overflow-hidden rounded-lg ring-1 ring-line transition-opacity duration-200 ${finished || isEmpty ? '' : 'opacity-45'}`}
-        >
-          {/* Hidden instead of removed, because drawing ten pages again takes most of a second. */}
-          <div className={`grid gap-px bg-line ${isFull ? 'hidden' : ''}`}>
-            {heldBack && <Filmstrip label="Normal" moments={normalMoments} span={span} />}
-            <Filmstrip
-              label={heldBack && 'Delayed'}
-              moments={heldBack && !isCompared ? NOT_YET : recording}
-              span={span}
+    <section aria-label="Player" className="relative z-20 rounded-t-2xl bg-sheet">
+      <Controls playback={playback} status={recording.status} onZoom={onZoom} />
+      <div ref={area} className="relative">
+        <div className={`${columns} h-8 border-y border-line`}>
+          <div ref={axis} className="@container relative col-start-2 h-full">
+            {!isEmpty && <Ticks from={from} to={to} />}
+            <input
+              type="range"
+              aria-label="Moment"
+              aria-valuetext={time === null ? 'Live page' : formatTime(time)}
+              disabled={!canPlay}
+              min={from}
+              max={to}
+              step={1}
+              value={time ?? end}
+              className="scrubber absolute inset-0 z-1 size-full cursor-ew-resize touch-none rounded-md disabled:cursor-default"
+              onChange={(event) => {
+                playback.pause()
+                goTo(Number(event.target.value))
+              }}
             />
           </div>
-          {/* A strip to drag in, where the page itself is large enough to do without pictures. */}
-          {isTall && isFull && <div className="h-6 border-b border-line bg-sheet" />}
-          {isTall ? <Lanes recording={recording} /> : <Marks recording={recording} />}
         </div>
-        {time !== null && (
+        {/* The page needs the room more in full view, and there the axis is enough to move along. */}
+        {!isFull && (
           <div
-            aria-hidden
-            // Not over the names in the large timeline, or half of them would be hard to read.
-            className={`pointer-events-none absolute inset-x-0 top-0 overflow-hidden rounded-lg ${isTall ? 'bottom-[36dvh] rounded-b-none' : 'bottom-0'}`}
+            className={`h-[36dvh] transition-opacity duration-200 ${finished || isEmpty ? '' : 'opacity-45'}`}
           >
-            <div className={`${glide} size-full bg-sheet/65`} style={moveTo(`${position}%`)} />
+            <Lanes recording={recording} />
           </div>
         )}
-        {canPlay && (
-          <div aria-hidden className="pointer-events-none">
-            <div
-              className={`${glide} absolute -inset-y-1 -left-px w-0.5 rounded-full bg-ink forced-colors:bg-[CanvasText]`}
-              style={moveTo(`${position}cqw`)}
-            />
-            <p
-              className={`${glide} absolute -top-6 left-0 w-15 rounded-full bg-ink py-0.5 text-center text-xs font-semibold text-sheet tabular-nums forced-colors:border`}
-              style={moveTo(`clamp(0px, ${position}cqw - 1.875rem, 100cqw - 3.75rem)`)}
-            >
-              {time === null ? 'Live' : formatTime(time)}
-            </p>
+        {canPlay && place >= 0 && place <= 1 && (
+          <div aria-hidden className={`${columns} pointer-events-none absolute inset-0`}>
+            <div className="@container relative col-start-2 h-full">
+              <div
+                className="absolute inset-y-0 -left-px w-0.5 bg-ink forced-colors:bg-[CanvasText]"
+                style={position}
+              >
+                <span className="absolute top-1 left-1/2 flex h-6 min-w-3 -translate-x-1/2 items-center rounded-md bg-ink px-1.5 text-xs font-medium whitespace-nowrap text-sheet">
+                  {time !== null && formatTime(time)}
+                </span>
+              </div>
+            </div>
           </div>
         )}
-        <input
-          type="range"
-          aria-label="Moment"
-          aria-valuetext={time === null ? 'Live page' : formatTime(time)}
-          disabled={!canPlay}
-          min={0}
-          max={span}
-          step={1}
-          value={time ?? end}
-          className={`scrubber absolute inset-x-0 top-0 w-full ${isTall ? 'bottom-[36dvh] h-[calc(100%-36dvh)]' : 'h-full'} cursor-ew-resize touch-none rounded-lg disabled:cursor-default`}
-          onChange={(event) => {
-            playback.pause()
-            goTo(Number(event.target.value))
-          }}
-        />
       </div>
-      <Ticks span={isEmpty ? 0 : span} step={recording.step} />
     </section>
   )
 }
 
-/** What people could see on the first line, and the requests below it. */
-const Marks = memo(function Marks({ recording: { rows, span } }: { recording: Recording }) {
-  const { filters, focus } = usePick('filters', 'focus')
-  const lines = toLines(rows)
-  // Always as high as three lines of requests and five of motion, or the page above would change size with each load.
+const Ticks = memo(function Ticks({ from, to }: { from: number; to: number }) {
+  const step = toStep(to - from)
+  const first = Math.ceil(from / step)
   return (
-    <div aria-hidden className="relative h-16 bg-sheet">
-      {rows.map((row, index) => {
-        const { kind, start, end, moves } = row
-        if (!isWanted(row, filters, focus) || (kind === 'motion' && start === end)) return null
-        const isBar = kind === 'request' || kind === 'motion'
-        const isMotion = kind === 'motion'
-        const top = isMotion ? 39 + lines[index]! * 5 : 17 + lines[index]! * 7
-        return (
-          <Fragment key={index}>
-            {moves && moves.delay > 0 && (
-              <span
-                className={`absolute h-px bg-motion`}
-                style={{
-                  left: `${(Math.max(0, start - moves.delay) / span) * 100}%`,
-                  width: `${(Math.min(start, moves.delay) / span) * 100}%`,
-                  top: top + 1,
-                }}
-              />
-            )}
-            <span
-              className={`absolute forced-color-adjust-none ${KINDS[kind].mark} ${isBar ? '' : '-translate-x-1/2'}`}
-              style={{
-                left: `${(start / span) * 100}%`,
-                top: isBar ? top : 5,
-                height: isMotion ? 3 : isBar ? 5 : undefined,
-                width: isBar ? `${((end - start) / span) * 100}%` : undefined,
-              }}
-            />
-          </Fragment>
-        )
-      })}
-    </div>
-  )
-})
-
-const Ticks = memo(function Ticks({ span, step }: { span: number; step: number }) {
-  return (
-    <div aria-hidden className="relative mt-1.5 h-4 text-xs text-quiet">
-      {Array.from({ length: Math.round(span / step) }, (_, index) => (
+    <div aria-hidden className="absolute inset-0 text-xs leading-8 text-quiet">
+      {Array.from({ length: Math.ceil(to / step) - first }, (_, index) => (
         <span
           key={index}
           className="absolute max-sm:even:hidden"
-          style={{ left: `${((index * step) / span) * 100}%` }}
+          style={{ left: `${(((first + index) * step - from) / (to - from)) * 100}%` }}
         >
-          {formatTime(index * step)}
+          {formatTime((first + index) * step)}
         </span>
       ))}
     </div>

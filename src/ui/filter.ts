@@ -27,9 +27,3 @@ export function toggleFilter(filters: Filter[], filter: Filter, isAdding: boolea
   if (isAdding) return isOn ? others : [...others, filter]
   return isOn && !others.length ? [] : [filter]
 }
-
-export function countRows(rows: Row[], focus: Focus | null) {
-  const counts: Record<Filter, number> = { network: 0, paint: 0, animation: 0, shift: 0 }
-  for (const row of rows) if (isWanted(row, [], focus)) counts[FILTERS[row.kind]]++
-  return counts
-}

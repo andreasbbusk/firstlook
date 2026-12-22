@@ -54,7 +54,7 @@ test('pairs repeated things in order', () => {
 
 test('sums up a normal load', () => {
   expect(describeNormal([shown(5, 'A'), request(10, '/api', 1200)]).join(' ')).toBe(
-    'The page was done after 1.2 s. Your browser reported no LCP. Pick a request to see what waits for it.',
+    'The page was done after 1.2 s. Your browser reported no LCP.',
   )
 })
 
@@ -87,7 +87,7 @@ test('explains main content that waits for browser storage', () => {
 test('points to the request to check when one answered just before', () => {
   expect(
     describeNormal([first, request(110, '/api/list', 600), main(730, 715)]).join(' '),
-  ).toContain('LCP probably waited for /api/list. “Step 1” came right after it answered. Delay it')
+  ).toContain('LCP probably waited for /api/list. “Step 1” came right after it answered.')
   expect(describeNormal([first, main(900, 5, true)]).join(' ')).toContain(
     '“Step 1” was there from the start. Look for an entrance animation',
   )
@@ -97,7 +97,7 @@ test('points to the request to check when one answered just before', () => {
 test('does not blame the page for what the server sent late', () => {
   const answer = describeNormal([first, request(110, '/api', 600), main(730, 715, true)]).join(' ')
   expect(answer).toContain('LCP waited for your server. It sent “Step 1” later than the rest')
-  expect(answer).not.toContain('Delay it')
+  expect(answer).not.toContain('right after')
 })
 
 test('says when something on the page failed', () => {
@@ -171,7 +171,7 @@ test('says that a page which was ready jumped afterwards', () => {
   })
   const ready = [first, main(100)]
   expect(describeNormal([...ready, shown(890, 'Banner'), jump(900, 80)]).join(' ')).toBe(
-    'A layout shift came at 900 ms, after LCP. “Shop” moved 80 px down. “Banner” probably pushed it. Keep a space ready for it.',
+    '“Shop” moved 80 px down at 900 ms, after LCP. “Banner” probably pushed it. Keep a space ready for it.',
   )
   expect(describeNormal([...ready, jump(900, 80)]).join(' ')).toContain(
     'image without a set height',
