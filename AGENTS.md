@@ -40,7 +40,7 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 - Write for someone who does not know the code: name elements by the words on them. Selectors belong in tooltips and the report.
 - Recording must stay cheap: copying the page took at most 0.4 ms per moment for 260 elements (2026-12-22). Turning copies into text waits until the load is over.
 - Copies must not change data in the user's app. Only GET, HEAD and OPTIONS pass, plus GraphQL documents that hold nothing but queries (`graphql.ts`) and addresses the user let through. When unsure, block and say so in the timeline.
-- The logo is one disc with one cut, in one colour. Change `docs/logo*.svg` and `public/favicon.svg` together.
+- The logo is one disc with one cut, in one colour. In the app the cut is the playhead. Change `logo.tsx`, `docs/logo*.svg` and `public/favicon.svg` together.
 - Listen on loopback only, and send recordings only to the interface's own origin.
 - Only trust a copy that is on screen. In Chromium, an off-screen copy reported no layout shifts and times 34-97 ms late (measured in three runs, 2026-12-22). Measure copies in view, one at a time.
 
