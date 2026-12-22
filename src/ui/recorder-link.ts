@@ -3,6 +3,7 @@ import {
   OPEN_PATH,
   type OpenOptions,
   type RecorderMessage,
+  REPORT_PATH,
   STILL_PATH,
   type StillsRequest,
   type VisitorState,
@@ -12,7 +13,8 @@ import { useFirstlook } from './store.ts'
 const port = import.meta.env.DEV ? PORT : location.port
 const copyOrigin = `http://a.localhost:${port}`
 
-const serverOrigin = `http://localhost:${port}`
+/** Where anything outside the interface can read the report. */
+export const serverOrigin = `http://localhost:${port}`
 export const stillUrl = copyOrigin + STILL_PATH
 
 export function toOpenUrl({ path, visitor, delay }: OpenOptions) {
@@ -51,5 +53,14 @@ export function listenToRecorder() {
       { source: 'firstlook', type: 'send-stills' } satisfies StillsRequest,
       copyOrigin,
     )
+  })
+}
+
+/** Puts the report at `/report.md` and `/report.json`. */
+export function publishReport(report: { markdown: string; json: string }) {
+  void fetch(serverOrigin + REPORT_PATH, {
+    method: 'POST',
+    mode: 'no-cors',
+    body: JSON.stringify(report),
   })
 }

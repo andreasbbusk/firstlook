@@ -84,10 +84,13 @@ test('explains why the main content came late, and points it out', async ({ page
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
   await expect(still.locator('h1')).toHaveCSS('outline-style', 'solid')
 
-  await page.getByRole('button', { name: 'Copy report' }).click()
+  await page.getByRole('button', { name: 'Share' }).click()
+  await page.getByRole('button', { name: 'Copy text' }).click()
   const report = await page.evaluate(() => navigator.clipboard.readText())
   expect(report).toContain('/onboarding')
   expect(report).toContain('`h1`')
+  const published = await page.request.get(`http://localhost:${port}/report.md`)
+  expect(await published.text()).toBe(report)
 })
 
 test('shows the page as it was at a moment', async ({ page }) => {
@@ -173,8 +176,10 @@ test('never lends the login to another website', async ({ page, context }) => {
   expect(seen).toEqual([undefined, undefined])
   for (const frame of evil.frames().slice(1)) expect(frame.url()).toContain('chrome-error')
   evilServer.close()
-  const read = evil.evaluate((url) => fetch(url, { credentials: 'include' }), `${copy}/account`)
-  await expect(read).rejects.toThrow('Failed to fetch')
+  for (const address of [`${copy}/account`, `http://localhost:${port}/report.json`]) {
+    const read = evil.evaluate((url) => fetch(url, { credentials: 'include' }), address)
+    await expect(read).rejects.toThrow('Failed to fetch')
+  }
 })
 
 test('only opens pages in the app', async ({ request }) => {

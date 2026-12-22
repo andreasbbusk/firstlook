@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { CopyButton } from './copy-button.tsx'
 import { Details } from './details.tsx'
 import { useRecording } from './recording.ts'
-import { toMarkdown } from './report.ts'
+import { Share } from './share.tsx'
 import { Stage } from './stage.tsx'
 import { useFirstlook } from './store.ts'
 import { Timeline, toMoment } from './timeline.tsx'
@@ -23,7 +22,7 @@ export function App() {
         <h1 className="mr-2 text-lg font-bold tracking-tight">firstlook</h1>
         <AddressField key={asked} path={asked} />
         <Visitor />
-        {finished && <CopyButton text={toMarkdown(recording)} label="Copy report" />}
+        <Share recording={recording} />
         <button
           type="button"
           className="rounded-md bg-ink px-3.5 py-1.5 font-medium text-panel hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-request"

@@ -1,3 +1,4 @@
+import type { PageEvent } from '../events.ts'
 import type { Recording } from './recording.ts'
 import { formatTime } from './words.ts'
 
@@ -20,4 +21,13 @@ export function toMarkdown({ path, answer, rows, events }: Recording) {
     `## What happened\n\n${timeline.join('\n')}`,
     ...(reads.length ? [`## Read from browser storage\n\n${reads.join('\n')}`] : []),
   ].join('\n\n')
+}
+
+/** The same for programs, with every event as it was recorded. */
+export function toJson({ path, answer, events, heldBack }: Recording) {
+  return JSON.stringify(
+    { page: path, answer, heldBack, events: events satisfies PageEvent[] },
+    null,
+    2,
+  )
 }

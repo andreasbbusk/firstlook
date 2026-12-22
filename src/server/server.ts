@@ -1,7 +1,8 @@
 import http from 'node:http'
+import { text } from 'node:stream/consumers'
 import { fileURLToPath } from 'node:url'
 import sirv from 'sirv'
-import { OPEN_PATH, STILL_PATH } from '../events.ts'
+import { OPEN_PATH, REPORT_PATH, STILL_PATH } from '../events.ts'
 import { type Jar, toJar } from './cookies.ts'
 import { createProxy } from './proxy.ts'
 
@@ -37,6 +38,8 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
     string,
     { jar: Jar; script: string; delay?: { url: string; ms: number } }
   >()
+  /** What the interface found last, for anything that can read a web address. */
+  let report: { markdown: string; json: string } | undefined
 
   /**
    * Starts a visit and sends the frame on to the page. This runs on the interface's own host,
@@ -61,6 +64,25 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
     response.writeHead(302, { location: page.href, 'cache-control': 'no-store' }).end()
   }
 
+  async function saveReport(request: http.IncomingMessage, response: http.ServerResponse) {
+    if (request.headers.origin !== uiOrigin) return refuse(response, 'Only firstlook can report')
+    try {
+      report = JSON.parse(await text(request)) as typeof report
+      response.writeHead(204).end()
+    } catch {
+      response.writeHead(400).end()
+    }
+  }
+
+  function sendReport(content: string | undefined, type: string, response: http.ServerResponse) {
+    response
+      .writeHead(content ? 200 : 404, {
+        'content-type': `${content ? type : 'text/plain'}; charset=utf-8`,
+        'cache-control': 'no-store',
+      })
+      .end(content ?? 'Nothing is recorded yet. Open firstlook and let a page finish loading.')
+  }
+
   /** An empty page that draws stills. It may load the app's styles and images, but run no code. */
   function sendStillPage(host: string, response: http.ServerResponse) {
     response
@@ -82,6 +104,12 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       const { pathname, searchParams } = new URL(request.url ?? '/', `http://${host}`)
       if (name === 'localhost') {
         if (pathname === OPEN_PATH) return open(request, searchParams, response)
+        if (pathname === REPORT_PATH) return void saveReport(request, response)
+        if (pathname === '/report.md')
+          return sendReport(report?.markdown, 'text/markdown', response)
+        if (pathname === '/report.json') {
+          return sendReport(report?.json, 'application/json', response)
+        }
         response.setHeader('content-security-policy', "frame-ancestors 'none'")
         return serveUi(request, response)
       }
