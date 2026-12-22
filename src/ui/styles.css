@@ -154,6 +154,15 @@
   opacity: 1;
 }
 
+/* The playhead goes to the row you point at, so you see where in the load it is. During playback, while
+   dragging and with the keyboard it is simply there. */
+.glide {
+  transition: transform 180ms var(--ease-out);
+}
+:root:has(:focus-visible) .glide {
+  transition: none;
+}
+
 .recording {
   animation: recording 700ms ease-in-out infinite alternate;
 }
@@ -181,6 +190,9 @@
   }
   .recording {
     animation: none;
+  }
+  .glide {
+    transition: none;
   }
   .tooltip {
     scale: 1 !important;

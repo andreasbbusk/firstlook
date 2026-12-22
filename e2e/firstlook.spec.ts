@@ -1,6 +1,6 @@
 import { createServer as createHttpServer, type Server } from 'node:http'
 import { type AddressInfo, connect } from 'node:net'
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 import { demo, demoApi } from '../demo/server.ts'
 import { createServer } from '../src/server/server.ts'
 
@@ -50,7 +50,7 @@ test('shows what the page did, in order', async ({ page }) => {
 
   await expect(log).not.toContainText('getElementById')
 
-  const text = await log.innerText()
+  const text = (await log.textContent())!
   const order = ['The page arrived', '“Ada”', '“First”', '“Late banner”'].map((part) =>
     text.indexOf(part),
   )
@@ -186,6 +186,25 @@ test('shows every picture and opens one, then steps to the next', async ({ page 
   await expect(still.locator('body')).toContainText('Late banner')
 })
 
+test('keeps the keyboard where it was when a button goes away', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  const play = page.getByRole('button', { name: 'Play' })
+  await expect(play).toBeEnabled({ timeout: 10_000 })
+  await page.getByRole('button', { name: 'Previous picture' }).press('Enter')
+  const next = page.getByRole('button', { name: 'Next picture' })
+  await next.press('Enter')
+  await expect(page.getByRole('button', { name: 'Back to live' })).toBeHidden()
+  await expect(next).toBeFocused()
+  await page.getByRole('button', { name: 'Previous picture' }).press('Enter')
+  await page.getByRole('button', { name: 'Back to live' }).press('Enter')
+  await expect(play).toBeFocused()
+
+  await page.getByRole('button', { name: '/api/user took' }).press('Enter')
+  await page.getByRole('button', { name: 'Hold /api/user back' }).press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Load normally' })).toBeFocused()
+})
+
 test('leaves alone what is not meant for it', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
@@ -217,8 +236,39 @@ test('records the same page again when the browser reloads', async ({ page }) =>
   await expect(live.getByRole('heading', { name: 'Step 1' })).toBeVisible()
 })
 
+test('blames a request that made another one wait, and says what jumped', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/queue')
+  await page.getByLabel('Page to look at').press('Enter')
+  const answer = page.getByRole('complementary', { name: 'Explanation' })
+  await expect(answer).toContainText('right after /api/list answered', { timeout: 10_000 })
+  await expect(answer).toContainText('“You have 3 new messages today” probably pushed it')
+})
+
+test('has the same gap on every side of what lies in a bar', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  const box = async (locator: Locator) => (await locator.boundingBox())!
+  const bar = await box(page.locator('header form').locator('..'))
+  const visitor = await box(page.getByRole('button', { name: 'Visit as you' }))
+  const right = bar.x + bar.width - visitor.x - visitor.width
+  const below = bar.y + bar.height - visitor.y - visitor.height
+  expect([visitor.y - bar.y, below]).toEqual([right, right])
+
+  const views = page.getByRole('group', { name: 'View' })
+  const track = await box(views)
+  const thumb = await box(views.locator('> span'))
+  expect([thumb.y - track.y, track.height - thumb.height]).toEqual([
+    thumb.x - track.x,
+    2 * (thumb.x - track.x),
+  ])
+})
+
 test('stays still while the page loads again', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
+  // A page with something to check, because that button must not come and go.
+  await page.getByLabel('Page to look at').fill('/queue')
+  await page.getByLabel('Page to look at').press('Enter')
+  await expect(page.getByRole('button', { name: /^Hold/ })).toBeEnabled({ timeout: 10_000 })
   const play = page.getByRole('button', { name: 'Play' })
   await expect(play).toBeEnabled({ timeout: 10_000 })
   const boxes = () =>

@@ -16,10 +16,12 @@ type PlayerProps = {
   recording: Recording
   /** The moment on screen, also while the user only points at a row. */
   time: number | null
+  /** The moment is that of a row, so the playhead shows the way there. */
+  isRow: boolean
 }
 
 /** Plays the load like a video, with the page itself as the time axis. */
-export function Player({ recording, time }: PlayerProps) {
+export function Player({ recording, time, isRow }: PlayerProps) {
   const { rows, span, finished, heldBack, isCompared, isEmpty, firstAt } = recording
   const { view, normal, goTo } = usePick('view', 'normal', 'goTo')
   const end = Math.max(0, ...rows.map((row) => row.end))
@@ -34,6 +36,7 @@ export function Player({ recording, time }: PlayerProps) {
   const position = Math.min(100, ((time ?? end) / span) * 100)
   /** Only moves what is already drawn, because it happens on every frame of the playback. */
   const moveTo = (x: string) => ({ transform: `translateX(${x})` })
+  const glide = isRow ? 'glide' : ''
   const isFull = view === 'page'
 
   return (
@@ -68,17 +71,17 @@ export function Player({ recording, time }: PlayerProps) {
             aria-hidden
             className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
           >
-            <div className="size-full bg-sheet/65" style={moveTo(`${position}%`)} />
+            <div className={`${glide} size-full bg-sheet/65`} style={moveTo(`${position}%`)} />
           </div>
         )}
         {canPlay && (
           <div aria-hidden className="pointer-events-none">
             <div
-              className="absolute -inset-y-1 -left-px w-0.5 rounded-full bg-ink"
+              className={`${glide} absolute -inset-y-1 -left-px w-0.5 rounded-full bg-ink forced-colors:bg-[CanvasText]`}
               style={moveTo(`${position}cqw`)}
             />
             <p
-              className="absolute -top-6 left-0 w-15 rounded-full bg-ink py-0.5 text-center text-xs font-semibold text-sheet"
+              className={`${glide} absolute -top-6 left-0 w-15 rounded-full bg-ink py-0.5 text-center text-xs font-semibold text-sheet tabular-nums forced-colors:border`}
               style={moveTo(`clamp(0px, ${position}cqw - 1.875rem, 100cqw - 3.75rem)`)}
             >
               {time === null ? 'Live' : formatTime(time)}
@@ -117,7 +120,7 @@ const Marks = memo(function Marks({ recording: { rows, span } }: { recording: Re
         return (
           <span
             key={index}
-            className={`absolute ${KINDS[kind].mark} ${isRequest ? '' : '-translate-x-1/2'}`}
+            className={`absolute forced-color-adjust-none ${KINDS[kind].mark} ${isRequest ? '' : '-translate-x-1/2'}`}
             style={{
               left: `${(start / span) * 100}%`,
               top: isRequest ? 17 + lines[index]! * 7 : 5,

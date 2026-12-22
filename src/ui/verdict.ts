@@ -1,12 +1,24 @@
 import type { Missed, PageEvent, Thing } from '../events.ts'
-import type { Comparison } from './compare.ts'
-import { canHoldBack, formatTime, list, nameThing, nameUrl, NOTHING_YET } from './words.ts'
+import { type Comparison, toTimeline } from './compare.ts'
+import {
+  canHoldBack,
+  describeMove,
+  formatTime,
+  list,
+  nameThing,
+  nameUrl,
+  NOTHING_YET,
+} from './words.ts'
 
 const nameInSentence = (thing: Thing) =>
   nameThing(thing).replace(/^(An?|The) /, (article) => article.toLowerCase())
 
 /** A shorter gap than this reads as one page appearing, not as two parts. */
 const NOTICEABLE = 300
+/** What moves less than this is easy to miss, in pixels. */
+const JUMP = 20
+/** Two things this close together probably belong together. A hint, never proof. */
+export const TOGETHER = 50
 
 /** The answer in plain words, one sentence each: when the page was there, and what it waited for. */
 export function describeNormal(events: PageEvent[]) {
@@ -84,12 +96,49 @@ function describeLoad(events: PageEvent[]) {
   const main = events.findLast((event) => event.kind === 'main')
   if (!first || !main) return describeEnd(events)
 
-  const gap = main.at - first.at
+  const jump = findJump(events, first.at)
   if (!isHalfFinished(events)) {
-    return [`Your page was ready after ${formatTime(main.at)}.`, ...explainBlank(events, first.at)]
+    const ready = `Your page was ready after ${formatTime(main.at)}`
+    return [
+      jump ? `${ready}, but jumped at ${formatTime(jump.at)}.` : `${ready}.`,
+      ...(jump ? [jump.story] : []),
+      ...explainBlank(events, first.at),
+    ]
   }
-  return [`Your page looked half finished for ${formatTime(gap)}.`, ...explainWait(events, main)]
+  return [
+    `Your page looked half finished for ${formatTime(main.at - first.at)}.`,
+    ...explainWait(events, main),
+    ...(jump ? [`It also jumped at ${formatTime(jump.at)}. ${jump.story}`] : []),
+  ]
 }
+
+/** The biggest move that people saw after they could have started reading. */
+function findJump(events: PageEvent[], firstAt: number) {
+  const measure = ({ moved }: Extract<PageEvent, { kind: 'shift' }>) =>
+    Math.max(0, ...moved.map(({ x, y }) => Math.max(Math.abs(x), Math.abs(y))))
+  const [biggest] = toTimeline(events)
+    .filter((event) => event.kind === 'shift')
+    .filter((event) => event.at - firstAt >= NOTICEABLE && measure(event) >= JUMP)
+    .toSorted((a, b) => measure(b) - measure(a))
+  if (!biggest) return undefined
+  const { at } = biggest
+  const pushers = events.flatMap((event) =>
+    event.kind === 'shown' && isPusher(event.at, at, firstAt) ? [nameThing(event.thing)] : [],
+  )
+  return {
+    at,
+    story: `${describeMove(biggest).join(' ')}. ${explainPush(list(pushers))}`,
+  }
+}
+
+/** Whether something that came at `at` can have moved the rest at `movedAt`. */
+export const isPusher = (at: number, movedAt: number, firstAt: number) =>
+  at > firstAt && at <= movedAt && movedAt - at < TOGETHER
+
+export const explainPush = (pusher?: string) =>
+  pusher
+    ? `${pusher} probably pushed it. Keep a space ready for it.`
+    : 'Look for something near it that changed size, such as an image without a set height.'
 
 /** Why the screen stayed blank for so long, if it did. */
 function explainBlank(events: PageEvent[], firstAt: number) {
@@ -134,6 +183,7 @@ export function explainWait(
     answered
       ? `${name} came right after ${nameUrl(answered)} answered. Hold that back to be sure.`
       : `${name} had to wait for your JavaScript.`,
+    ...explainQueue(events, answered),
   ]
   if (reads.length) {
     const keys = list(reads.toReversed().map(({ key }) => `“${key}”`))
@@ -141,6 +191,30 @@ export function explainWait(
   }
   return sentences
 }
+
+/** A request that waited for another one costs both their times, and the last one gets the blame. */
+function explainQueue(events: PageEvent[], url?: string) {
+  const requests = events.filter((event) => event.kind === 'request')
+  const last = requests.findLast((one) => one.url === url)
+  const firstAt = events.find(({ kind }) => kind === 'first')?.at ?? 0
+  if (!last || last.at - firstAt < NOTICEABLE) return []
+  const before = findAnswered(requests, last)
+  if (!before) return []
+  return [
+    `${nameUrl(last.url)} was only asked for after ${formatTime(last.at)}, right after ${nameUrl(before.url)} answered. If it doesn’t need that answer, ask for both at once.`,
+  ]
+}
+
+/** The request that answered right before this one was sent. */
+const findAnswered = (
+  requests: Extract<PageEvent, { kind: 'request' }>[],
+  { url, at }: { url: string; at: number },
+) =>
+  requests
+    .map((one) => ({ url: one.url, end: one.at + one.duration }))
+    .filter((one) => one.url !== url && one.end <= at && at - one.end < TOGETHER)
+    .toSorted((a, b) => a.end - b.end)
+    .at(-1)
 
 /** Whether the page looked half finished for long enough to notice. */
 export function isHalfFinished(events: PageEvent[]) {

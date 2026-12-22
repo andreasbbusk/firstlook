@@ -5,7 +5,10 @@ export type Row = {
   kind: 'request' | 'shown' | 'shift' | 'first' | 'main'
   start: number
   end: number
+  /** What it is about. */
   label: string
+  /** What happened to it. */
+  outcome?: string
   /** Where a developer finds it in the page. */
   detail: string
   /** What to point out on the page. */
@@ -42,9 +45,8 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
         ...base,
         kind: 'request',
         end: event.at + event.duration,
-        label: event.blocked
-          ? `${nameUrl(event.url)} was blocked`
-          : `${nameUrl(event.url)} ${outcome} ${formatTime(event.duration)}`,
+        label: nameUrl(event.url),
+        outcome: event.blocked ? 'was blocked' : `${outcome} ${formatTime(event.duration)}`,
         detail: event.url,
         url: event.url,
         blocked: event.blocked,
@@ -52,7 +54,8 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
     } else if (event.kind === 'shift') {
       const detail = event.moved.map(({ selector }) => selector).join(', ')
       const ids = event.moved.map(({ id }) => id)
-      rows.push({ ...base, kind: 'shift', label: describeMove(event), detail, ids })
+      const [label, outcome] = describeMove(event)
+      rows.push({ ...base, kind: 'shift', label, outcome, detail, ids })
     } else if (event.kind === 'shown' && nameThing(event.thing) !== NOTHING_YET) {
       const { isFromHtml } = event
       const key = `${event.at} ${effect} ${isFromHtml}`
@@ -78,6 +81,11 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
       group.names.push(nameThing(event.thing))
       group.selectors.push(event.thing.selector)
       group.row.label = list(group.names)
+      group.row.outcome = 'appeared'
+      if (group.row.isUnseen) {
+        const were = new Set(group.names).size > 1 ? 'were' : 'was'
+        group.row.outcome = isFromHtml ? 'arrived' : `${were} added`
+      }
       group.row.detail = group.selectors.join(', ')
     }
   }
@@ -85,11 +93,7 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
 }
 
 /** What happened, as a sentence that needs no legend. */
-export function describeRow({ kind, label, isUnseen, isFromHtml }: Row) {
-  if (kind !== 'shown') return label
-  if (isUnseen) return `${label} ${isFromHtml ? 'arrived' : 'was added'}`
-  return `${label} appeared`
-}
+export const describeRow = ({ label, outcome }: Row) => (outcome ? `${label} ${outcome}` : label)
 
 /** When to look at a row: something can be in the page before the browser draws it. */
 export const toMoment = ({ start }: Row, firstAt: number) => Math.max(start, firstAt)

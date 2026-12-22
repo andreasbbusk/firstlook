@@ -157,3 +157,32 @@ test('says when the whole page waits, and leaves out what nobody saw', () => {
   ).join(' ')
   expect(answer).toBe('Your whole page waits for /api. The screen stays blank until it answers.')
 })
+
+test('says that a page which was ready jumped afterwards', () => {
+  const text = { id: 1, tag: 'h1', selector: 'h1', text: 'Shop' }
+  const jump = (at: number, y: number): PageEvent => ({
+    kind: 'shift',
+    at,
+    moved: [{ ...text, x: 0, y }],
+  })
+  const ready = [first, main(100)]
+  expect(describeNormal([...ready, shown(890, 'Banner'), jump(900, 80)]).join(' ')).toBe(
+    'Your page was ready after 100 ms, but jumped at 900 ms. “Shop” moved down 80 px. “Banner” probably pushed it. Keep a space ready for it.',
+  )
+  expect(describeNormal([...ready, jump(900, 80)]).join(' ')).toContain(
+    'image without a set height',
+  )
+  // Too small to notice, or while the page was still coming.
+  expect(describeNormal([...ready, jump(200, 80), jump(900, 6)]).join(' ')).toBe(
+    'Your page was ready after 100 ms.',
+  )
+})
+
+test('says when the request it waited for had to wait itself', () => {
+  const orders = [request(701, '/api/orders', 400), main(1110, 1105)]
+  const queued = describeNormal([first, request(90, '/api/me', 610), ...orders]).join(' ')
+  expect(queued).toContain('only asked for after 701 ms, right after /api/me answered')
+  expect(describeNormal([first, request(90, '/api/me', 100), ...orders]).join(' ')).not.toContain(
+    'only asked for',
+  )
+})

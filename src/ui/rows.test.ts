@@ -16,7 +16,8 @@ test('says when a request failed', () => {
   expect(toRows([{ event }])[0]).toMatchObject({
     start: 10,
     end: 50.4,
-    label: '/api failed with 500 after 40 ms',
+    label: '/api',
+    outcome: 'failed with 500 after 40 ms',
   })
 })
 

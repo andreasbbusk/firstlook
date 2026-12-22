@@ -1,5 +1,5 @@
 import { Pause, Play, SkipBack, SkipForward } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useRef } from 'react'
 import { iconButton, quietButton, signalButton } from './buttons.ts'
 import { Segments } from './segments.tsx'
 import { useFirstlook } from './store.ts'
@@ -23,6 +23,7 @@ export function Controls({ playback, status, children }: ControlsProps) {
   const { isPlaying, speed, setSpeed, canPlay, toggle, step, pause } = playback
   const isLive = useFirstlook(({ time }) => time === null)
   const goTo = useFirstlook((state) => state.goTo)
+  const playButton = useRef<HTMLButtonElement>(null)
   const PlayIcon = isPlaying ? Pause : Play
   return (
     <div className="flex items-center gap-1 pt-2.5 pb-8">
@@ -37,6 +38,7 @@ export function Controls({ playback, status, children }: ControlsProps) {
         <SkipBack aria-hidden className="size-3.5 fill-current" />
       </button>
       <button
+        ref={playButton}
         type="button"
         disabled={!canPlay}
         className={`${signalButton} w-22 justify-center`}
@@ -53,7 +55,9 @@ export function Controls({ playback, status, children }: ControlsProps) {
         type="button"
         aria-label="Next picture"
         {...tip('Next picture', { label: '→', shortcut: 'ArrowRight' })}
-        disabled={!canPlay || isLive}
+        disabled={!canPlay}
+        // Still a stop for the keyboard, or stepping to the end would lose the focus.
+        aria-disabled={isLive}
         className={`${iconButton} max-sm:hidden`}
         onClick={() => step(1)}
       >
@@ -65,6 +69,8 @@ export function Controls({ playback, status, children }: ControlsProps) {
           className={`${quietButton} appear mx-2 whitespace-nowrap max-sm:hidden`}
           {...tip('Use the page again', { label: 'Esc', shortcut: 'Escape' })}
           onClick={() => {
+            // This button goes away now.
+            playButton.current?.focus()
             pause()
             goTo(null)
           }}
