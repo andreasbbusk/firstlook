@@ -23,6 +23,8 @@ export type PageEvent =
       /** The method, if firstlook stopped it because it could change data. */
       blocked?: string
     }
+  /** A script file. `size` is in bytes, as it was sent, and 0 when another server keeps it secret. */
+  | { kind: 'script'; at: number; url: string; duration: number; size: number }
   /** `isFromHtml` tells what the server sent from what JavaScript added. */
   | { kind: 'shown'; at: number; thing: Thing; isFromHtml: boolean }
   /**
@@ -34,7 +36,8 @@ export type PageEvent =
   | { kind: 'first'; at: number }
   /**
    * The largest text or image so far. `addedAt` is when it came into the page, seen or not, and
-   * `within` holds the numbers of the elements around it that have one.
+   * `within` holds the numbers of the elements around it that have one. `respondedAt` is when the
+   * first byte of the page came.
    */
   | {
       kind: 'main'
@@ -42,6 +45,7 @@ export type PageEvent =
       thing: Thing
       addedAt: number
       isFromHtml: boolean
+      respondedAt: number
       within?: number[]
     }
   /** The first time the page read this key from the browser's storage. */

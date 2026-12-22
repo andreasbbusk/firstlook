@@ -6,6 +6,7 @@ import { DelayButton } from './delay-button.tsx'
 import { explain } from './explain.ts'
 import { tip } from './hotkeys.ts'
 import { KINDS } from './kinds.ts'
+import { type Part, PART_MARKS } from './lcp.ts'
 import type { Recording } from './recording.ts'
 import { RepeatButton } from './repeat-button.tsx'
 import { describeRow, type Row } from './rows.ts'
@@ -44,7 +45,12 @@ export function Moment({ recording, row }: { recording: Recording; row: Row }) {
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5">
         <Fact name="Start" value={formatTime(row.start)} />
         {facts.map(([name, value]) => (
-          <Fact key={name} name={name} value={value} />
+          <Fact
+            key={name}
+            name={name}
+            value={value}
+            mark={row.parts && PART_MARKS[name as Part['name']]}
+          />
         ))}
       </dl>
       <div className="mt-5 flex flex-wrap gap-2 empty:hidden">
@@ -62,9 +68,15 @@ export function Moment({ recording, row }: { recording: Recording; row: Row }) {
   )
 }
 
-const Fact = ({ name, value }: { name: string; value: string }) => (
+const Fact = ({ name, value, mark }: { name: string; value: string; mark?: string }) => (
   <div className="col-span-full grid grid-cols-subgrid">
-    <dt className="text-quiet">{name}</dt>
+    <dt className="flex items-baseline gap-2 text-quiet">
+      {/* The same colours as in its bar. */}
+      {mark && (
+        <span aria-hidden className={`size-2 rounded-xs forced-color-adjust-none ${mark}`} />
+      )}
+      {name}
+    </dt>
     <dd className="font-medium select-all">{value}</dd>
   </div>
 )

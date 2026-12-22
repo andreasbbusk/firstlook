@@ -17,6 +17,7 @@ type LayoutShift = PerformanceEntry & {
 
 type LargestPaint = PerformanceEntry & { element: Element | null }
 
+const ownScript = (document.currentScript as HTMLScriptElement | null)?.src
 const { ui: uiOrigin, app: appOrigin, cookies } = document.currentScript?.dataset ?? {}
 const IGNORED = 'script,style,template,link,meta,noscript,title,[hidden]'
 const TEXT_LIMIT = 80
@@ -26,6 +27,9 @@ const QUIET = 600
 const LIMIT = 15_000
 /** A clock or a request that repeats is a habit of the page. This many times still belong to the load. */
 const HABIT = 3
+
+/** What nobody can see on the page, so the film does not need a still of it. */
+const UNSEEN = ['request', 'script', 'read']
 
 let thingCount = 0
 const ids = new WeakMap<Element, number>()
@@ -45,7 +49,7 @@ if (uiOrigin && window.parent !== window) {
     if (!events.length) return
     send({ source: 'firstlook', type: 'events', events })
     waitUntilQuiet()
-    const seen = events.find(({ kind }) => kind !== 'request' && kind !== 'read')
+    const seen = events.find(({ kind }) => !UNSEEN.includes(kind))
     if (seen) film.schedule(seen.at)
   }
 
@@ -119,24 +123,23 @@ if (uiOrigin && window.parent !== window) {
 
   const requests = new PerformanceObserver((list) => {
     sendEvents(
-      (list.getEntries() as PerformanceResourceTiming[])
-        .filter(({ initiatorType }) => /^(fetch|xmlhttprequest)$/.test(initiatorType))
-        .flatMap((entry) => {
-          const read = (name: string) =>
-            entry.serverTiming.find((timing) => timing.name === name)?.description
-          const name = read(TIMING.name)
-          const address = entry.name.replace(location.origin, '').replace(BACKEND_PATH, '')
-          const url = name ? `${address} (${name})` : address
-          if (isHabit(asks, url)) return []
-          return {
-            kind: 'request',
-            at: entry.startTime,
-            url,
-            duration: entry.duration,
-            status: entry.responseStatus,
-            blocked: read(TIMING.blocked),
-          }
-        }),
+      (list.getEntries() as PerformanceResourceTiming[]).flatMap((entry): PageEvent[] => {
+        const { startTime: at, duration, encodedBodySize: size, contentType } = entry
+        if (!/^(fetch|xmlhttprequest)$/.test(entry.initiatorType)) {
+          const isScript = entry.initiatorType === 'script' || /javascript/.test(contentType)
+          if (!isScript || entry.name === ownScript) return []
+          const url = entry.name.replace(location.origin, '')
+          return [{ kind: 'script', at, url, duration, size }]
+        }
+        const read = (name: string) =>
+          entry.serverTiming.find((timing) => timing.name === name)?.description
+        const name = read(TIMING.name)
+        const address = entry.name.replace(location.origin, '').replace(BACKEND_PATH, '')
+        const url = name ? `${address} (${name})` : address
+        if (isHabit(asks, url)) return []
+        const status = entry.responseStatus
+        return [{ kind: 'request', at, url, duration, status, blocked: read(TIMING.blocked) }]
+      }),
     )
   })
   requests.observe({ type: 'resource', buffered: true })
@@ -243,7 +246,9 @@ function toMain(element: Element, at: number): PageEvent {
     if (id !== undefined) within.push(id)
   }
   const { at: addedAt, isFromHtml } = origin ?? { at: 0, isFromHtml: true }
-  return { kind: 'main', at, thing: describe(element), addedAt, isFromHtml, within }
+  const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+  const respondedAt = navigation?.responseStart ?? 0
+  return { kind: 'main', at, thing: describe(element), addedAt, isFromHtml, respondedAt, within }
 }
 
 function toId(element: Element) {

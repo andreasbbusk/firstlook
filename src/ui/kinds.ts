@@ -5,6 +5,7 @@ const VISIBLE = { text: 'text-shown', mark: 'size-2 bg-shown' }
 /** Each kind has its own shape as well as its own colour. */
 export const KINDS: Record<Row['kind'], { text: string; mark: string }> = {
   request: { text: 'text-request', mark: 'h-2 min-w-1 rounded-xs bg-request' },
+  script: { text: 'text-request', mark: 'h-2 min-w-1 rounded-xs bg-request/40' },
   shown: { text: 'text-shown', mark: 'size-2 rounded-full bg-shown' },
   first: VISIBLE,
   main: VISIBLE,

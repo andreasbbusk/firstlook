@@ -35,7 +35,7 @@ export function toSteps({ rows, ...moments }: Moments & Pick<Recording, 'rows'>)
   }
   const steps = [0]
   const seen = rows
-    .filter(({ kind }) => kind !== 'request' && kind !== 'motion')
+    .filter(({ kind }) => kind !== 'request' && kind !== 'script' && kind !== 'motion')
     .map((row) => toMoment(row, firstAt))
     .toSorted((a, b) => a - b)
   for (const at of seen) {

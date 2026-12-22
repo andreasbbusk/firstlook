@@ -1,5 +1,6 @@
 import type { PageEvent } from '../events.ts'
 import { describeMoves } from './moves.ts'
+import { describePart } from './lcp.ts'
 import type { Filter } from './filter.ts'
 import { toMetrics } from './metrics.ts'
 import type { Recording } from './recording.ts'
@@ -13,6 +14,7 @@ const TRACKS: Filter[] = ['network', 'paint', 'animation', 'shift']
 /** The recording as Markdown, to paste into an issue or hand to a coding agent. */
 export function toMarkdown(recording: Recording) {
   const { path, answer, rows, events, heldBack } = recording
+  const parts = rows.find(({ kind }) => kind === 'main')?.parts
   const timeline = rows.map((row) => {
     const { start, detail, url, effect, normalStart } = row
     const where = detail && !url ? ` (\`${detail}\`)` : ''
@@ -35,6 +37,9 @@ export function toMarkdown(recording: Recording) {
     toMetrics(recording)
       .map(({ name, value }) => `${name}: ${value}`)
       .join(', '),
+    ...(parts?.length
+      ? [`LCP is ${parts.map((part) => `${part.name} ${describePart(part)}`).join('; ')}.`]
+      : []),
     ...(heldBack || recording.isEmpty
       ? []
       : [TRACKS.map((track) => `- ${summarize(recording, [track], null).join(' ')}`).join('\n')]),

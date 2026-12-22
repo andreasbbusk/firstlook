@@ -7,7 +7,7 @@ export const TRACKS = [
   {
     value: 'network',
     name: 'Network',
-    text: 'Fetch and XHR: what waits for what?',
+    text: 'Scripts, fetch and XHR: what waits for what?',
     key: 'N',
     mark: `${KINDS.request.mark} w-3`,
   },

@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import type { Film, PageEvent } from '../events.ts'
 import { compare, toTimeline } from './compare.ts'
 import { toMoveRows } from './moves.ts'
-import { type Row, toRows, toScale } from './rows.ts'
+import { toParts } from './lcp.ts'
+import { type Row, toRows, toScale, toScriptRows } from './rows.ts'
 import { DELAY, type State, usePick } from './store.ts'
 import { nameUrl } from './words.ts'
 import { describeDelay, describeMissed, describeNormal, describeStatus } from './verdict.ts'
@@ -64,8 +65,11 @@ function toRecording(source: Source): Recording {
   const moveRows = toMoveRows(motions)
   const rows = [
     ...toRows(comparison?.events ?? toTimeline(events).map((event) => ({ event }))),
+    ...toScriptRows(events),
     ...moveRows,
-  ].toSorted((a, b) => a.start - b.start)
+  ]
+    .map((row) => (row.kind === 'main' ? { ...row, parts: toParts(events, moveRows) } : row))
+    .toSorted((a, b) => a.start - b.start)
 
   let status: string | undefined
   if (!finished) {

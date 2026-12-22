@@ -51,6 +51,12 @@ export function list(names: string[], limit = 2) {
 export const formatTime = (ms: number) =>
   Math.round(ms) < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`
 
+/** In kilobytes, as DevTools counts them. */
+export const formatSize = (bytes: number) =>
+  bytes < 1_000_000
+    ? `${(bytes / 1000).toFixed(bytes < 10_000 ? 1 : 0)} kB`
+    : `${(bytes / 1_000_000).toFixed(1)} MB`
+
 /** A layout shift score, with enough digits to tell a small one from none. */
 export const formatScore = (score: number) => score.toFixed(score > 0 && score < 0.01 ? 4 : 2)
 

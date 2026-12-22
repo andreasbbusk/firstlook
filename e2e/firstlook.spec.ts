@@ -80,7 +80,7 @@ test('explains why the main content came late, and points it out', async ({ page
   await expect(answer).toContainText('“onboarding-step”')
 
   await page.getByRole('button', { name: 'LCP “Step 1' }).click()
-  await expect(answer).toContainText('In the DOM')
+  await expect(answer).toContainText(/Server\d+ ms\s*JavaScript\d+ ms/)
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
   await expect(still.locator('h1')).toHaveCSS('outline-style', 'solid')
 
@@ -88,6 +88,7 @@ test('explains why the main content came late, and points it out', async ({ page
   const report = await page.evaluate(() => navigator.clipboard.readText())
   expect(report).toContain('/onboarding')
   expect(report).toContain('`h1`')
+  expect(report).toMatch(/LCP is Server \d+ ms; JavaScript \d+ ms/)
   const published = await page.request.get(`http://localhost:${port}/report.md`)
   expect(await published.text()).toBe(report)
 })

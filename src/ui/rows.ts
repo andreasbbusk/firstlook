@@ -1,9 +1,13 @@
 import type { Compared, Effect } from './compare.ts'
+import type { PageEvent } from '../events.ts'
+import type { Part } from './lcp.ts'
 import type { Moves } from './moves.ts'
 import { describeMove, formatTime, list, nameThing, nameUrl, NOTHING_YET } from './words.ts'
 
+type ScriptFile = Extract<PageEvent, { kind: 'script' }>
+
 export type Row = {
-  kind: 'request' | 'shown' | 'shift' | 'first' | 'main' | 'motion'
+  kind: 'request' | 'script' | 'shown' | 'shift' | 'first' | 'main' | 'motion'
   start: number
   end: number
   /** What developers and DevTools call it. */
@@ -26,6 +30,10 @@ export type Row = {
   score?: number
   /** Only for motion: how it moved. */
   moves?: Moves
+  /** Only for LCP: what it waited for. */
+  parts?: Part[]
+  /** Only for scripts. */
+  files?: ScriptFile[]
   effect?: Effect
   normalStart?: number
 }
@@ -107,6 +115,40 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
   return rows
 }
 
+/** A page loads one script after another. Files that follow each other this quickly are one load. */
+const TOGETHER = 50
+
+/** A dev server sends hundreds of files, which would bury everything else. */
+export function toScriptRows(events: PageEvent[]): Row[] {
+  const groups: { end: number; files: ScriptFile[] }[] = []
+  for (const file of events) {
+    if (file.kind !== 'script') continue
+    const end = file.at + file.duration
+    const last = groups.at(-1)
+    if (last && file.at - last.end <= TOGETHER) {
+      last.files.push(file)
+      last.end = Math.max(last.end, end)
+    } else groups.push({ end, files: [file] })
+  }
+  return groups.map(({ end, files }) => {
+    const [{ at: start, url }] = files as [ScriptFile]
+    return {
+      kind: 'script',
+      term: 'Script',
+      start,
+      end,
+      label: files.length > 1 ? `${files.length} files` : toFileName(url),
+      outcome: formatTime(end - start),
+      detail: '',
+      ids: [],
+      files,
+    }
+  })
+}
+
+/** Without the folders, and without the version a dev server puts behind it. */
+export const toFileName = (url: string) => url.split('?')[0]!.split('/').at(-1) || url
+
 /** One line that needs no legend. */
 export const describeRow = ({ term, label, outcome }: Row) =>
   `${term} ${label}${outcome ? `, ${outcome}` : ''}`
@@ -140,6 +182,8 @@ export function findSame(rows: Row[], { term, label }: Row) {
     (row: Row) => row.term === term && row.label === label,
     (row: Row) => row.term === term && isAlike(row),
     (row: Row) => row.moves !== undefined && isAlike(row),
+    // A page has one of these, whatever it is about now.
+    (row: Row) => row.term === term && (row.kind === 'main' || row.kind === 'script'),
   ]
   return tests.map((test) => rows.findIndex(test)).find((index) => index >= 0) ?? -1
 }
