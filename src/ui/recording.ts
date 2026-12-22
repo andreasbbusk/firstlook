@@ -19,8 +19,6 @@ export type Recording = Film & {
   rows: Row[]
   events: PageEvent[]
   heldBack?: string
-  /** Whether the results are from the load with the request held back. */
-  isCompared: boolean
   /** When there was first anything to see. */
   firstAt: number
   span: number
@@ -96,7 +94,6 @@ function toRecording(source: Source): Recording {
     stills,
     motions,
     heldBack: holding ?? undefined,
-    isCompared: comparison !== undefined,
     firstAt: events.find(({ kind }) => kind === 'first')?.at ?? 0,
     ...toScale(rows),
   }

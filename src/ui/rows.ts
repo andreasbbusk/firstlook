@@ -124,26 +124,3 @@ export function toScale(rows: Row[]) {
   const step = [20, 50, 100, 200, 500, 1000, 2000, 5000].find((size) => last / size <= 8) ?? 10_000
   return { step, span: Math.ceil(last / step) * step }
 }
-
-/** Which line a request or a movement goes on, so those at the same time stay apart. */
-export function toLines(rows: Row[]) {
-  const lines = { request: [0, 0, 0], motion: [0, 0, 0, 0, 0] }
-  return rows.map(({ kind, start, end }) => {
-    if (kind !== 'request' && kind !== 'motion') return 0
-    const ends = lines[kind]
-    const free = ends.findIndex((busyUntil) => busyUntil <= start)
-    const line = free < 0 ? ends.indexOf(Math.min(...ends)) : free
-    ends[line] = end
-    return line
-  })
-}
-
-/** The last thing people could see happen at this moment, or -1. */
-export function findCurrent(rows: Row[], firstAt: number, time: number) {
-  let current = -1
-  rows.forEach((row, index) => {
-    const isBefore = row.kind !== 'request' && toSeen(row, firstAt) <= time
-    if (isBefore && row.start >= (rows[current]?.start ?? 0)) current = index
-  })
-  return current
-}

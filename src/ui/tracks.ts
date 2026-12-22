@@ -1,5 +1,6 @@
-import type { Filter } from './filter.ts'
+import { type Filter, FILTERS } from './filter.ts'
 import { KINDS } from './kinds.ts'
+import type { Row } from './rows.ts'
 
 /** The four things to look at, each with its question, colour and key. */
 export const TRACKS = [
@@ -33,4 +34,11 @@ export const TRACKS = [
   },
 ] as const satisfies { value: Filter; name: string; text: string; key: string; mark: string }[]
 
-export const ALL: Filter[] = TRACKS.map(({ value }) => value)
+/** The rows as the timeline shows them: per track, and in order of time within one. */
+export const toGroups = (rows: Row[], isWanted: (row: Row) => boolean) =>
+  TRACKS.map(({ value, name }) => ({
+    name,
+    indexes: rows.flatMap((row, index) =>
+      FILTERS[row.kind] === value && isWanted(row) ? [index] : [],
+    ),
+  })).filter(({ indexes }) => indexes.length)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { isWanted } from './filter.ts'
+import { toGroups } from './tracks.ts'
 import { useKeys } from './hotkeys.ts'
 import type { Recording } from './recording.ts'
 import { toMoment } from './rows.ts'
@@ -11,7 +12,7 @@ const REST = 500
 
 /** Moves through the load at a fraction of its real speed and ends on the live page. */
 export function usePlayback(
-  { rows, firstAt, heldBack }: Pick<Recording, 'rows' | 'firstAt' | 'heldBack'>,
+  { rows, firstAt }: Pick<Recording, 'rows' | 'firstAt'>,
   canPlay: boolean,
   end: number,
   pictures: Picture[],
@@ -42,13 +43,8 @@ export function usePlayback(
 
   const pause = () => useFirstlook.setState({ playing: false })
   const toggle = () => {
-    const { playing, time, part, selected } = useFirstlook.getState()
-    useFirstlook.setState({
-      playing: !playing,
-      time: time ?? 0,
-      // A picked row stays open while its own part plays.
-      selected: part ? selected : null,
-    })
+    const { playing, time } = useFirstlook.getState()
+    useFirstlook.setState({ playing: !playing, time: time ?? 0 })
   }
 
   /** To the picture before or after this one. After the last one comes the live page. */
@@ -65,13 +61,11 @@ export function usePlayback(
   /** To the row before or after the open one, out of those someone wants to see. */
   const stepRow = (direction: -1 | 1) => {
     const { selected, filters, focus, goTo } = useFirstlook.getState()
-    const wanted = rows.flatMap((row, index) => (isWanted(row, filters, focus) ? [index] : []))
-    const next =
-      selected === null
-        ? wanted.at(direction === 1 ? 0 : -1)
-        : direction === 1
-          ? wanted.find((index) => index > selected)
-          : wanted.findLast((index) => index < selected)
+    const wanted = toGroups(rows, (row) => isWanted(row, filters, focus)).flatMap(
+      ({ indexes }) => indexes,
+    )
+    const place = wanted.indexOf(selected ?? -1)
+    const next = place < 0 ? wanted.at(direction === 1 ? 0 : -1) : wanted[place + direction]
     if (next !== undefined) goTo(toMoment(rows[next]!, firstAt), next)
   }
 
@@ -86,21 +80,16 @@ export function usePlayback(
 
   /** One step back each time: from what was opened last to what was there first. */
   const goBack = () => {
-    const { time, focus, filters, view, isPicking, isOpen, goTo, look, show } =
-      useFirstlook.getState()
+    const { time, focus, filters, view, isPicking, goTo, look, show } = useFirstlook.getState()
     if (isPicking) look({ isPicking: false })
     else if (time !== null) goTo(null)
     else if (view !== 'overview') show('overview')
     else if (focus) look({ focus: null })
     else if (filters.length) look({ filters: [] })
-    else if (isOpen) look({ isOpen: false })
   }
 
   const isOff = useFirstlook((state) => !canPlay || state.view === 'pictures')
-  const hasRows = useFirstlook(
-    ({ view, isTall, isOpen, filters, focus }) =>
-      isTall || (view === 'overview' && isOpen && Boolean(filters.length || focus || heldBack)),
-  )
+  const hasRows = useFirstlook(({ view }) => view === 'overview')
   useKeys([
     { hotkey: 'Escape', callback: goBack },
     { hotkey: 'Space', callback: toggleOpen, isOff },
@@ -122,6 +111,5 @@ export function usePlayback(
     canPlay,
     pause,
     toggle,
-    step,
   }
 }

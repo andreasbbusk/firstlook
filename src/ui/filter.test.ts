@@ -1,6 +1,7 @@
 import { expect, test } from 'vite-plus/test'
-import { countRows, isWanted, toggleFilter } from './filter.ts'
+import { isWanted, toggleFilter } from './filter.ts'
 import type { Row } from './rows.ts'
+import { toGroups } from './tracks.ts'
 
 const row = (kind: Row['kind'], ids: number[] = []): Row => ({
   kind,
@@ -20,7 +21,13 @@ test('narrows down by track and by element, also when only its parent moved', ()
     row('motion', [2]),
     row('shift', [9]),
   ]
-  expect(countRows(rows, null)).toEqual({ network: 1, paint: 2, animation: 1, shift: 1 })
+  // The timeline keeps the tracks apart, whatever came first.
+  expect(toGroups([...rows].reverse(), () => true).map(({ indexes }) => indexes)).toEqual([
+    [4],
+    [2, 3],
+    [1],
+    [0],
+  ])
   const focus = { ids: [2, 1], name: 'A' }
   expect(rows.map((one) => isWanted(one, [], focus))).toEqual([false, false, true, true, false])
   expect(isWanted(rows[2]!, ['animation'], focus)).toBe(false)

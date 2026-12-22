@@ -6,10 +6,10 @@ import { StillFrame } from './still-frame.tsx'
 import { SCREEN } from './stills.ts'
 import { DELAY, useFirstlook } from './store.ts'
 
-type StageProps = { recording: Recording; time: number | null; ids?: number[]; isAlone: boolean }
+type StageProps = { recording: Recording; time: number | null; ids?: number[] }
 
 /** The page at the chosen moment. The live page stays underneath, so it can still be used. */
-export function Stage({ recording, time, ids, isAlone }: StageProps) {
+export function Stage({ recording, time, ids }: StageProps) {
   const load = useFirstlook((state) => state.load)
   const rate = useFirstlook((state) => state.rate)
   const isFull = useFirstlook((state) => state.view === 'page')
@@ -38,7 +38,7 @@ export function Stage({ recording, time, ids, isAlone }: StageProps) {
   return (
     <div
       ref={area}
-      className={`relative z-10 min-h-0 ${isFull ? 'flex-1' : `aspect-8/5 md:h-full md:shrink-0 ${isAlone ? 'mx-auto grid place-content-center max-md:w-full md:max-w-full' : 'md:max-w-[calc(100%-24rem)]'}`}`}
+      className={`relative z-10 min-h-0 ${isFull ? 'flex-1' : `aspect-8/5 md:h-full md:shrink-0 md:max-w-[calc(100%-24rem)]`}`}
     >
       <div
         className={`overflow-hidden bg-white ${isFull ? '' : 'rounded-lg'}`}

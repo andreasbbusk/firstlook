@@ -79,18 +79,13 @@ export type State = {
   focus: Focus | null
   /** The next click on the page picks an element. */
   isPicking: boolean
-  /** The findings lie next to the page. Closed, the page has the room. */
-  isOpen: boolean
-  /** The timeline has a line for everything. */
-  isTall: boolean
   playing: boolean
   /** Plays only this part, over and over. */
   part: { from: number; to: number } | null
 }
 
 type Actions = {
-  look: (change: Partial<Pick<State, 'filters' | 'focus' | 'isPicking' | 'isOpen'>>) => void
-  toggleTall: () => void
+  look: (change: Partial<Pick<State, 'filters' | 'focus' | 'isPicking'>>) => void
   show: (view: View) => void
   reload: () => void
   open: (path: string) => void
@@ -204,18 +199,10 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     filters: [],
     focus: null,
     isPicking: false,
-    isOpen: false,
-    isTall: false,
     playing: false,
     part: null,
 
     look: (change) => set({ ...change, selected: null, playing: false, part: null }),
-    toggleTall: () => {
-      const { isTall, finished, view, holding } = get()
-      set({ isTall: !isTall })
-      // As when the view changes: the page gets another size, which ends its recording.
-      if (!finished && view === 'page') startLoad({ holding })
-    },
     show: (view) => {
       const { view: before, finished, holding } = get()
       if (view === before) return
@@ -232,14 +219,13 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       const isAllowed = others.length < get().allowed.length
       startLoad({ allowed: isAllowed ? others : [...others, address] })
     },
-    goTo: (time, selected = null) =>
+    // Moving through the load keeps the open row, or the panel would change under the hand.
+    goTo: (time, selected = time === null ? null : get().selected) =>
       set({
         time,
         selected,
         playing: false,
         part: null,
-        // What someone picks in the timeline is explained in the findings.
-        ...(selected !== null && { isOpen: true }),
       }),
     playPart: (from, to) => set({ time: from, playing: true, part: { from, to } }),
 

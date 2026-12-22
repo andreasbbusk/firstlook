@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 import type { PageEvent } from '../events.ts'
-import { type Row, toLines, toRows, toScale } from './rows.ts'
+import { toRows, toScale } from './rows.ts'
 
 const shown = (at: number, text: string): { event: PageEvent } => ({
   event: { kind: 'shown', at, isFromHtml: false, thing: { id: 0, tag: 'p', selector: 'p', text } },
@@ -24,11 +24,4 @@ test('says when a request failed', () => {
 test('rounds the time span up to a full step', () => {
   expect(toScale(toRows([shown(903, 'A')]))).toEqual({ step: 200, span: 1000 })
   expect(toScale([])).toEqual({ step: 20, span: 100 })
-})
-
-test('keeps requests at the same time apart', () => {
-  const request = (start: number, end: number) => ({ kind: 'request', start, end }) as Row
-  expect(toLines([request(0, 50), request(10, 90), request(60, 70), request(65, 99)])).toEqual([
-    0, 1, 0, 2,
-  ])
 })
