@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { inkButton } from './buttons.ts'
 import { Filmstrip } from './filmstrip.tsx'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
@@ -33,12 +34,7 @@ export function Timeline({ recording, time, onPeek }: TimelineProps) {
   return (
     <section aria-label="What happened" className="flex min-h-0 flex-col bg-panel px-5 pt-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3">
-        <button
-          type="button"
-          disabled={!canPlay}
-          className="w-20 rounded-md bg-ink py-1.5 font-medium text-panel hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-request disabled:opacity-40"
-          onClick={toggle}
-        >
+        <button type="button" disabled={!canPlay} className={`${inkButton} w-20`} onClick={toggle}>
           {isPlaying ? 'Pause' : 'Play'}
         </button>
         <select

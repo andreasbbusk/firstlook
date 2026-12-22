@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { inkButton } from './buttons.ts'
 import { CopyButton } from './copy-button.tsx'
 import { Popover } from './popover.tsx'
 import { parseStorage, READ_STORAGE } from './storage.ts'
@@ -68,7 +69,7 @@ export function Visitor() {
         <button
           type="button"
           disabled={!parsed}
-          className="mt-3 rounded-md bg-ink px-3.5 py-1.5 font-medium text-panel hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-request disabled:opacity-40"
+          className={`${inkButton} mt-3`}
           onClick={() => {
             visitAs('me', parsed)
             setPasted('')

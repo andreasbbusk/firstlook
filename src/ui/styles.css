@@ -12,6 +12,7 @@
   --color-shown: #0a6549;
   --color-shift: #b3270f;
   --color-visible: #7a2391;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* The playhead is drawn over the whole timeline, so the slider itself stays out of sight. */
@@ -27,4 +28,32 @@
   width: 1px;
   border: 0;
   opacity: 0;
+}
+
+/* A panel grows out of the button above it, and leaves faster than it came. */
+.popover {
+  opacity: 0;
+  transform: scale(0.97);
+  transform-origin: top right;
+  transition:
+    opacity 100ms ease,
+    transform 100ms ease,
+    display 100ms allow-discrete,
+    overlay 100ms allow-discrete;
+}
+.popover:popover-open {
+  opacity: 1;
+  transform: none;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .popover {
+    transform: none;
+  }
 }

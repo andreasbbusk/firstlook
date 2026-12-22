@@ -1,3 +1,4 @@
+import { requestButton } from './buttons.ts'
 import { explain } from './explain.ts'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
@@ -78,11 +79,7 @@ function Moment({ recording, row }: { recording: Recording; row: Row }) {
 function HoldBack({ url }: { url: string }) {
   const delay = useFirstlook((state) => state.delay)
   return (
-    <button
-      type="button"
-      className="mt-4 rounded-md bg-request px-3.5 py-1.5 text-left font-medium wrap-anywhere text-white hover:bg-request/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-request"
-      onClick={() => delay(url)}
-    >
+    <button type="button" className={`${requestButton} mt-4`} onClick={() => delay(url)}>
       Hold {nameUrl(url)} back for {formatTime(DELAY)}
     </button>
   )
