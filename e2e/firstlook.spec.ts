@@ -186,6 +186,24 @@ test('shows every picture and opens one, then steps to the next', async ({ page 
   await expect(still.locator('body')).toContainText('Late banner')
 })
 
+test('leaves alone what is not meant for it', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
+  const address = page.getByLabel('Page to look at')
+  await address.fill('localhost:1/account')
+  await address.press('Enter')
+  expect(await address.evaluate((input: HTMLInputElement) => input.validationMessage)).toContain(
+    `localhost:${targetPort}`,
+  )
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled()
+  // In a field 3 is a number, and with Alt an arrow belongs to the browser.
+  await address.press('3')
+  await address.blur()
+  await page.keyboard.press('Alt+ArrowLeft')
+  await expect(page.getByRole('radio', { name: 'Overview' })).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Back to live' })).toBeHidden()
+})
+
 test('records the same page again when the browser reloads', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/onboarding')

@@ -1,7 +1,8 @@
 import { Images, Maximize, PanelsTopLeft } from 'lucide-react'
-import { useEffect } from 'react'
+import { memo } from 'react'
+import { useKeys } from './keyboard.ts'
 import { Segments } from './segments.tsx'
-import { useFirstlook } from './store.ts'
+import { usePick } from './store.ts'
 import { tip } from './tooltip.tsx'
 
 const VIEWS = [
@@ -22,19 +23,13 @@ const VIEWS = [
   },
 ] as const
 
-export function Views() {
-  const { view, show } = useFirstlook()
+export const Views = memo(function Views() {
+  const { view, show } = usePick('view', 'show')
 
-  useEffect(() => {
-    const listen = (event: KeyboardEvent) => {
-      const { target, key } = event
-      if (event.metaKey || event.ctrlKey || event.altKey || isTyping(target)) return
-      const next = VIEWS.find((one) => one.key === key)
-      if (next) show(next.value)
-    }
-    window.addEventListener('keydown', listen)
-    return () => window.removeEventListener('keydown', listen)
-  }, [show])
+  useKeys(({ key }) => {
+    const next = VIEWS.find((one) => one.key === key)
+    if (next) show(next.value)
+  })
 
   return (
     <Segments
@@ -54,8 +49,4 @@ export function Views() {
       }))}
     />
   )
-}
-
-export const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  target.matches('textarea, input:not([type="range"], [type="radio"])')
+})

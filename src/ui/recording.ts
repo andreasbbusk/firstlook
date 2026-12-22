@@ -1,9 +1,8 @@
 import { useMemo } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 import type { Film, PageEvent } from '../events.ts'
 import { compare, toTimeline } from './compare.ts'
 import { type Row, toRows, toScale } from './rows.ts'
-import { DELAY, type State, useFirstlook } from './store.ts'
+import { DELAY, type State, usePick } from './store.ts'
 import { nameUrl } from './words.ts'
 import { describeDelay, describeMissed, describeNormal, describeStatus } from './verdict.ts'
 
@@ -27,54 +26,40 @@ export type Recording = Film & {
   step: number
 }
 
-type Source = Pick<
-  State,
-  | 'app'
-  | 'asked'
-  | 'path'
-  | 'normal'
-  | 'delayed'
-  | 'holding'
-  | 'finished'
-  | 'isWarmUp'
-  | 'missed'
-  | 'status'
->
+/** What a recording is made of. */
+const SOURCE = [
+  'app',
+  'asked',
+  'path',
+  'status',
+  'normal',
+  'delayed',
+  'holding',
+  'finished',
+  'isWarmUp',
+  'missed',
+] as const
+
+type Source = Pick<State, (typeof SOURCE)[number]>
 
 export function useRecording(): Recording {
-  // Playback changes the time on every frame, and none of this depends on it.
-  const source = useFirstlook(
-    useShallow(
-      ({
-        app,
-        asked,
-        path,
-        normal,
-        delayed,
-        holding,
-        finished,
-        isWarmUp,
-        missed,
-        status,
-      }): Source => ({
-        app,
-        asked,
-        path,
-        normal,
-        delayed,
-        holding,
-        finished,
-        isWarmUp,
-        missed,
-        status,
-      }),
-    ),
-  )
+  const source = usePick(...SOURCE)
   return useMemo(() => toRecording(source), [source])
 }
 
 function toRecording(source: Source): Recording {
-  const { app, asked, path, normal, delayed, holding, finished, isWarmUp, missed } = source
+  const {
+    app,
+    asked,
+    path,
+    normal,
+    delayed,
+    holding,
+    finished,
+    isWarmUp,
+    missed,
+    status: answered,
+  } = source
   const { events, stills, motions } = delayed ?? normal
   const comparison =
     delayed && holding ? compare(normal.events, delayed.events, holding, DELAY) : undefined
@@ -88,7 +73,7 @@ function toRecording(source: Source): Recording {
   const isEmpty = !events.length
   let answer = [
     ...describeRedirect(asked, path),
-    ...describeStatus(source.status, path),
+    ...describeStatus(answered, path),
     ...describeNormal(events),
   ]
   if (isEmpty) answer = describeMissed(missed, app)

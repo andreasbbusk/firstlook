@@ -1,5 +1,5 @@
 import { Download, Share as ShareIcon } from 'lucide-react'
-import { useEffect } from 'react'
+import { memo, useEffect } from 'react'
 import { CopyButton } from './copy-button.tsx'
 import { inkButton, quietButton } from './buttons.ts'
 import { Popover } from './popover.tsx'
@@ -9,7 +9,7 @@ import { useFirstlook } from './store.ts'
 import { toJson, toMarkdown } from './report.ts'
 
 /** The same findings for a person, a program or an agent. None of them needs firstlook itself. */
-export function Share({ recording }: { recording: Recording }) {
+export const Share = memo(function Share({ recording }: { recording: Recording }) {
   const { finished, status } = recording
   const load = useFirstlook((state) => state.load)
   const markdown = finished ? toMarkdown(recording) : ''
@@ -59,4 +59,4 @@ export function Share({ recording }: { recording: Recording }) {
       </p>
     </Popover>
   )
-}
+})

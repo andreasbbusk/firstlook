@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 import type {
   BrowserStorage,
   Film,
@@ -252,3 +253,12 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     },
   }
 })
+
+/** Only these parts of the store. During playback the rest changes on every frame. */
+export const usePick = <Key extends keyof (State & Actions)>(...keys: Key[]) =>
+  useFirstlook(
+    useShallow(
+      (state) =>
+        Object.fromEntries(keys.map((key) => [key, state[key]])) as Pick<typeof state, Key>,
+    ),
+  )

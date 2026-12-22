@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useKeys } from './keyboard.ts'
 import type { Picture } from './stills.ts'
 import { useFirstlook } from './store.ts'
-import { isTyping } from './views.tsx'
 
 /** Moves through the load at a fraction of its real speed and ends on the live page. */
 export function usePlayback(canPlay: boolean, end: number, pictures: Picture[]) {
@@ -47,29 +47,23 @@ export function usePlayback(canPlay: boolean, end: number, pictures: Picture[]) 
     goTo(next?.at ?? null)
   }
 
-  useEffect(() => {
-    if (!canPlay) return
-    const listen = (event: KeyboardEvent) => {
-      const { target, key } = event
-      const { view, time, goTo, show } = useFirstlook.getState()
-      if (document.querySelector(':popover-open') || isTyping(target)) return
-      const isControl = target instanceof HTMLElement && target.matches('button, a, summary')
-      const hasArrows = target instanceof HTMLInputElement
-      if (key === 'Escape') {
-        setIsPlaying(false)
-        if (time === null) show('overview')
-        else goTo(null)
-      } else if (view === 'pictures') {
-        return
-      } else if (key === ' ' && !isControl) {
-        event.preventDefault()
-        toggle()
-      } else if ((key === 'ArrowLeft' || key === 'ArrowRight') && !hasArrows) {
-        step(key === 'ArrowLeft' ? -1 : 1)
-      }
+  useKeys((event) => {
+    const { target, key } = event
+    const { view, time, goTo, show } = useFirstlook.getState()
+    const isControl = target instanceof HTMLElement && target.matches('button, a, summary')
+    const hasArrows = target instanceof HTMLInputElement
+    if (key === 'Escape') {
+      setIsPlaying(false)
+      if (time === null) show('overview')
+      else goTo(null)
+    } else if (!canPlay || view === 'pictures') {
+      return
+    } else if (key === ' ' && !isControl) {
+      event.preventDefault()
+      toggle()
+    } else if ((key === 'ArrowLeft' || key === 'ArrowRight') && !hasArrows) {
+      step(key === 'ArrowLeft' ? -1 : 1)
     }
-    window.addEventListener('keydown', listen)
-    return () => window.removeEventListener('keydown', listen)
   })
 
   return {

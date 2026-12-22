@@ -1,22 +1,13 @@
-import { Pause, Play, SkipBack, SkipForward } from 'lucide-react'
-import { type ReactNode, useMemo } from 'react'
-import { iconButton, quietButton, signalButton } from './buttons.ts'
+import { memo, useMemo } from 'react'
+import { Controls } from './controls.tsx'
 import { Filmstrip } from './filmstrip.tsx'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
 import { describeRow, findCurrent, toLines } from './rows.ts'
-import { Segments } from './segments.tsx'
 import { toPictures } from './stills.ts'
-import { useFirstlook } from './store.ts'
-import { tip } from './tooltip.tsx'
+import { usePick } from './store.ts'
 import { usePlayback } from './use-playback.ts'
 import { formatTime } from './words.ts'
-
-const SPEEDS = [
-  { value: 1, label: 'Real time', name: 'Real time', hint: tip('As fast as it really was') },
-  { value: 0.25, label: 'Slow', name: 'Slow', hint: tip('4 times slower') },
-  { value: 0.1, label: 'Very slow', name: 'Very slow', hint: tip('10 times slower') },
-]
 
 /** The frames of a load that is still being recorded. */
 const NOT_YET = { stills: [], motions: [], firstAt: 0 }
@@ -30,7 +21,7 @@ type PlayerProps = {
 /** Plays the load like a video, with the page itself as the time axis. */
 export function Player({ recording, time }: PlayerProps) {
   const { rows, span, finished, heldBack, isCompared, isEmpty, firstAt } = recording
-  const { view, normal, goTo } = useFirstlook()
+  const { view, normal, goTo } = usePick('view', 'normal', 'goTo')
   const end = Math.max(0, ...rows.map((row) => row.end))
   const pictures = useMemo(() => toPictures(recording), [recording])
   const canPlay = finished && !isEmpty
@@ -116,7 +107,7 @@ export function Player({ recording, time }: PlayerProps) {
 }
 
 /** What people could see on the first line, and the requests below it. */
-function Marks({ recording: { rows, span } }: { recording: Recording }) {
+const Marks = memo(function Marks({ recording: { rows, span } }: { recording: Recording }) {
   const lines = toLines(rows)
   // Always as high as three lines of requests, or the page above would change size with each load.
   return (
@@ -138,9 +129,9 @@ function Marks({ recording: { rows, span } }: { recording: Recording }) {
       })}
     </div>
   )
-}
+})
 
-function Ticks({ span, step }: { span: number; step: number }) {
+const Ticks = memo(function Ticks({ span, step }: { span: number; step: number }) {
   return (
     <div aria-hidden className="relative mt-1.5 h-4 text-xs text-quiet">
       {Array.from({ length: Math.round(span / step) }, (_, index) => (
@@ -154,76 +145,4 @@ function Ticks({ span, step }: { span: number; step: number }) {
       ))}
     </div>
   )
-}
-
-type ControlsProps = {
-  playback: ReturnType<typeof usePlayback>
-  status?: string
-  children: ReactNode
-}
-
-function Controls({ playback, status, children }: ControlsProps) {
-  const { isPlaying, speed, setSpeed, canPlay, toggle, step, pause } = playback
-  const { time, goTo } = useFirstlook()
-  const PlayIcon = isPlaying ? Pause : Play
-  return (
-    <div className="flex items-center gap-1 pt-2.5 pb-8">
-      <button
-        type="button"
-        aria-label="Previous picture"
-        {...tip('Previous picture', { label: '←', shortcut: 'ArrowLeft' })}
-        disabled={!canPlay}
-        className={`${iconButton} max-sm:hidden`}
-        onClick={() => step(-1)}
-      >
-        <SkipBack aria-hidden className="size-3.5 fill-current" />
-      </button>
-      <button
-        type="button"
-        disabled={!canPlay}
-        className={`${signalButton} w-22 justify-center`}
-        {...tip(isPlaying ? 'Stop here' : 'Watch the page load', {
-          label: 'Space',
-          shortcut: 'Space',
-        })}
-        onClick={toggle}
-      >
-        <PlayIcon aria-hidden className="size-3.5 fill-current" />
-        {isPlaying ? 'Pause' : 'Play'}
-      </button>
-      <button
-        type="button"
-        aria-label="Next picture"
-        {...tip('Next picture', { label: '→', shortcut: 'ArrowRight' })}
-        disabled={!canPlay || time === null}
-        className={`${iconButton} max-sm:hidden`}
-        onClick={() => step(1)}
-      >
-        <SkipForward aria-hidden className="size-3.5 fill-current" />
-      </button>
-      {time !== null && (
-        <button
-          type="button"
-          className={`${quietButton} appear mx-2 whitespace-nowrap max-sm:hidden`}
-          {...tip('Use the page again', { label: 'Esc', shortcut: 'Escape' })}
-          onClick={() => {
-            pause()
-            goTo(null)
-          }}
-        >
-          Back to live
-        </button>
-      )}
-      {status && (
-        <p role="status" className="appear mx-2 flex min-w-0 items-center gap-2">
-          <span aria-hidden className="recording size-2 shrink-0 rounded-full bg-shift" />
-          <span className="truncate">{status}</span>
-        </p>
-      )}
-      {children}
-      <div className="ml-auto pl-2">
-        <Segments label="Playback speed" value={speed} options={SPEEDS} onChange={setSpeed} />
-      </div>
-    </div>
-  )
-}
+})
