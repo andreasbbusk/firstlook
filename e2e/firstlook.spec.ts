@@ -41,12 +41,14 @@ test('shows what the page did, in order', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   const log = page.getByRole('region', { name: 'What happened' })
   await expect(log).toContainText('Late banner')
-  await expect(log).toContainText('moved')
+  await expect(log).toContainText('“Save” moved down 18 px')
 
   await expect(log).not.toContainText('getElementById')
 
   const text = await log.innerText()
-  const order = ['Loading user', 'Ada', 'First', 'Late banner'].map((part) => text.indexOf(part))
+  const order = ['The whole page', '“Ada”', '“First”', '“Late banner”'].map((part) =>
+    text.indexOf(part),
+  )
   expect(order).not.toContain(-1)
   expect(order).toEqual(order.toSorted((a, b) => a - b))
 })

@@ -8,12 +8,13 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 
 - `src/server` runs in Node. `localhost` serves the interface; each `<name>.localhost` proxies its own copy of the app and adds the recorder to its pages.
 - `src/recorder` runs inside the user's app, before anything else on the page.
-- `src/ui` is the React interface. It receives events with `postMessage` and keeps them in one Zustand store. Views derive what they show from those events; `cascade-rows.ts` holds that logic, `cascade.tsx` only draws.
+- `src/ui` is the React interface. It receives events with `postMessage` and keeps them in one Zustand store. Views derive what they show from those events; `cascade-rows.ts` holds that logic, `cascade.tsx` only draws. `words.ts` names elements, moves and times.
 
 ## Rules
 
 - Never depend on the user's framework. Everything must work from HTML, requests and DOM changes.
 - Keep the recorder free of dependencies and of layout reads such as `getBoundingClientRect`: it must not change what it measures.
+- Write for someone who does not know the code: name elements by the words on them. Selectors belong in tooltips.
 - Copies must not change data in the user's app.
 - Listen on loopback only, and send recordings only to the interface's own origin.
 - Only trust a copy that is on screen. In Chromium, an off-screen copy reported no layout shifts and times 34-97 ms late (measured in three runs, 2026-12-22). Measure copies in view, one at a time.

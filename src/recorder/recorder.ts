@@ -1,6 +1,8 @@
-import type { PageEvent, RecorderMessage } from '../events.ts'
+import type { PageEvent, RecorderMessage, Thing } from '../events.ts'
 
-type LayoutShift = PerformanceEntry & { value: number; sources: { node: Node | null }[] }
+type LayoutShift = PerformanceEntry & {
+  sources: { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[]
+}
 
 const uiOrigin = document.currentScript?.dataset.ui
 const IGNORED = 'script,style,template,link,meta,noscript,title'
@@ -24,11 +26,11 @@ if (uiOrigin && window.parent !== window) {
     sendEvents(
       [...added].flatMap((node): PageEvent[] => {
         const element = node instanceof Element ? node : node.parentElement
-        const text = readText(node)
         if (!element || !document.body?.contains(element) || element.closest(IGNORED)) return []
-        if (!(node instanceof Element) && (node.nodeType !== Node.TEXT_NODE || !text)) return []
+        if (!(node instanceof Element) && (node.nodeType !== Node.TEXT_NODE || !readText(node)))
+          return []
         if (hasAddedAncestor(node, added)) return []
-        return [{ kind: 'shown', at, target: describe(element), text }]
+        return [{ kind: 'shown', at, thing: describe(element, node) }]
       }),
     )
   }).observe(document, { subtree: true, childList: true, characterData: true })
@@ -53,10 +55,14 @@ if (uiOrigin && window.parent !== window) {
       (list.getEntries() as LayoutShift[]).map((entry) => ({
         kind: 'shift',
         at: entry.startTime,
-        score: entry.value,
-        targets: entry.sources.flatMap(({ node }) => {
+        moved: entry.sources.flatMap(({ node, previousRect, currentRect }) => {
           const element = node instanceof Element ? node : node?.parentElement
-          return element ? [describe(element)] : []
+          if (!element) return []
+          // Only the visible part is measured, so entering or leaving the view has no distance.
+          const isMeasured = previousRect.width && currentRect.width
+          const x = isMeasured ? Math.round(currentRect.x - previousRect.x) : 0
+          const y = isMeasured ? Math.round(currentRect.y - previousRect.y) : 0
+          return [{ ...describe(element), x, y }]
         }),
       })),
     )
@@ -84,8 +90,16 @@ function readText(node: Node) {
   return result.trim().slice(0, TEXT_LIMIT)
 }
 
-function describe(element: Element) {
-  if (element.id) return `#${element.id}`
+function describe(element: Element, node: Node = element): Thing {
   const [firstClass] = element.classList
-  return firstClass ? `${element.localName}.${firstClass}` : element.localName
+  const label = ['aria-label', 'alt', 'placeholder', 'title']
+    .map((name) => element.getAttribute(name))
+    .find(Boolean)
+  return {
+    tag: element.localName,
+    selector: element.id
+      ? `#${element.id}`
+      : element.localName + (firstClass ? `.${firstClass}` : ''),
+    text: readText(node) || (label ?? ''),
+  }
 }

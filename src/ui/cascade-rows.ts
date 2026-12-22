@@ -1,54 +1,48 @@
 import type { PageEvent } from '../events.ts'
+import { describeMove, formatTime, list, nameThing } from './words.ts'
 
 export type Row = {
   kind: PageEvent['kind']
   start: number
   end: number
   label: string
+  /** Where a developer finds it in the page. */
+  detail: string
 }
 
 /** One row per thing that happened. Elements that appeared in the same instant share a row. */
 export function toRows(events: PageEvent[]): Row[] {
   const rows: Row[] = []
-  const shownAt = new Map<number, string[]>()
+  const groups = new Map<number, { row: Row; names: string[]; selectors: string[] }>()
 
   for (const event of events) {
+    const base = { start: event.at, end: event.at }
     if (event.kind === 'request') {
       const outcome = event.status >= 400 ? `failed with ${event.status} after` : 'took'
       rows.push({
+        ...base,
         kind: 'request',
-        start: event.at,
         end: event.at + event.duration,
-        label: `${event.url} ${outcome} ${Math.round(event.duration)} ms`,
+        label: `${event.url} ${outcome} ${formatTime(event.duration)}`,
+        detail: event.url,
       })
     } else if (event.kind === 'shift') {
-      const moved = [...new Set(event.targets)].join(', ')
-      rows.push({
-        kind: 'shift',
-        start: event.at,
-        end: event.at,
-        label: `${moved || 'Layout'} moved`,
-      })
+      const detail = event.moved.map(({ selector }) => selector).join(', ')
+      rows.push({ ...base, kind: 'shift', label: describeMove(event), detail })
     } else {
-      const name = event.text || event.target
-      const names = shownAt.get(event.at)
-      if (names) names.push(name)
-      else {
-        const list = [name]
-        shownAt.set(event.at, list)
-        rows.push({ kind: 'shown', start: event.at, end: event.at, label: '' })
+      let group = groups.get(event.at)
+      if (!group) {
+        group = { row: { ...base, kind: 'shown', label: '', detail: '' }, names: [], selectors: [] }
+        groups.set(event.at, group)
+        rows.push(group.row)
       }
+      group.names.push(nameThing(event.thing))
+      group.selectors.push(event.thing.selector)
+      group.row.label = list(group.names)
+      group.row.detail = group.selectors.join(', ')
     }
   }
-
-  return rows.map((row) =>
-    row.kind === 'shown' ? { ...row, label: summarise(shownAt.get(row.start) ?? []) } : row,
-  )
-}
-
-function summarise(names: string[]) {
-  const rest = names.length - 2
-  return names.slice(0, 2).join(', ') + (rest > 0 ? ` and ${rest} more` : '')
+  return rows
 }
 
 /** A round time span that fits every row, with the gap between its gridlines. */

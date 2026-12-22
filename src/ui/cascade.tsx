@@ -1,5 +1,6 @@
 import { type Row, toLabelSide, toRows, toScale } from './cascade-rows.ts'
 import { useRecording } from './store.ts'
+import { formatTime } from './words.ts'
 
 const KINDS = {
   request: { name: 'Request', text: 'text-request', mark: 'h-2 min-w-1 rounded-xs bg-request' },
@@ -42,7 +43,7 @@ export function Cascade() {
                   className="absolute inset-y-0 border-l border-line pl-1.5 text-xs text-quiet tabular-nums"
                   style={{ left: percent(time) }}
                 >
-                  {time} ms
+                  {formatTime(time)}
                 </div>
               ))}
             </div>
@@ -67,9 +68,9 @@ type CascadeRowProps = {
 function CascadeRow({ row, percent, side }: CascadeRowProps) {
   const { name, text, mark } = KINDS[row.kind]
   const label = (
-    <span className={`max-w-[48vw] truncate bg-panel px-1.5 ${text}`} title={row.label}>
+    <span className={`max-w-[48vw] truncate bg-panel px-1.5 ${text}`} title={row.detail}>
       <span className="sr-only">
-        {Math.round(row.start)} ms, {name}:{' '}
+        {formatTime(row.start)}, {name}:{' '}
       </span>
       {row.label}
     </span>
