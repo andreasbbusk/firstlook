@@ -1,18 +1,28 @@
 @import 'tailwindcss';
 
-/* A neutral grey surround, as in photo editors, so the page is judged on its own colours. */
+/* A neutral field around the page and one white sheet for the facts, so the page and the coloured rows
+   get the attention. `signal` is the only bright colour: Play, and what is picked. */
 @theme {
   --font-sans: 'Schibsted Grotesk Variable', sans-serif;
-  --color-surround: #c4c8c6;
-  --color-panel: #e7e9e7;
-  --color-line: #b3b8b5;
-  --color-ink: #19211e;
-  --color-quiet: #4d5753;
-  --color-request: #1c4ed0;
-  --color-shown: #0a6549;
-  --color-shift: #b3270f;
-  --color-visible: #7a2391;
+  --color-field: #f1efea;
+  --color-signal: #ffcf3f;
+  --color-sheet: #ffffff;
+  --color-line: #e4e1d8;
+  --color-ink: #17150f;
+  --color-quiet: #655f50;
+  --color-request: #2346e0;
+  --color-shown: #08704a;
+  --color-shift: #c9280d;
+  --color-visible: #8424b0;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-request);
+    outline-offset: 2px;
+  }
 }
 
 /* The playhead is drawn over the whole timeline, so the slider itself stays out of sight. */
@@ -32,28 +42,60 @@
 
 /* A panel grows out of the button above it, and leaves faster than it came. */
 .popover {
+  top: 3.5rem;
+  right: 1rem;
   opacity: 0;
-  transform: scale(0.97);
+  transform: scale(0.96);
   transform-origin: top right;
   transition:
-    opacity 100ms ease,
-    transform 100ms ease,
-    display 100ms allow-discrete,
-    overlay 100ms allow-discrete;
+    opacity 120ms ease,
+    transform 120ms ease,
+    display 120ms allow-discrete,
+    overlay 120ms allow-discrete;
+
+  /* The button that opens a popover is its anchor. */
+  @supports (position-area: bottom) {
+    inset: auto;
+    position-area: bottom span-left;
+  }
 }
 .popover:popover-open {
   opacity: 1;
   transform: none;
-  transition-duration: 160ms;
+  transition-duration: 200ms;
   transition-timing-function: var(--ease-out);
 
   @starting-style {
     opacity: 0;
-    transform: scale(0.97);
+    transform: scale(0.96);
   }
 }
+
+/* As in a browser: quick at first, then slower, because nobody knows when a page is done. */
+.progress {
+  transform: scaleX(0.9);
+  transform-origin: left;
+  transition:
+    transform 4s cubic-bezier(0.1, 0.7, 0.2, 1),
+    opacity 200ms ease 150ms;
+
+  @starting-style {
+    transform: scaleX(0);
+  }
+}
+.progress[data-done] {
+  opacity: 0;
+  transform: none;
+  transition-duration: 200ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .popover {
+  .popover,
+  .popover:popover-open {
     transform: none;
+
+    @starting-style {
+      transform: none;
+    }
   }
 }

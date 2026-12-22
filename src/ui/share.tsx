@@ -1,6 +1,7 @@
+import { Download, Share as ShareIcon } from 'lucide-react'
 import { useEffect } from 'react'
 import { CopyButton } from './copy-button.tsx'
-import { quietButton } from './buttons.ts'
+import { inkButton, quietButton } from './buttons.ts'
 import { Popover } from './popover.tsx'
 import { publishReport, serverOrigin } from './recorder-link.ts'
 import type { Recording } from './recording.ts'
@@ -20,27 +21,38 @@ export function Share({ recording }: { recording: Recording }) {
   }, [markdown, json, load])
 
   return (
-    <Popover label="Share" title="Take the findings with you" disabled={!finished}>
+    <Popover
+      label={
+        <>
+          <ShareIcon aria-hidden className="size-3.5" />
+          <span className="max-sm:sr-only">Share</span>
+        </>
+      }
+      title="Take the findings with you"
+      className={quietButton}
+      disabled={!finished}
+    >
       <pre
         tabIndex={0}
         aria-label="The findings as text"
-        className="mt-3 max-h-64 overflow-auto rounded-md bg-white/60 p-3 font-sans text-xs whitespace-pre-wrap focus-visible:outline-2 focus-visible:outline-request"
+        className="mt-4 max-h-64 overflow-auto rounded-xl bg-ink/5 p-4 font-sans text-xs whitespace-pre-wrap"
       >
         {markdown}
       </pre>
-      <div className="mt-3 flex gap-2">
-        <CopyButton text={markdown} label="Copy text" />
+      <div className="mt-4 flex flex-wrap gap-2">
+        <CopyButton text={markdown} label="Copy text" className={inkButton} />
         <a href={`${serverOrigin}/report.json`} download="firstlook.json" className={quietButton}>
+          <Download aria-hidden className="size-4" />
           Download JSON
         </a>
       </div>
-      <p className="mt-4 border-t border-line pt-3">
+      <p className="mt-5 text-quiet">
         While firstlook runs, scripts and coding agents on this computer can read the latest
         findings at{' '}
         <a
           href={address}
           target="_blank"
-          className="font-medium underline underline-offset-4 wrap-anywhere"
+          className="font-medium text-ink underline underline-offset-4 wrap-anywhere"
         >
           {address}
         </a>

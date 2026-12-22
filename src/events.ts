@@ -37,9 +37,12 @@ export type PageEvent =
 /** What the page looked like from this moment on. */
 export type Still = { at: number; html: string }
 
-/** From a copy to the interface. `cookies` is how many the visit started with. */
+/**
+ * From a copy to the interface. `app` is the address of the user's own server, and `cookies` is how
+ * many the visit started with.
+ */
 export type RecorderMessage =
-  | { source: 'firstlook'; type: 'start'; path: string; cookies: number }
+  | { source: 'firstlook'; type: 'start'; app: string; path: string; cookies: number }
   | { source: 'firstlook'; type: 'events'; events: PageEvent[] }
   | { source: 'firstlook'; type: 'stills'; stills: Still[] }
 

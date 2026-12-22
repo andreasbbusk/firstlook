@@ -16,7 +16,7 @@ export function Logo({ progress }: LogoProps) {
       <rect
         width={CUT}
         height="64"
-        className="fill-surround"
+        className="fill-field"
         style={{ transform: `translateX(${cut.toFixed(2)}px)` }}
       />
     </svg>

@@ -1,17 +1,17 @@
 import { useState } from 'react'
-import { inkButton } from './buttons.ts'
+import { AddressBar } from './address-bar.tsx'
 import { Details } from './details.tsx'
-import { useRecording } from './recording.ts'
 import { Logo } from './logo.tsx'
+import { useRecording } from './recording.ts'
+import { toMoment } from './rows.ts'
 import { Share } from './share.tsx'
 import { Stage } from './stage.tsx'
 import { useFirstlook } from './store.ts'
-import { Timeline, toMoment } from './timeline.tsx'
-import { Visitor } from './visitor.tsx'
+import { Timeline } from './timeline.tsx'
 
 export function App() {
   const recording = useRecording()
-  const { asked, delayed, finished, time, selected, reload } = useFirstlook()
+  const { finished, time, selected } = useFirstlook()
   /** The row under the pointer or keyboard focus. It wins until the user moves on. */
   const [peeked, setPeeked] = useState<number | null>(null)
 
@@ -19,47 +19,24 @@ export function App() {
   const moment = row ? toMoment(row, recording.firstAt) : time
 
   return (
-    <div className="grid h-dvh grid-rows-[auto_minmax(0,1fr)_minmax(0,46dvh)] bg-surround text-sm text-ink">
-      <header className="flex flex-wrap items-center gap-3 px-5 py-3">
-        <h1 className="mr-2 flex items-center gap-2 text-xl font-bold tracking-tight">
+    <div className="flex h-dvh flex-col bg-field text-sm text-ink">
+      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 px-4 py-2 max-md:grid-cols-[1fr_auto]">
+        <h1 className="flex items-center gap-2 text-lg font-bold tracking-tight">
           <Logo progress={moment === null ? undefined : moment / recording.span} />
-          firstlook
+          <span className="max-xl:sr-only">firstlook</span>
         </h1>
-        <AddressField key={asked} path={asked} />
-        <Visitor />
-        <Share recording={recording} />
-        <button type="button" className={inkButton} onClick={reload}>
-          {delayed ? 'Load normally' : 'Reload page'}
-        </button>
+        <div className="mx-auto w-full max-w-lg max-md:order-last max-md:col-span-2">
+          <AddressBar />
+        </div>
+        <div className="flex items-center justify-end gap-2">
+          <Share recording={recording} />
+        </div>
       </header>
-      <main className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)] gap-5 px-5 pb-4 max-md:grid-cols-1 max-md:grid-rows-2 max-md:gap-3">
+      <main className="flex min-h-0 flex-1 gap-6 px-4 pt-1 pb-4 max-md:flex-col max-md:gap-4 lg:gap-9">
         <Stage recording={recording} time={moment} ids={row?.ids} />
         <Details recording={recording} row={row} />
       </main>
       <Timeline recording={recording} time={moment} onPeek={setPeeked} />
     </div>
-  )
-}
-
-function AddressField({ path }: { path: string }) {
-  return (
-    <form
-      className="mr-auto min-w-32 flex-1 max-md:basis-[calc(100%-10rem)]"
-      onSubmit={(event) => {
-        event.preventDefault()
-        const input = (new FormData(event.currentTarget).get('path') as string).trim()
-        useFirstlook.getState().open(`/${input.replace(/^\/+/, '')}`)
-      }}
-    >
-      <input
-        name="path"
-        aria-label="Page to look at"
-        title="Type a page in your app and press Enter"
-        defaultValue={path}
-        spellCheck={false}
-        autoComplete="off"
-        className="w-full max-w-md rounded-md bg-panel px-3 py-1.5 focus-visible:outline-2 focus-visible:outline-request"
-      />
-    </form>
   )
 }

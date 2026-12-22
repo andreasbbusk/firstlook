@@ -73,6 +73,13 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
   return rows
 }
 
+/** What happened, as a sentence that needs no legend. */
+export const describeRow = ({ kind, label }: Pick<Row, 'kind' | 'label'>) =>
+  kind === 'shown' ? `${label} appeared` : label
+
+/** When to look at a row: something can be in the page before the browser draws it. */
+export const toMoment = ({ start }: Row, firstAt: number) => Math.max(start, firstAt)
+
 /** A round time span that fits every row, with the gap between its gridlines. */
 export function toScale(rows: Row[]) {
   const last = Math.max(100, ...rows.map(({ end }) => end))
