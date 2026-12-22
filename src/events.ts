@@ -46,6 +46,7 @@ export type VisitorState = BrowserStorage & { source: 'firstlook'; cookies: stri
 
 /** Opening a copy through this path sets how it loads, then continues to the page itself. */
 export const OPEN_PATH = '/__firstlook/open'
+export const REPORT_PATH = '/__firstlook/report'
 export const STILL_PATH = '/__firstlook/still'
 
 export type OpenOptions = {
