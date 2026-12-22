@@ -67,7 +67,8 @@ test('shows what waits for a request', async ({ page }) => {
   await expect(log).not.toContainText('later')
 })
 
-test('explains why the main content came late, and points it out', async ({ page }) => {
+test('explains why the main content came late, and points it out', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/onboarding')
   await page.getByLabel('Page to look at').press('Enter')
@@ -77,6 +78,11 @@ test('explains why the main content came late, and points it out', async ({ page
 
   await log.getByText('Main content: “Step 1').hover()
   await expect(page.frameLocator('iframe').locator('h1')).toHaveCSS('outline-style', 'solid')
+
+  await page.getByRole('button', { name: 'Copy report' }).click()
+  const report = await page.evaluate(() => navigator.clipboard.readText())
+  expect(report).toContain('/onboarding')
+  expect(report).toContain('`h1`')
 })
 
 test('only opens pages in the app', async ({ request }) => {

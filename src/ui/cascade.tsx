@@ -1,8 +1,10 @@
 import type { CSSProperties } from 'react'
 import { type Row, toLabelSide, toRows, toScale } from './cascade-rows.ts'
 import { compare, toTimeline } from './compare.ts'
+import { CopyReport } from './copy-report.tsx'
 import { pointAt } from './recorder-link.ts'
 import { DELAY, useFirstlook } from './store.ts'
+import { toReport } from './report.ts'
 import { describeDelay, describeNormal } from './verdict.ts'
 import { formatTime } from './words.ts'
 
@@ -19,9 +21,10 @@ const KINDS = {
 
 /** Every row sits at its moment, so order reads downwards and time reads across. */
 export function Cascade() {
-  const { normal, delayed, finished, isWarmUp, delay } = useFirstlook()
+  const { path, normal, delayed, finished, isWarmUp, delay } = useFirstlook()
   const comparison = delayed && compare(normal, delayed.events, delayed.url, DELAY)
   const rows = toRows(comparison?.events ?? toTimeline(normal).map((event) => ({ event })))
+  const events = delayed?.events ?? normal
   const { span, step } = toScale(rows)
   const lines = Array.from({ length: span / step }, (_, index) => index * step)
 
@@ -36,9 +39,12 @@ export function Cascade() {
   return (
     <section aria-label="What happened" className="flex min-h-0 flex-col bg-panel">
       <div className="px-5 pt-4 pb-3">
-        <div aria-live="polite" className="max-w-[80ch]">
-          <p className="text-lg leading-snug font-medium">{headline}</p>
-          {explanation.length > 0 && <p className="mt-1">{explanation.join(' ')}</p>}
+        <div className="flex items-start justify-between gap-6">
+          <div aria-live="polite" className="max-w-[80ch]">
+            <p className="text-lg leading-snug font-medium">{headline}</p>
+            {explanation.length > 0 && <p className="mt-1">{explanation.join(' ')}</p>}
+          </div>
+          {finished && <CopyReport report={toReport({ path, verdict, rows, events })} />}
         </div>
         <ul className="mt-2 flex flex-wrap gap-x-4 text-quiet">
           {Object.values(KINDS).map(({ name, mark }) => (
