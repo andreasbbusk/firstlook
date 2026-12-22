@@ -1,6 +1,6 @@
 import type { Missed, PageEvent, Thing } from '../events.ts'
 import type { Comparison } from './compare.ts'
-import { canHoldBack, formatTime, list, nameThing, nameUrl } from './words.ts'
+import { canHoldBack, formatTime, list, nameThing, nameUrl, NOTHING_YET } from './words.ts'
 
 const nameInSentence = (thing: Thing) =>
   nameThing(thing).replace(/^(An?|The) /, (article) => article.toLowerCase())
@@ -10,7 +10,12 @@ const NOTICEABLE = 300
 
 /** The answer in plain words, one sentence each: when the page was there, and what it waited for. */
 export function describeNormal(events: PageEvent[]) {
-  return [...describeLoad(events), ...describeBlocked(events)]
+  return [
+    ...describeLoad(events),
+    ...describeFailed(events),
+    ...describeBlocked(events),
+    ...(isHalfFinished(events) ? [] : describeNext(events)),
+  ]
 }
 
 /** Why there is nothing to show, and what to do about it. */
@@ -49,6 +54,21 @@ export function describeMissed(missed: Missed | null, app: string) {
   }
 }
 
+/** A page that says something went wrong loads like any other, so its speed is not the news. */
+export function describeStatus(status: number, path: string) {
+  if (status < 400) return []
+  return [
+    status === 404 ? `Your app has no page at ${path}.` : `Your app answered with error ${status}.`,
+  ]
+}
+
+function describeFailed(events: PageEvent[]) {
+  const failed = events.flatMap((event) =>
+    event.kind === 'request' && event.status >= 400 && !event.blocked ? [nameUrl(event.url)] : [],
+  )
+  return failed.length ? [`${list(failed)} failed, so something may be missing.`] : []
+}
+
 function describeBlocked(events: PageEvent[]) {
   const blocked = events.flatMap((event) =>
     event.kind === 'request' && event.blocked ? [nameUrl(event.url)] : [],
@@ -66,22 +86,47 @@ function describeLoad(events: PageEvent[]) {
 
   const gap = main.at - first.at
   if (!isHalfFinished(events)) {
-    return [`Your page was ready after ${formatTime(main.at)}.`, ...describeNext(events)]
+    return [`Your page was ready after ${formatTime(main.at)}.`, ...explainBlank(events, first.at)]
   }
   return [`Your page looked half finished for ${formatTime(gap)}.`, ...explainWait(events, main)]
 }
 
+/** Why the screen stayed blank for so long, if it did. */
+function explainBlank(events: PageEvent[], firstAt: number) {
+  if (firstAt < NOTICEABLE) return []
+  const html = events.find(
+    (event) => event.kind === 'shown' && event.isFromHtml && isSomething(event.thing),
+  )
+  if (!html) return ['The screen was blank until your JavaScript had built the page.']
+  if (firstAt - html.at < NOTICEABLE) return [`Your server took ${formatTime(html.at)} to answer.`]
+  return [
+    `Your server had answered after ${formatTime(html.at)}. Look for styles or scripts that have to load first.`,
+  ]
+}
+
+const isSomething = (thing: Thing) => nameThing(thing) !== NOTHING_YET
+
 /** Why the main content came later than the first thing to see. */
 export function explainWait(
   events: PageEvent[],
-  { at, addedAt, thing }: Extract<PageEvent, { kind: 'main' }>,
+  { at, addedAt, isFromHtml, thing }: Extract<PageEvent, { kind: 'main' }>,
 ) {
   const name = nameThing(thing)
-  if (addedAt === undefined || at - addedAt > NOTICEABLE) {
-    const since = addedAt === undefined ? 'from the start' : `after ${formatTime(addedAt)}`
+  if (at - addedAt > NOTICEABLE) {
+    const firstAt = events.find(({ kind }) => kind === 'first')?.at ?? 0
+    const since =
+      isFromHtml && addedAt <= firstAt ? 'from the start' : `after ${formatTime(addedAt)}`
+    if (thing.tag === 'img') {
+      return [
+        `${name} was in the page ${since}, but its file came later. Look for a large or slow image.`,
+      ]
+    }
     return [
       `${name} was there ${since}, but hidden. Look for an entrance animation or a slow image or font.`,
     ]
+  }
+  if (isFromHtml) {
+    return [`Your server sent ${name} later than the rest. Look for slow data on the server.`]
   }
   const answered = findSuspect(events)
   const reads = events.filter((event) => event.kind === 'read').filter(({ at }) => at <= addedAt)
@@ -108,7 +153,7 @@ export function isHalfFinished(events: PageEvent[]) {
 export function findSuspect(events: PageEvent[]) {
   const first = events.find(({ kind }) => kind === 'first')
   const main = events.findLast((event) => event.kind === 'main')
-  if (!first || !main?.addedAt) return undefined
+  if (!first || !main || main.isFromHtml) return undefined
   const { addedAt } = main
   if (main.at - addedAt > NOTICEABLE) return undefined
   return events
@@ -120,13 +165,18 @@ export function findSuspect(events: PageEvent[]) {
 }
 
 function describeEnd(events: PageEvent[]) {
+  const isBlank = !events.some(
+    (event) => event.kind === 'first' || (event.kind === 'shown' && isSomething(event.thing)),
+  )
+  if (isBlank) {
+    return ['Your page stayed blank.', 'Look for an error in the console on your app’s own tab.']
+  }
   const end = Math.max(
     ...events.map((event) => event.at + (event.kind === 'request' ? event.duration : 0)),
   )
   return [
     `The page was done after ${formatTime(end)}.`,
     'Your browser didn’t say which part was the main content.',
-    ...describeNext(events),
   ]
 }
 
@@ -136,23 +186,29 @@ const describeNext = (events: PageEvent[]) =>
     : []
 
 export function describeDelay(url: string, delay: number, { events, missing }: Comparison) {
-  const things = (effect: string) =>
+  const first = events.find(({ event }) => event.kind === 'first')
+  const things = (effect: string, from = 0) =>
     events.flatMap(({ event, effect: own }) =>
-      own === effect && event.kind === 'shown' ? [nameInSentence(event.thing)] : [],
+      own === effect && event.kind === 'shown' && event.at >= from
+        ? [nameInSentence(event.thing)]
+        : [],
     )
   const lateRequests = events.flatMap(({ event, effect }) =>
     effect === 'late' && event.kind === 'request' && event.url !== url ? [nameUrl(event.url)] : [],
   )
   const isMainLate = events.some(({ event, effect }) => effect === 'late' && event.kind === 'main')
   const late = [...things('late'), ...lateRequests]
-  const meanwhile = things('new')
+  // On a blank screen nobody saw it.
+  const meanwhile = things('new', first?.event.at)
   const gone = missing.flatMap((event) =>
     event.kind === 'shown' ? [nameInSentence(event.thing)] : [],
   )
 
   const name = nameUrl(url)
   const sentences: string[] = []
-  if (isMainLate) {
+  if (first?.effect === 'late') {
+    sentences.push(`Your whole page waits for ${name}.`, 'The screen stays blank until it answers.')
+  } else if (isMainLate) {
     sentences.push(`The main content waits for ${name}.`)
     if (late.length) sentences.push(`So ${isPlural(late) ? 'do' : 'does'} ${list(late)}.`)
   } else if (late.length) {

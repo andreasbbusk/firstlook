@@ -24,6 +24,14 @@ test('does not mistake <header> for <head>', async () => {
   )
 })
 
+test('does not hold up a page without a head', async () => {
+  const stream = injectScript('<S>')
+  stream.write('<!doctype html><html lang="en"')
+  expect(stream.read()).toBeNull()
+  stream.write('><title>Shop</title>')
+  expect(String(stream.read())).toBe('<!doctype html><S><html lang="en"><title>Shop</title>')
+})
+
 test('keeps characters that are split across chunks', async () => {
   const bytes = Buffer.from('<head>æøå')
   expect(await run(bytes.subarray(0, 7), bytes.subarray(7))).toBe('<head><S>æøå')

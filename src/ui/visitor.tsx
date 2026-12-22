@@ -4,11 +4,11 @@ import { inkButton, quietButton } from './buttons.ts'
 import { CopyButton } from './copy-button.tsx'
 import { Popover } from './popover.tsx'
 import { parseStorage, READ_STORAGE } from './storage.ts'
-import { useFirstlook } from './store.ts'
+import { usePick } from './store.ts'
 
 /** Chooses who visits the page, because a logged-in user and a stranger see different loads. */
 export function Visitor() {
-  const { visitor, storage, cookies, visitAs } = useFirstlook()
+  const { visitor, storage, cookies, visitAs } = usePick('visitor', 'storage', 'cookies', 'visitAs')
   const [pasted, setPasted] = useState('')
   const Icon = visitor === 'me' ? User : HatGlasses
   const parsed = parseStorage(pasted)
@@ -59,7 +59,8 @@ export function Visitor() {
         </p>
         <ol className="mt-2 list-decimal space-y-2 pl-5">
           <li>
-            Copy this line, then run it in the console on your app’s own tab.
+            Copy this line, then run it in the console on your app’s own tab. Chrome may want you to
+            type “allow pasting” first.
             <code className="my-2 block rounded-xl bg-ink/5 p-3 text-xs wrap-anywhere select-all">
               {READ_STORAGE}
             </code>
@@ -124,4 +125,4 @@ function Choice({ name, isChecked, onChoose, children }: ChoiceProps) {
   )
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+const plural = (count: number, word: string) => `${count || 'No'} ${word}${count === 1 ? '' : 's'}`

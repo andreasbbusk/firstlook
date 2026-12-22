@@ -20,7 +20,7 @@ test('makes one picture for each time the screen changed', () => {
   const rows = [
     row('shown', 50, '“Menu”'),
     row('request', 60, '/api/list took 700 ms'),
-    row('first', 100, 'First thing to see'),
+    row('first', 100, 'First thing on screen'),
     row('shift', 300, 'Nothing you can see'),
     row('main', 520, 'Main content'),
     row('shown', 900, '“Ada”'),
@@ -31,7 +31,7 @@ test('makes one picture for each time the screen changed', () => {
     {
       at: 100,
       duration: 420,
-      changes: ['“Menu” appeared', 'First thing to see', 'Nothing you can see'],
+      changes: ['“Menu” appeared', 'First thing on screen', 'Nothing you can see'],
     },
     { at: 520, duration: 380, changes: ['Main content'] },
     { at: 900, changes: ['“Ada” appeared', '“Save” moved down 18 px'] },

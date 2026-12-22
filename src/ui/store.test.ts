@@ -10,7 +10,9 @@ const request = (at: number): PageEvent => ({
   status: 200,
 })
 const start = (path: string) =>
-  useFirstlook.getState().receive({ source: 'firstlook', type: 'start', app: '', path, cookies: 0 })
+  useFirstlook
+    .getState()
+    .receive({ source: 'firstlook', type: 'start', app: '', path, status: 200, cookies: 0 })
 const record = (...events: PageEvent[]) =>
   useFirstlook.getState().receive({ source: 'firstlook', type: 'events', events })
 const quiet = () => useFirstlook.getState().receive({ source: 'firstlook', type: 'quiet' })

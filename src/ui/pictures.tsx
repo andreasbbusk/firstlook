@@ -1,7 +1,7 @@
 import type { Recording } from './recording.ts'
 import { StillFrame } from './still-frame.tsx'
 import { SCREEN, toPictures } from './stills.ts'
-import { useFirstlook } from './store.ts'
+import { usePick } from './store.ts'
 import { formatTime } from './words.ts'
 
 /** How many changes a caption names. */
@@ -12,7 +12,7 @@ const LIMIT = 3
  * page that is hidden stops drawing and would record nothing.
  */
 export function Pictures({ recording }: { recording: Recording }) {
-  const { show, goTo } = useFirstlook()
+  const { show, goTo } = usePick('show', 'goTo')
   const pictures = toPictures(recording)
   return (
     <section

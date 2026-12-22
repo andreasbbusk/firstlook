@@ -29,8 +29,8 @@ export type PageEvent =
   | { kind: 'shift'; at: number; moved: (Thing & { x: number; y: number })[] }
   /** The first moment there was anything to see. */
   | { kind: 'first'; at: number }
-  /** The largest text or image so far. `addedAt` is when JavaScript added it, if it did. */
-  | { kind: 'main'; at: number; thing: Thing; addedAt?: number }
+  /** The largest text or image so far. `addedAt` is when it came into the page, seen or not. */
+  | { kind: 'main'; at: number; thing: Thing; addedAt: number; isFromHtml: boolean }
   /** The first time the page read this key from the browser's storage. */
   | { kind: 'read'; at: number; storage: 'session' | 'local'; key: string }
 
@@ -59,11 +59,18 @@ export type Motion = {
 export type Film = { stills: Still[]; motions: Motion[] }
 
 /**
- * From a copy to the interface. `app` is the address of the user's own server, and `cookies` is how
- * many the visit started with.
+ * From a copy to the interface. `app` is the address of the user's own server, `status` what it
+ * answered, and `cookies` how many the visit started with.
  */
 export type RecorderMessage =
-  | { source: 'firstlook'; type: 'start'; app: string; path: string; cookies: number }
+  | {
+      source: 'firstlook'
+      type: 'start'
+      app: string
+      path: string
+      status: number
+      cookies: number
+    }
   | { source: 'firstlook'; type: 'events'; events: PageEvent[] }
   /** Nothing is loading or moving any more, so the interface does not have to wait and see. */
   | { source: 'firstlook'; type: 'quiet' }

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 import type {
   BrowserStorage,
   Film,
@@ -56,6 +57,8 @@ export type State = {
   isWarmUp: boolean
   /** The pages that were built already, as `toVisit` names them. */
   built: string[]
+  /** What the app's server answered, as a number. */
+  status: number
   /** Why there was nothing to record, if the server knows. */
   missed: Missed | null
   /** The page as it normally loads. */
@@ -168,6 +171,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     holding: null,
     isWarmUp: true,
     built: [],
+    status: 200,
     missed: null,
     normal: NOTHING,
     delayed: null,
@@ -219,10 +223,11 @@ export const useFirstlook = create<State & Actions>((set, get) => {
         }
         events = []
         hasStarted = true
-        const { app, path, cookies } = message
+        const { app, path, status, cookies } = message
         set({
           app,
           path,
+          status,
           cookies,
           time: null,
           selected: null,
@@ -248,3 +253,12 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     },
   }
 })
+
+/** Only these parts of the store. During playback the rest changes on every frame. */
+export const usePick = <Key extends keyof (State & Actions)>(...keys: Key[]) =>
+  useFirstlook(
+    useShallow(
+      (state) =>
+        Object.fromEntries(keys.map((key) => [key, state[key]])) as Pick<typeof state, Key>,
+    ),
+  )

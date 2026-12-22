@@ -4,7 +4,7 @@ import { explain } from './explain.ts'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
 import { describeRow, type Row, toMoment } from './rows.ts'
-import { DELAY, useFirstlook } from './store.ts'
+import { DELAY, useFirstlook, usePick } from './store.ts'
 import { tip } from './tooltip.tsx'
 import { findSuspect, isHalfFinished } from './verdict.ts'
 import { formatTime, nameUrl } from './words.ts'
@@ -22,7 +22,7 @@ type DetailsProps = {
 /** The answer, then everything that happened, like the transcript next to a video. */
 export const Details = memo(function Details({ recording, current, onPeek }: DetailsProps) {
   const { rows, firstAt, finished, heldBack } = recording
-  const { selected, goTo } = useFirstlook()
+  const { selected, goTo } = usePick('selected', 'goTo')
   const isMoment = useFirstlook(({ time }) => time !== null)
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined)
   const pointer = useRef('')
@@ -245,7 +245,7 @@ function HoldBack({ url }: { url: string }) {
 
 /** Only the user knows whether a request that could change data does. */
 function LetThrough({ url, isBlocked }: { url: string; isBlocked: boolean }) {
-  const { allowed, toggleAllowed } = useFirstlook()
+  const { allowed, toggleAllowed } = usePick('allowed', 'toggleAllowed')
   const address = url.split('?')[0]!
   if (!isBlocked && !allowed.includes(address)) return null
   return (

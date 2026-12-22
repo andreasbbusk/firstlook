@@ -8,13 +8,13 @@ import { useRecording } from './recording.ts'
 import { findCurrent, toMoment } from './rows.ts'
 import { Share } from './share.tsx'
 import { Stage } from './stage.tsx'
-import { useFirstlook } from './store.ts'
+import { usePick } from './store.ts'
 import { Tooltip } from './tooltip.tsx'
 import { Views } from './views.tsx'
 
 export function App() {
   const recording = useRecording()
-  const { view, finished, time, selected } = useFirstlook()
+  const { view, finished, time, selected } = usePick('view', 'finished', 'time', 'selected')
   /** The row under the pointer or keyboard focus. It wins until the user moves on. */
   const [peeked, setPeeked] = useState<number | null>(null)
 

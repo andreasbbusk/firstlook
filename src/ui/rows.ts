@@ -14,6 +14,8 @@ export type Row = {
   url?: string
   /** Only for requests: the method, if firstlook stopped it. */
   blocked?: string
+  /** Only for what appeared: it was in the page while the screen was still blank. */
+  isUnseen?: boolean
   /** Only for what appeared: whether the server sent it. */
   isFromHtml?: boolean
   effect?: Effect
@@ -23,12 +25,13 @@ export type Row = {
 /** One row per thing that happened. Elements that appeared in the same instant share a row. */
 export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[]): Row[] {
   const rows: Row[] = []
+  const firstAt = events.find(({ event }) => event.kind === 'first')?.event.at ?? 0
   const groups = new Map<string, { row: Row; names: string[]; selectors: string[] }>()
 
   for (const { event, effect, normalAt } of events) {
     const base = { start: event.at, end: event.at, effect, normalStart: normalAt, ids: [] }
     if (event.kind === 'first') {
-      rows.push({ ...base, kind: 'first', label: 'First thing to see', detail: '' })
+      rows.push({ ...base, kind: 'first', label: 'First thing on screen', detail: '' })
     } else if (event.kind === 'main') {
       const { id, selector } = event.thing
       const label = `Main content: ${nameThing(event.thing)}`
@@ -56,7 +59,15 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
       let group = groups.get(key)
       if (!group) {
         group = {
-          row: { ...base, kind: 'shown', label: '', detail: '', ids: [], isFromHtml },
+          row: {
+            ...base,
+            kind: 'shown',
+            label: '',
+            detail: '',
+            ids: [],
+            isUnseen: event.at < firstAt,
+            isFromHtml,
+          },
           names: [],
           selectors: [],
         }
@@ -74,8 +85,11 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
 }
 
 /** What happened, as a sentence that needs no legend. */
-export const describeRow = ({ kind, label }: Pick<Row, 'kind' | 'label'>) =>
-  kind === 'shown' ? `${label} appeared` : label
+export function describeRow({ kind, label, isUnseen, isFromHtml }: Row) {
+  if (kind !== 'shown') return label
+  if (isUnseen) return `${label} ${isFromHtml ? 'arrived' : 'was added'}`
+  return `${label} appeared`
+}
 
 /** When to look at a row: something can be in the page before the browser draws it. */
 export const toMoment = ({ start }: Row, firstAt: number) => Math.max(start, firstAt)
