@@ -1,11 +1,22 @@
+export type Address = {
+  path: string
+  /** Only when it is another app than the one on screen. */
+  port?: number
+}
+
 /**
- * The page someone means, whether they type `account`, `/account` or paste the full address. Nothing,
- * if the address is not in their app: opening the same path there would show another page.
+ * The page someone means, whether they type `account`, `/account`, `:5173/account` or paste the full
+ * address. Nothing, if firstlook can't show it: another website, or firstlook itself.
  */
-export function toPath(input: string, app: string) {
+export function toAddress(input: string, app: string, ownPort: number): Address | undefined {
   const address = input.trim()
-  const local = /^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)(:\d+)?(?=\/|$)/.exec(address)
-  const isOther = local ? local[1] && app && !app.endsWith(local[1]) : /^\w+:\/\//.test(address)
-  if (isOther) return undefined
-  return `/${address.slice(local?.[0].length ?? 0).replace(/^\/+/, '')}`
+  const [host = '', digits] =
+    /^(?:(?:http:\/\/)?(?:localhost|127\.0\.0\.1)(?::(\d+))?|:(\d+))(?=\/|$)/
+      .exec(address)
+      ?.filter((part) => part !== undefined) ?? []
+  if (!host && /^(\w+:\/\/|:)/.test(address)) return undefined
+  const path = `/${address.slice(host.length).replace(/^\/+/, '')}`
+  if (!digits || app.endsWith(`:${digits}`)) return { path }
+  const port = Number(digits)
+  return port > 0 && port <= 65535 && port !== ownPort ? { path, port } : undefined
 }

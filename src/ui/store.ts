@@ -35,6 +35,8 @@ export type State = {
   view: View
   /** The address of the user's own server. Known once the page has started. */
   app: string
+  /** The app this load has to switch to. The server remembers it for the next ones. */
+  port: number | undefined
   /** The page the user asked for. */
   asked: string
   /** The page the app opened, which can be a login page instead. */
@@ -94,7 +96,8 @@ type Actions = {
   zoomTo: (zoom: Range | null) => void
   show: (view: View) => void
   reload: () => void
-  open: (path: string) => void
+  /** With a port, in another app. */
+  open: (path: string, port?: number) => void
   visitAs: (visitor: State['visitor'], storage: State['storage']) => void
   delay: (url: string) => void
   /** Lets an address through, or blocks it again. */
@@ -107,6 +110,9 @@ type Actions = {
   /** The frame has loaded something. If that has no recorder in it, this says why. */
   settle: (load: number, answer?: MissedAnswer) => void
 }
+
+/** What belongs to one app. Another one must not get its storage, and has built nothing yet. */
+const OTHER_APP = { built: [], storage: null, allowed: [] }
 
 /** A page can be another one for another visitor, so each of them builds their own. */
 const toVisit = (path: string, visitor: State['visitor']) => `${visitor} ${path.split('?')[0]}`
@@ -160,6 +166,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     const { asked, visitor } = { ...get(), ...change }
     set(({ load, visit }) => ({
       visit: visit + 1,
+      port: undefined,
       holding: null,
       delayed: null,
       isWarmUp: !isBuilt(asked, visitor),
@@ -184,6 +191,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
   return {
     view: 'overview',
     app: '',
+    port: undefined,
     asked: '/',
     path: '/',
     visitor: 'me',
@@ -223,7 +231,10 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       if (!finished) startLoad({ holding })
     },
     reload: () => startLoad({ zoom: get().zoom, isReturning: get().selected !== null }),
-    open: (path) => startLoad({ asked: path, path, normal: NOTHING }),
+    open: (path, port) => {
+      if (port) set({ ...OTHER_APP, app: `http://localhost:${port}` })
+      startLoad({ asked: path, path, port, normal: NOTHING })
+    },
     visitAs: (visitor, storage) => startLoad({ visitor, storage, normal: NOTHING }),
     delay: (url) => startLoad({ holding: url }),
     toggleAllowed: (address) => {
@@ -265,6 +276,10 @@ export const useFirstlook = create<State & Actions>((set, get) => {
         if (finished && isOtherPage) {
           const isWarmUp = !isBuilt(message.path, get().visitor)
           set({ asked: message.path, isWarmUp, normal: NOTHING, visit: get().visit + 1 })
+        }
+        // firstlook was started again for another app, or another tab switched.
+        if (get().app && message.app !== get().app) {
+          set({ ...OTHER_APP, isWarmUp: true, normal: NOTHING })
         }
         events = []
         hasStarted = true

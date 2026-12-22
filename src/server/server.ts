@@ -4,6 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import sirv from 'sirv'
 import {
+  APPS_PATH,
   BACKEND_PATH,
   BUILT_PATH,
   LOGIN_HEADER,
@@ -18,11 +19,13 @@ import {
   STILL_PATH,
   TIMING,
 } from '../events.ts'
+import { findApps } from './apps.ts'
 import { type Session, toJar } from './cookies.ts'
 import { readQueryName } from './graphql.ts'
 import { createProxy, parseBackend } from './proxy.ts'
 
 type Options = {
+  /** The app to start with. The interface can switch to another one. */
   targetPort: number
   /** Folder with the built interface and recorder. */
   assets: URL
@@ -54,7 +57,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
   // `dev` reads files on request: during development the built interface does not exist.
   const serveUi = sirv(fileURLToPath(new URL('ui', assets)), { single: true, dev: true })
   const serveScript = sirv(fileURLToPath(assets), { dev: true })
-  const { forwardRequest, forwardUpgrade } = createProxy(targetPort, uiOrigin)
+  let proxy = createProxy(targetPort, uiOrigin)
 
   /** How each copy loads, by host. */
   const visits = new Map<
@@ -64,6 +67,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       script: string
       delay?: { url: string; ms: number }
       allowed: Set<string>
+      proxy: typeof proxy
       missed?: Missed
     }
   >()
@@ -91,6 +95,15 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
     const host = `a.${request.headers.host}`
     const page = URL.parse(params.get('path') ?? '/', `http://${host}`)
     if (page?.host !== host) return refuse(response, 'Only pages in your app can be opened')
+    const app = params.get('port')
+    if (app) {
+      // Another website can open this too, and must not choose what your login goes to.
+      if (!isOpenedBy(uiOrigin, request)) return refuse(response, 'Only firstlook can switch apps')
+      const port = Number(app)
+      const isPort = Number.isInteger(port) && port > 0 && port <= 65535
+      if (!isPort || port === toPort(request)) return refuse(response, 'Not the port of an app')
+      proxy = createProxy(port, uiOrigin)
+    }
     const url = params.get('delay')
     const ms = Number(params.get('ms'))
     const jar = toJar(params.get('visitor') === 'me' ? request.headers.cookie : '')
@@ -99,9 +112,10 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       if (jar.has(name)) jar.set(name, toJar(cookie.split(';')[0]).get(name) ?? '')
     }
     visits.set(host, {
+      proxy,
       session: { jar, borrowed: new Set(jar.keys()), renewed },
       allowed: new Set(params.getAll('allow')),
-      script: `<script src="${RECORDER_PATH}" data-ui="${uiOrigin}" data-app="http://localhost:${targetPort}" data-cookies="${jar.size}"></script>`,
+      script: `<script src="${RECORDER_PATH}" data-ui="${uiOrigin}" data-app="${proxy.appOrigin}" data-cookies="${jar.size}"></script>`,
       delay: url && ms > 0 && ms <= MAX_DELAY ? { url, ms } : undefined,
     })
     returnRenewed(response)
@@ -185,7 +199,18 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
         'content-type': 'application/json',
         'cache-control': 'no-store',
       })
-      .end(JSON.stringify({ app: `http://localhost:${targetPort}`, missed } satisfies MissedAnswer))
+      .end(JSON.stringify({ app: proxy.appOrigin, missed } satisfies MissedAnswer))
+  }
+
+  async function sendApps(request: http.IncomingMessage, response: http.ServerResponse) {
+    const apps = await findApps(toPort(request))
+    response
+      .writeHead(200, {
+        'access-control-allow-origin': uiOrigin,
+        'content-type': 'application/json',
+        'cache-control': 'no-store',
+      })
+      .end(JSON.stringify(apps))
   }
 
   function sendReport(content: string | undefined, type: string, response: http.ServerResponse) {
@@ -214,7 +239,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
   ) {
     const { session, script, delay, allowed } = copy
     const isOwn = isOwnRequest(request, uiOrigin)
-    const visit: Parameters<typeof forwardRequest>[2] = {
+    const visit: Parameters<typeof copy.proxy.forwardRequest>[2] = {
       script,
       session: isOwn ? session : undefined,
     }
@@ -251,7 +276,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       response.on('close', () => waiting.delete(response))
     }
     if (delay?.url === url) await wait(delay.ms)
-    if (!response.destroyed) forwardRequest(request, response, visit)
+    if (!response.destroyed) copy.proxy.forwardRequest(request, response, visit)
   }
 
   return http
@@ -271,6 +296,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
         if (pathname === REPORT_PATH) return void saveReport(request, response)
         if (pathname === BUILT_PATH) return void sendBuilt(response)
         if (pathname === MISSED_PATH) return sendMissed(host, response)
+        if (pathname === APPS_PATH) return void sendApps(request, response)
         if (pathname === ORDERS_PATH) return sendOrders(response)
         if (pathname === '/record') {
           return void record(request, searchParams.get('path') ?? undefined, response)
@@ -299,7 +325,9 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
         hostname(request).endsWith('.localhost') &&
         request.headers.origin === `http://${request.headers.host}`
       if (isOwnPage) {
-        forwardUpgrade(request, socket, head, visits.get(request.headers.host ?? '')?.session.jar)
+        const visit = visits.get(request.headers.host ?? '')
+        const { forwardUpgrade } = visit?.proxy ?? proxy
+        forwardUpgrade(request, socket, head, visit?.session.jar)
       } else socket.destroy()
     })
 }
@@ -330,6 +358,8 @@ const isOpenedBy = (uiOrigin: string, { headers }: Pick<http.IncomingMessage, 'h
 function hostname({ headers }: http.IncomingMessage) {
   return headers.host?.split(':')[0] ?? ''
 }
+
+const toPort = ({ headers }: http.IncomingMessage) => Number(headers.host?.split(':')[1] ?? 80)
 
 function refuse(response: http.ServerResponse, reason: string) {
   response.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end(reason)

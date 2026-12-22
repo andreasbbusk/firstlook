@@ -1,5 +1,6 @@
 import { PORT } from '../config.ts'
 import {
+  APPS_PATH,
   BUILT_PATH,
   MISSED_PATH,
   type MissedAnswer,
@@ -8,6 +9,7 @@ import {
   ORDERS_PATH,
   type OpenOptions,
   type RecorderMessage,
+  type RunningApp,
   type Report,
   REPORT_PATH,
   STILL_PATH,
@@ -23,15 +25,23 @@ const copyOrigin = `http://a.localhost:${port}`
 export const serverOrigin = `http://localhost:${port}`
 export const stillUrl = copyOrigin + STILL_PATH
 
-export function toOpenUrl({ path, visitor, delay, allowed }: OpenOptions) {
+export function toOpenUrl({ path, port: app, visitor, delay, allowed }: OpenOptions) {
   const params = new URLSearchParams({ path, visitor })
   for (const url of allowed) params.append('allow', url)
+  if (app) params.set('port', String(app))
   if (delay) {
     params.set('delay', delay.url)
     params.set('ms', String(delay.ms))
   }
   return `${serverOrigin}${OPEN_PATH}?${params}`
 }
+
+export const ownPort = Number(port)
+
+export const findApps = () =>
+  fetch(serverOrigin + APPS_PATH)
+    .then((response) => response.json() as Promise<RunningApp[]>)
+    .catch(() => [])
 
 /** What the copy starts with, for its `window.name`. */
 export function toVisitorState() {

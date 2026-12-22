@@ -193,7 +193,7 @@ export function createProxy(targetPort: number, uiOrigin: string) {
     socket.on('close', () => upstream.destroy())
   }
 
-  return { forwardRequest, forwardUpgrade }
+  return { appOrigin, forwardRequest, forwardUpgrade }
 }
 
 /**

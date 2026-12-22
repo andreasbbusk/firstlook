@@ -60,6 +60,11 @@
     position-area: bottom span-left;
   }
 }
+@supports (position-area: bottom) {
+  .popover[data-at-start] {
+    position-area: bottom span-right;
+  }
+}
 .popover:popover-open {
   opacity: 1;
   transform: none;

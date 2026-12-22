@@ -5,11 +5,22 @@ type PopoverProps = {
   title: string
   className: string
   disabled?: boolean
+  /** Lines up with the left edge of its button instead of the right one. */
+  isAtStart?: boolean
+  onOpen?: () => void
   children: ReactNode
 }
 
 /** A panel under its button. The browser closes it on Escape and on a click outside. */
-export function Popover({ label, title, className, disabled, children }: PopoverProps) {
+export function Popover({
+  label,
+  title,
+  className,
+  disabled,
+  isAtStart = false,
+  onOpen,
+  children,
+}: PopoverProps) {
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -40,10 +51,13 @@ export function Popover({ label, title, className, disabled, children }: Popover
         popover="auto"
         role="dialog"
         aria-label={title}
+        data-at-start={isAtStart || undefined}
         className="popover fixed m-0 mt-2 max-h-[calc(100dvh-6rem)] w-[min(25rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl bg-sheet p-5 leading-relaxed text-ink shadow-[0_24px_60px_-12px_rgb(23_21_15/0.4)]"
-        onBeforeToggle={() => {
-          // Their right edges line up, so this is the middle of the button.
-          panel.current!.style.transformOrigin = `calc(100% - ${button.current!.offsetWidth / 2}px) 0`
+        onBeforeToggle={(event) => {
+          if (event.newState === 'open') onOpen?.()
+          // One of their edges lines up, so this is the middle of the button.
+          const middle = `${button.current!.offsetWidth / 2}px`
+          panel.current!.style.transformOrigin = `${isAtStart ? middle : `calc(100% - ${middle})`} 0`
         }}
       >
         <h2 className="text-lg font-bold tracking-tight">{title}</h2>
