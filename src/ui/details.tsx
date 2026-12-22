@@ -1,5 +1,6 @@
+import { Pause, Play } from 'lucide-react'
 import { memo, type MouseEvent, useEffect, useRef, useState } from 'react'
-import { inkButton, quietButton, requestButton } from './buttons.ts'
+import { inkButton, quietButton, requestButton, signalButton } from './buttons.ts'
 import { explain } from './explain.ts'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
@@ -189,7 +190,7 @@ function Moment({
         <span className="text-right text-quiet">{formatTime(row.start)}</span>
         <span aria-hidden className="grid h-2 place-items-center self-center">
           <span
-            className={`forced-color-adjust-none ${KINDS[row.kind].mark} ${row.kind === 'request' ? 'w-3' : ''}`}
+            className={`forced-color-adjust-none ${KINDS[row.kind].mark} ${row.kind === 'request' || row.kind === 'motion' ? 'w-3' : ''}`}
           />
         </span>
         {isSelected ? (
@@ -203,7 +204,15 @@ function Moment({
         )}
         <Difference row={row} isHeld={isHeld} />
       </button>
-      <div className="unfolding" data-open={isSelected || undefined}>
+      <div
+        className="unfolding"
+        data-open={isSelected || undefined}
+        // Only now it has its full height, and what it offers may lie below the edge.
+        onTransitionEnd={({ target, currentTarget }) => {
+          if (isSelected && target === currentTarget)
+            item.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+        }}
+      >
         <div>{hasOpened && <Explanation recording={recording} row={row} />}</div>
       </div>
     </li>
@@ -228,10 +237,10 @@ function Difference({ row, isHeld }: { row: Row; isHeld: boolean }) {
 }
 
 function Explanation({ recording, row }: { recording: Recording; row: Row }) {
-  const { meaning, clues, check, term } = explain(row, recording)
+  const { meaning, clues, check, facts: terms = [] } = explain(row, recording)
   // The answer above may already say it.
   const news = clues.filter((clue) => !recording.answer.includes(clue))
-  const facts = [term, row.detail && (row.url ? undefined : row.detail)].filter(Boolean)
+  const facts = [...terms, ...(row.detail && !row.url ? [row.detail] : [])]
   return (
     <div className="pr-3 pb-3 pl-22 wrap-anywhere">
       <p>{[meaning, ...news].join(' ')}</p>
@@ -244,9 +253,29 @@ function Explanation({ recording, row }: { recording: Recording; row: Row }) {
           ))}
         </p>
       )}
+      {row.moves && row.end > row.start && <PlayPart row={row} firstAt={recording.firstAt} />}
       {check && check !== recording.heldBack && <HoldBack url={check} />}
       {row.url && <LetThrough url={row.url} isBlocked={row.blocked !== undefined} />}
     </div>
+  )
+}
+
+/** Watching a transition takes more than one go, so it starts over until someone stops it. */
+function PlayPart({ row, firstAt }: { row: Row; firstAt: number }) {
+  const { playing, playPart } = usePick('playing', 'playPart')
+  const Icon = playing ? Pause : Play
+  return (
+    <button
+      type="button"
+      className={`${signalButton} mt-3 mr-2 w-42 justify-center`}
+      onClick={() => {
+        if (playing) useFirstlook.setState({ playing: false })
+        else playPart(Math.max(row.start, firstAt), row.end)
+      }}
+    >
+      <Icon aria-hidden className="size-3.5 fill-current" />
+      {playing ? 'Pause' : 'Repeat this part'}
+    </button>
   )
 }
 

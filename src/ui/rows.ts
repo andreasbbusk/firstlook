@@ -1,8 +1,9 @@
 import type { Compared, Effect } from './compare.ts'
+import type { Moves } from './moves.ts'
 import { describeMove, formatTime, list, nameThing, nameUrl, NOTHING_YET } from './words.ts'
 
 export type Row = {
-  kind: 'request' | 'shown' | 'shift' | 'first' | 'main'
+  kind: 'request' | 'shown' | 'shift' | 'first' | 'main' | 'motion'
   start: number
   end: number
   /** What it is about. */
@@ -21,6 +22,8 @@ export type Row = {
   isUnseen?: boolean
   /** Only for what appeared: whether the server sent it. */
   isFromHtml?: boolean
+  /** Only for motion: how it moved. */
+  moves?: Moves
   effect?: Effect
   normalStart?: number
 }
@@ -95,8 +98,12 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
 /** What happened, as a sentence that needs no legend. */
 export const describeRow = ({ label, outcome }: Row) => (outcome ? `${label} ${outcome}` : label)
 
-/** When to look at a row: something can be in the page before the browser draws it. */
-export const toMoment = ({ start }: Row, firstAt: number) => Math.max(start, firstAt)
+/** When people can first see a row: something can be in the page before the browser draws it. */
+const toSeen = ({ start }: Row, firstAt: number) => Math.max(start, firstAt)
+
+/** When to look at a row. What moves shows itself halfway: many things start invisible. */
+export const toMoment = (row: Row, firstAt: number) =>
+  Math.max(toSeen(row, firstAt), row.kind === 'motion' ? (row.start + row.end) / 2 : 0)
 
 /** A round time span that fits every row, with the gap between its gridlines. */
 export function toScale(rows: Row[]) {
@@ -105,11 +112,12 @@ export function toScale(rows: Row[]) {
   return { step, span: Math.ceil(last / step) * step }
 }
 
-/** Which of three lines a request goes on, so requests at the same time stay apart. */
+/** Which line a request or a movement goes on, so those at the same time stay apart. */
 export function toLines(rows: Row[]) {
-  const ends = [0, 0, 0]
+  const lines = { request: [0, 0, 0], motion: [0, 0, 0, 0, 0] }
   return rows.map(({ kind, start, end }) => {
-    if (kind !== 'request') return 0
+    if (kind !== 'request' && kind !== 'motion') return 0
+    const ends = lines[kind]
     const free = ends.findIndex((busyUntil) => busyUntil <= start)
     const line = free < 0 ? ends.indexOf(Math.min(...ends)) : free
     ends[line] = end
@@ -121,7 +129,7 @@ export function toLines(rows: Row[]) {
 export function findCurrent(rows: Row[], firstAt: number, time: number) {
   let current = -1
   rows.forEach((row, index) => {
-    const isBefore = row.kind !== 'request' && toMoment(row, firstAt) <= time
+    const isBefore = row.kind !== 'request' && toSeen(row, firstAt) <= time
     if (isBefore && row.start >= (rows[current]?.start ?? 0)) current = index
   })
   return current

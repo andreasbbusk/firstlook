@@ -1,4 +1,5 @@
 import type { Missed, PageEvent, Thing } from '../events.ts'
+import type { Row } from './rows.ts'
 import { type Comparison, toTimeline } from './compare.ts'
 import {
   canHoldBack,
@@ -21,9 +22,9 @@ const JUMP = 20
 export const TOGETHER = 50
 
 /** The answer in plain words, one sentence each: when the page was there, and what it waited for. */
-export function describeNormal(events: PageEvent[]) {
+export function describeNormal(events: PageEvent[], moves: Row[] = []) {
   return [
-    ...describeLoad(events),
+    ...describeLoad(events, moves),
     ...describeFailed(events),
     ...describeBlocked(events),
     ...(isHalfFinished(events) ? [] : describeNext(events)),
@@ -91,7 +92,7 @@ function describeBlocked(events: PageEvent[]) {
   ]
 }
 
-function describeLoad(events: PageEvent[]) {
+function describeLoad(events: PageEvent[], moves: Row[]) {
   const first = events.find(({ kind }) => kind === 'first')
   const main = events.findLast((event) => event.kind === 'main')
   if (!first || !main) return describeEnd(events)
@@ -107,7 +108,7 @@ function describeLoad(events: PageEvent[]) {
   }
   return [
     `Your page looked half finished for ${formatTime(main.at - first.at)}.`,
-    ...explainWait(events, main),
+    ...explainWait(events, main, moves),
     ...(jump ? [`It also jumped at ${formatTime(jump.at)}. ${jump.story}`] : []),
   ]
 }
@@ -158,7 +159,8 @@ const isSomething = (thing: Thing) => nameThing(thing) !== NOTHING_YET
 /** Why the main content came later than the first thing to see. */
 export function explainWait(
   events: PageEvent[],
-  { at, addedAt, isFromHtml, thing }: Extract<PageEvent, { kind: 'main' }>,
+  { at, addedAt, isFromHtml, thing, within = [] }: Extract<PageEvent, { kind: 'main' }>,
+  moves: Row[] = [],
 ) {
   const name = nameThing(thing)
   if (at - addedAt > NOTICEABLE) {
@@ -168,6 +170,17 @@ export function explainWait(
     if (thing.tag === 'img') {
       return [
         `${name} was in the page ${since}, but its file came later. Look for a large or slow image.`,
+      ]
+    }
+    const entrance = moves.findLast(
+      ({ ids, start, end }) => end > addedAt && start < at && ids.some((id) => within.includes(id)),
+    )
+    if (entrance?.moves) {
+      const { delay, duration, stagger } = entrance.moves
+      const turn = delay || stagger ? 'waited its turn and then ' : ''
+      return [
+        `${name} was there ${since}, but an animation held it back.`,
+        `It ${turn}took ${formatTime(duration)} to come in. Pick its “${entrance.outcome!.split(' over ')[0]}” row to watch it slowly.`,
       ]
     }
     return [

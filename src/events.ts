@@ -29,8 +29,18 @@ export type PageEvent =
   | { kind: 'shift'; at: number; moved: (Thing & { x: number; y: number })[] }
   /** The first moment there was anything to see. */
   | { kind: 'first'; at: number }
-  /** The largest text or image so far. `addedAt` is when it came into the page, seen or not. */
-  | { kind: 'main'; at: number; thing: Thing; addedAt: number; isFromHtml: boolean }
+  /**
+   * The largest text or image so far. `addedAt` is when it came into the page, seen or not, and
+   * `within` holds the numbers of the elements around it that have one.
+   */
+  | {
+      kind: 'main'
+      at: number
+      thing: Thing
+      addedAt: number
+      isFromHtml: boolean
+      within?: number[]
+    }
   /** The first time the page read this key from the browser's storage. */
   | { kind: 'read'; at: number; storage: 'session' | 'local'; key: string }
 
@@ -44,8 +54,24 @@ export type Still = {
   changes: { at: number; id: number; name: string; value: string | null }[]
 }
 
+/** How something moved, for people. The rest of a `Motion` is for drawing it again. */
+export type Look = {
+  /** `frames` is a script that writes a new style on every frame. */
+  source: 'animation' | 'transition' | 'script' | 'frames'
+  /** When it started to move, after its delay. */
+  from: number
+  /** `null` when it never stops. */
+  to: number | null
+  delay: number
+  duration: number
+  easing: string
+  changes: { property: string; values: string[] }[]
+}
+
 /** Something that moved. One from the page's own CSS has a `name`, others bring their keyframes. */
 export type Motion = {
+  thing?: Thing
+  look?: Look
   at: number
   /** When the page took it away again. */
   until?: number

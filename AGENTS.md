@@ -13,6 +13,7 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
   - `compare.ts`: which things waited for a held request.
   - `verdict.ts`: the answer in sentences. `words.ts`: names for elements, moves and times.
   - `explain.ts`: what one row means, and the request to check.
+  - `moves.ts`: what people see as one movement, out of dozens of animations.
   - `rows.ts`: rows for `details.tsx`, and their marks in `player.tsx`. `stills.ts`: what was on screen at a moment, and the pictures worth showing.
   - `recording.ts` puts these together once for all views. `report.ts` turns that into Markdown and JSON.
 
@@ -36,6 +37,16 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 - **What the server sent late:** streamed HTML arrives out of sight and a script moves it into place. The recorder remembers where each element came from, so this is not blamed on JavaScript.
 - **No recorder in the page:** the server knows why (`Missed`): the app is down, sent the visitor elsewhere, or answered with something that isn't a page. Say which, never "nothing was recorded" when we know more.
 - **Dev servers build on the first visit.** The first load of each page and visitor is thrown away, once, behind a cover. Comparing with it once hid a real cause. It ends when the proxy has no open requests (`/__firstlook/built`), because a build announces nothing else. Nothing counts down before the page answers: a slow server was asked twice.
+
+## What it is for
+
+Diagnosing everything a page paints: what moves and what enters, set against the requests, slowed down without DevTools. Judge a change by whether that gets easier to see, slow down and fix. It does not compare one load with the one before.
+
+## How it finds motion
+
+- `recorder/look.ts` reads each animation when it starts. A script that writes a new `style` on every frame counts too, because GSAP and parts of Motion work that way.
+- `ui/moves.ts` joins the properties of one element, then elements that follow each other within 250 ms with the same settings. Quibble's 24 animations became 6 rows.
+- Motion that never stops gets a row but no bar, and does not count as loading.
 
 ## Rules
 

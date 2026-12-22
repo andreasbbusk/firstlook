@@ -1,3 +1,4 @@
+import { describeCode, explainMoves } from './moves.ts'
 import type { Recording } from './recording.ts'
 import type { Row } from './rows.ts'
 import { DELAY } from './store.ts'
@@ -14,8 +15,8 @@ export type Explanation = {
   clues: string[]
   /** The request to hold back to be sure. */
   check?: string
-  /** What developers and other tools call it. */
-  term?: string
+  /** What developers and other tools call it, one line each. */
+  facts?: string[]
 }
 
 export function explain(row: Row, recording: Recording): Explanation {
@@ -25,6 +26,12 @@ export function explain(row: Row, recording: Recording): Explanation {
 
 function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanation {
   const cause = findAnswerBefore(row, rows)
+
+  if (row.moves) {
+    const [meaning = '', ...clues] = explainMoves(row.moves, row.end === row.start)
+    if (cause) clues.push(`It was set off right after ${nameUrl(cause)} answered.`)
+    return { meaning, clues, facts: describeCode(row.moves), check: cause }
+  }
 
   if (row.blocked) {
     return {
@@ -75,22 +82,23 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
     return {
       meaning: 'People can lose their place or click the wrong thing.',
       clues: [explainPush(pusher?.label)],
-      term: 'Layout shift (CLS)',
+      facts: ['Layout shift (CLS)'],
     }
   }
   if (row.kind === 'first') {
     return {
       meaning: 'The screen was blank until now.',
       clues: [],
-      term: 'First Contentful Paint (FCP)',
+      facts: ['First Contentful Paint (FCP)'],
     }
   }
+  const moves = rows.filter(({ kind }) => kind === 'motion')
   const main = events.findLast((event) => event.kind === 'main')
   return {
     meaning: 'The largest text or image on the first screen.',
-    clues: main && row.start > firstAt ? explainWait(events, main) : [],
+    clues: main && row.start > firstAt ? explainWait(events, main, moves) : [],
     check: findSuspect(events),
-    term: 'Largest Contentful Paint (LCP)',
+    facts: ['Largest Contentful Paint (LCP)'],
   }
 }
 
@@ -107,13 +115,14 @@ function explainEffect({ effect, normalStart = 0, url }: Row, { heldBack }: Reco
 }
 
 function findAnswerBefore(row: Row, rows: Row[]) {
+  const startedAt = row.start - (row.moves?.delay ?? 0)
   return rows.findLast(
     ({ kind, url, end }) =>
       kind === 'request' &&
       url !== row.url &&
       url !== undefined &&
       canHoldBack(url) &&
-      end <= row.start &&
-      row.start - end < TOGETHER,
+      end <= startedAt &&
+      startedAt - end < TOGETHER,
   )?.url
 }

@@ -63,7 +63,7 @@ export function list(names: string[], limit = 2) {
 }
 
 export const formatTime = (ms: number) =>
-  ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`
+  Math.round(ms) < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`
 
 /** Another server's requests do not pass through firstlook, so they cannot be held back. */
 export const canHoldBack = (url: string) => !/^\w+:\/\//.test(url)

@@ -8,5 +8,6 @@ export const KINDS: Record<Row['kind'], { name: string; text: string; mark: stri
   shown: { name: 'Appeared', text: 'text-shown', mark: 'size-2 rounded-full bg-shown' },
   first: VISIBLE,
   main: VISIBLE,
+  motion: { name: 'Motion', text: 'text-motion', mark: 'h-1.5 min-w-1 rounded-full bg-motion' },
   shift: { name: 'Moved', text: 'text-shift', mark: 'size-2 rotate-45 bg-shift' },
 }

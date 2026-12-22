@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { Film, PageEvent } from '../events.ts'
 import { compare, toTimeline } from './compare.ts'
+import { toMoveRows } from './moves.ts'
 import { type Row, toRows, toScale } from './rows.ts'
 import { DELAY, type State, usePick } from './store.ts'
 import { nameUrl } from './words.ts'
@@ -63,7 +64,11 @@ function toRecording(source: Source): Recording {
   const { events, stills, motions } = delayed ?? normal
   const comparison =
     delayed && holding ? compare(normal.events, delayed.events, holding, DELAY) : undefined
-  const rows = toRows(comparison?.events ?? toTimeline(events).map((event) => ({ event })))
+  const moveRows = toMoveRows(motions)
+  const rows = [
+    ...toRows(comparison?.events ?? toTimeline(events).map((event) => ({ event }))),
+    ...moveRows,
+  ].toSorted((a, b) => a.start - b.start)
 
   let status: string | undefined
   if (!finished) {
@@ -74,7 +79,7 @@ function toRecording(source: Source): Recording {
   let answer = [
     ...describeRedirect(asked, path),
     ...describeStatus(answered, path),
-    ...describeNormal(events),
+    ...describeNormal(events, moveRows),
   ]
   if (isEmpty) answer = describeMissed(missed, app)
   if (comparison && holding) answer = describeDelay(holding, DELAY, comparison)

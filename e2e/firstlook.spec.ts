@@ -130,6 +130,36 @@ test('shows every kind of movement where it was', async ({ page }) => {
   for (const opacity of await opacities()) expect(opacity).toBeGreaterThan(0.3)
 })
 
+test('lists what moves next to the requests, and repeats one part of it', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/moving')
+  await page.getByLabel('Page to look at').press('Enter')
+  const log = page.getByRole('region', { name: 'What happened' })
+  for (const name of ['Transition', 'Keyframes', 'Script']) {
+    await expect(log).toContainText(`“${name}” faded in over 1.0 s`, { timeout: 10_000 })
+  }
+  // Measured from what the script did on each frame, so it can miss one.
+  await expect(log).toContainText(/“Frames” faded in over (1\.0 s|9\d\d ms)/)
+  await log.getByRole('button', { name: '“Keyframes”' }).click()
+  await expect(log).toContainText('CSS animation “show”, 1.0 s, linear')
+  await expect(log).toContainText('opacity: 0 → 1')
+
+  await page.getByText('Real time').click()
+  const repeat = log.getByRole('button', { name: 'Repeat this part' })
+  await expect(repeat).toBeInViewport({ ratio: 1 })
+  await repeat.click()
+  const slider = page.getByRole('slider', { name: 'Moment' })
+  const time = async () => Number(await slider.inputValue())
+  await expect.poll(time).toBeGreaterThan(1200)
+  // It starts over by itself, and stops where someone stops it.
+  await expect.poll(time).toBeLessThan(700)
+  await log.getByRole('button', { name: 'Pause' }).click()
+  const stopped = await time()
+  await page.waitForTimeout(200)
+  expect(await time()).toBe(stopped)
+  await expect(repeat).toBeVisible()
+})
+
 test('finishes a page that never rests, and still replays all of it', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/restless')

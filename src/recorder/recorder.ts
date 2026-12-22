@@ -76,7 +76,12 @@ if (uiOrigin && window.parent !== window) {
     }, wait)
   }
 
-  const film = createFilm({ getId: (element) => ids.get(element), toId, signal: stop.signal })
+  const film = createFilm({
+    getId: (element) => ids.get(element),
+    toId,
+    describe,
+    signal: stop.signal,
+  })
 
   const recordAdded = (records: MutationRecord[], isFromHtml: boolean) => {
     const at = performance.now()
@@ -230,8 +235,13 @@ function toMain(element: Element, at: number): PageEvent {
   let current: Element | null = element
   while (current && !origins.has(current)) current = current.parentElement
   const origin = current && origins.get(current)
+  const within: number[] = []
+  for (let one: Element | null = element; one; one = one.parentElement) {
+    const id = ids.get(one)
+    if (id !== undefined) within.push(id)
+  }
   const { at: addedAt, isFromHtml } = origin ?? { at: 0, isFromHtml: true }
-  return { kind: 'main', at, thing: describe(element), addedAt, isFromHtml }
+  return { kind: 'main', at, thing: describe(element), addedAt, isFromHtml, within }
 }
 
 function toId(element: Element) {

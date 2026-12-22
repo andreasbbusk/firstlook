@@ -71,6 +71,9 @@ export type State = {
   rate: number
   /** The row the user picked. */
   selected: number | null
+  playing: boolean
+  /** Plays only this part, over and over. */
+  part: { from: number; to: number } | null
 }
 
 type Actions = {
@@ -82,6 +85,7 @@ type Actions = {
   /** Lets an address through, or blocks it again. */
   toggleAllowed: (address: string) => void
   goTo: (time: number | null, selected?: number | null) => void
+  playPart: (from: number, to: number) => void
   receive: (message: RecorderMessage) => void
   /** The server has nothing left to build for this load. */
   endWarmUp: (load: number) => void
@@ -151,6 +155,8 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       missed: null,
       time: null,
       selected: null,
+      playing: false,
+      part: null,
     }))
   }
 
@@ -178,11 +184,13 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     time: null,
     rate: 0,
     selected: null,
+    playing: false,
+    part: null,
 
     show: (view) => {
       const { view: before, finished, holding } = get()
       if (view === before) return
-      set({ view, ...(view === 'pictures' && { time: null, selected: null }) })
+      set({ view, ...(view === 'pictures' && { time: null, selected: null, playing: false }) })
       // The page gets another size here, which ends its recording. Half a load says nothing.
       if (!finished && (view === 'page' || before === 'page')) startLoad({ holding })
     },
@@ -195,7 +203,8 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       const isAllowed = others.length < get().allowed.length
       startLoad({ allowed: isAllowed ? others : [...others, address] })
     },
-    goTo: (time, selected = null) => set({ time, selected }),
+    goTo: (time, selected = null) => set({ time, selected, playing: false, part: null }),
+    playPart: (from, to) => set({ time: from, playing: true, part: { from, to } }),
 
     receive: (message) => {
       // The page that was there before can still have something to say.
@@ -231,6 +240,8 @@ export const useFirstlook = create<State & Actions>((set, get) => {
           cookies,
           time: null,
           selected: null,
+          playing: false,
+          part: null,
           missed: null,
           finished: false,
           isDeveloping: false,
