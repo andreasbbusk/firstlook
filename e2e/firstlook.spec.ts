@@ -337,10 +337,10 @@ test('leaves alone what is not meant for it', async ({ page }) => {
     timeout: 10_000,
   })
   const address = page.getByLabel('Page to look at')
-  await address.fill('localhost:1/account')
+  await address.fill('https://example.com/account')
   await address.press('Enter')
   expect(await address.evaluate((input: HTMLInputElement) => input.validationMessage)).toContain(
-    `localhost:${targetPort}`,
+    'Only apps on this machine',
   )
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled()
   // In a field F is a letter, and with Alt an arrow belongs to the browser.
@@ -736,6 +736,52 @@ test('waits for an app that is not running yet', async ({ page }) => {
     server.close()
     server.closeAllConnections()
   }
+})
+
+test('switches to another app, from the list or by its address', async ({ page, request }) => {
+  const other = createHttpServer((_, response) =>
+    response.setHeader('content-type', 'text/html').end('<!doctype html><h1>Other app</h1>'),
+  )
+  const otherPort = await listen(other)
+  await page.goto(`http://localhost:${port}`)
+  const demoHeading = page.getByRole('button', { name: 'LCP “Demo”' })
+  await expect(demoHeading).toBeEnabled({ timeout: 10_000 })
+
+  await page.getByRole('button', { name: `localhost:${targetPort}` }).click()
+  const picker = page.getByRole('dialog', { name: 'Which app?' })
+  // Both run in this process, so they have the name of this folder.
+  await expect(picker.getByRole('button', { name: `${targetPort}` })).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+  await expect(picker.getByRole('button', { name: `${port}` })).toHaveCount(0)
+  await picker.getByRole('button', { name: `${otherPort}` }).click()
+  await expect(picker).toBeHidden()
+  await expect(page.getByRole('button', { name: 'LCP “Other app”' })).toBeEnabled({
+    timeout: 10_000,
+  })
+
+  // The server remembers it.
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'LCP “Other app”' })).toBeEnabled({
+    timeout: 10_000,
+  })
+  await page.getByLabel('Page to look at').fill(`localhost:${targetPort}/onboarding`)
+  await page.getByLabel('Page to look at').press('Enter')
+  await expect(page.getByRole('button', { name: 'LCP “Step 1' })).toBeEnabled({ timeout: 10_000 })
+
+  await page.getByRole('button', { name: `localhost:${targetPort}` }).click()
+  await expect(picker.getByLabel('Port')).toBeFocused()
+  await picker.getByLabel('Port').fill(`${port}`)
+  await picker.getByLabel('Port').press('Enter')
+  await expect(picker).toBeVisible()
+  // Another website can open this address too, but it can't choose the app.
+  const open = await request.get(`http://localhost:${port}/__firstlook/open?port=${otherPort}`)
+  expect(open.status()).toBe(403)
+  await page.getByRole('button', { name: 'Reload page' }).click()
+  await expect(page.getByRole('button', { name: 'LCP “Step 1' })).toBeEnabled({ timeout: 10_000 })
+  other.close()
+  other.closeAllConnections()
 })
 
 test('says why a page can’t be recorded', async ({ page }) => {

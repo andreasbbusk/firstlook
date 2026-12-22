@@ -152,6 +152,8 @@ export const BUILT_PATH = '/__firstlook/built'
 /** Tells the interface why the page it opened cannot be recorded. */
 export const MISSED_PATH = '/__firstlook/missed'
 export const REPORT_PATH = '/__firstlook/report'
+/** The apps that run on this machine now. */
+export const APPS_PATH = '/__firstlook/apps'
 /** Where the interface hears that someone outside it wants a recording. */
 export const ORDERS_PATH = '/__firstlook/orders'
 export const STILL_PATH = '/__firstlook/still'
@@ -178,8 +180,13 @@ export type MissedAnswer = {
   missed: Missed | null
 }
 
+/** Something that listens on this machine, named after the folder it was started from. */
+export type RunningApp = { port: number; name: string; folder: string }
+
 export type OpenOptions = {
   path: string
+  /** Another app than before. The server remembers it. */
+  port?: number
   /** With the cookies this browser has for `localhost`, or as someone who was never here. */
   visitor: 'me' | 'new'
   delay?: { url: string; ms: number }

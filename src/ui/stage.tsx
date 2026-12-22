@@ -115,9 +115,12 @@ export function Stage({ recording, time, ids }: StageProps) {
 /** Keeps the address it was created with: the page itself decides where it goes from there. */
 function LivePage({ load }: { load: number }) {
   const [{ src, name }] = useState(() => {
-    const { asked, visitor, holding, allowed } = useFirstlook.getState()
+    const { asked, port, visitor, holding, allowed } = useFirstlook.getState()
     const delay = holding ? { url: holding, ms: DELAY } : undefined
-    return { src: toOpenUrl({ path: asked, visitor, delay, allowed }), name: toVisitorState() }
+    return {
+      src: toOpenUrl({ path: asked, port, visitor, delay, allowed }),
+      name: toVisitorState(),
+    }
   })
   const finished = useFirstlook((state) => state.finished)
   useEffect(() => {

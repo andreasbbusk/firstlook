@@ -1,18 +1,26 @@
 import { expect, test } from 'vite-plus/test'
-import { toPath } from './paths.ts'
+import { toAddress } from './paths.ts'
+
+const read = (input: string) => toAddress(input, 'http://localhost:3000', 4400)
 
 test('understands what people type in an address bar', () => {
-  expect(toPath('account', 'http://localhost:3000')).toBe('/account')
-  expect(toPath(' /account?tab=2 ', 'http://localhost:3000')).toBe('/account?tab=2')
-  expect(toPath('http://localhost:3000/account#top', 'http://localhost:3000')).toBe('/account#top')
-  expect(toPath('localhost:3000', 'http://localhost:3000')).toBe('/')
-  expect(toPath('localhost-guide', 'http://localhost:3000')).toBe('/localhost-guide')
-  expect(toPath('//evil.example', 'http://localhost:3000')).toBe('/evil.example')
+  expect(read('account')).toEqual({ path: '/account' })
+  expect(read(' /account?tab=2 ')).toEqual({ path: '/account?tab=2' })
+  expect(read('http://localhost:3000/account#top')).toEqual({ path: '/account#top' })
+  expect(read('localhost:3000')).toEqual({ path: '/' })
+  expect(read('localhost-guide')).toEqual({ path: '/localhost-guide' })
+  expect(read('//evil.example')).toEqual({ path: '/evil.example' })
 })
 
-test('does not take the address of something else for a page in the app', () => {
-  expect(toPath('localhost:5173/account', 'http://localhost:3000')).toBeUndefined()
-  expect(toPath('https://example.com/account', 'http://localhost:3000')).toBeUndefined()
-  // Before the first answer it does not know which app it looks at.
-  expect(toPath('localhost:5173/account', '')).toBe('/account')
+test('takes another port for another app', () => {
+  expect(read('localhost:5173/account')).toEqual({ path: '/account', port: 5173 })
+  expect(read('http://127.0.0.1:5173')).toEqual({ path: '/', port: 5173 })
+  expect(read(':5173')).toEqual({ path: '/', port: 5173 })
+})
+
+test('refuses what it can’t show', () => {
+  expect(read('https://example.com/account')).toBeUndefined()
+  expect(read('localhost:4400')).toBeUndefined()
+  expect(read(':99999')).toBeUndefined()
+  expect(read(':nope')).toBeUndefined()
 })

@@ -30,6 +30,7 @@ It answers five questions, one for all tracks together and one for each:
 - **Move through the load.** Drag along the time axis or press Play to see the page as it was at any moment, in slow motion if you like.
 - **Use the page at full size.** Full page gives your page the whole window, live or at any moment, with the player below it.
 - **Check a cause.** Delay a request by a second. Everything that waited for it says how much later it came.
+- **Switch app.** Click `localhost:3000` in the address bar for the apps that run now, or type a port. Pasting `localhost:5173/about` works too.
 - **Choose who visits.** Use your own login, or see what a stranger sees.
 - **Work with an agent.** Copy the findings, starting with the row you have open. Or let the agent do the loop itself, as below.
 
@@ -88,12 +89,15 @@ bun run build
 node dist/cli.js 3000 # the port your app runs on
 ```
 
+The port is only where it starts: you can switch app in the address bar.
+
 The order doesn't matter: if your app isn't running yet, firstlook waits for it.
 
 No app at hand? Run `bun run demo` in another terminal and use port 4500. Its `/onboarding` page shows a shell first and the real content almost a second later.
 
 ## Good to know
 
+- The list of apps comes from `lsof`, which macOS and most Linux systems have. It leaves out databases and other programs that weren't started from a project folder. An app in a container isn't in it either, so type its port.
 - A backend on another port of `localhost` works like in your own tab: same login, same rules about who may ask. Its requests can be delayed too.
 - A backend on another server does not pass through firstlook. It can't be delayed, its writes aren't blocked, and it may refuse the copy.
 - WebSockets, server-sent events and images from a backend are left alone, so they go without your login.
