@@ -4,10 +4,9 @@ import { useFirstlook } from './store.ts'
 import { isTyping } from './views.tsx'
 
 /** Moves through the load at a fraction of its real speed and ends on the live page. */
-export function usePlayback(end: number, pictures: Picture[]) {
+export function usePlayback(canPlay: boolean, end: number, pictures: Picture[]) {
   const [isPlaying, setIsPlaying] = useState(false)
   const [speed, setSpeed] = useState(0.25)
-  const canPlay = useFirstlook((state) => state.finished)
 
   useEffect(() => {
     if (!isPlaying) return

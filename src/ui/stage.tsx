@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Logo } from './logo.tsx'
-import { toOpenUrl, toVisitorState } from './recorder-link.ts'
+import { settle, toOpenUrl, toVisitorState } from './recorder-link.ts'
 import type { Recording } from './recording.ts'
 import { StillFrame } from './still-frame.tsx'
 import { SCREEN } from './stills.ts'
@@ -47,7 +47,7 @@ export function Stage({ recording, time, ids }: StageProps) {
         >
           {/* It rests while a moment covers it. Only then, or it would stop drawing what we record. */}
           <div className={`size-full ${time === null ? '' : 'invisible'}`}>
-            <LivePage key={load} />
+            <LivePage key={load} load={load} />
           </div>
           {recording.stills.length > 0 && (
             <div className={`absolute inset-0 ${time === null ? 'invisible' : ''}`}>
@@ -73,19 +73,25 @@ export function Stage({ recording, time, ids }: StageProps) {
 }
 
 /** Keeps the address it was created with: the page itself decides where it goes from there. */
-function LivePage() {
+function LivePage({ load }: { load: number }) {
   const [{ src, name }] = useState(() => {
     const { asked, visitor, holding, allowed } = useFirstlook.getState()
     const delay = holding ? { url: holding, ms: DELAY } : undefined
     return { src: toOpenUrl({ path: asked, visitor, delay, allowed }), name: toVisitorState() }
   })
+  const finished = useFirstlook((state) => state.finished)
+  useEffect(() => {
+    if (finished) return
+    const timer = setInterval(() => void settle(load, true), 1000)
+    return () => clearInterval(timer)
+  }, [load, finished])
   return (
     <iframe
       title="Your page"
       src={src}
       name={name}
       className="size-full bg-white"
-      onLoad={() => useFirstlook.getState().settle()}
+      onLoad={() => void settle(load)}
     />
   )
 }

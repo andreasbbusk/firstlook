@@ -1,4 +1,4 @@
-import type { PageEvent, Thing } from '../events.ts'
+import type { Missed, PageEvent, Thing } from '../events.ts'
 import type { Comparison } from './compare.ts'
 import { canHoldBack, formatTime, list, nameThing, nameUrl } from './words.ts'
 
@@ -13,6 +13,42 @@ export function describeNormal(events: PageEvent[]) {
   return [...describeLoad(events), ...describeBlocked(events)]
 }
 
+/** Why there is nothing to show, and what to do about it. */
+export function describeMissed(missed: Missed | null, app: string) {
+  const address = app.replace('http://', '')
+  switch (missed?.reason) {
+    case 'down':
+      return ['Your app isn’t running.', `Start it on ${address}. Your page then loads by itself.`]
+    case 'broken':
+      return [
+        'Your app hung up.',
+        `Something runs on ${address}, but it doesn’t answer over http. Does it use https?`,
+      ]
+    case 'away':
+      return [
+        `Your app sent you to ${missed.site}.`,
+        'firstlook can only record your own app. If it wants you to log in, do that on your app’s own tab, then reload.',
+      ]
+    case 'no-page': {
+      const { status, type } = missed
+      return status >= 400
+        ? [
+            `Your app answered with ${status}.`,
+            'There was no page in the answer. Try another address.',
+          ]
+        : [
+            'This isn’t a page.',
+            `Your app answered with ${type || 'nothing'}. Try another address.`,
+          ]
+    }
+    default:
+      return [
+        'Nothing was recorded.',
+        'Check that the page opens on your app’s own tab, then reload.',
+      ]
+  }
+}
+
 function describeBlocked(events: PageEvent[]) {
   const blocked = events.flatMap((event) =>
     event.kind === 'request' && event.blocked ? [nameUrl(event.url)] : [],
@@ -24,9 +60,6 @@ function describeBlocked(events: PageEvent[]) {
 }
 
 function describeLoad(events: PageEvent[]) {
-  if (!events.length) {
-    return ['Nothing was recorded.', 'Check that your app is running, then reload.']
-  }
   const first = events.find(({ kind }) => kind === 'first')
   const main = events.findLast((event) => event.kind === 'main')
   if (!first || !main) return describeEnd(events)

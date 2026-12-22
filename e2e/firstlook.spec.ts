@@ -451,6 +451,46 @@ test('keeps running when it is asked for nonsense', async ({ request }) => {
   expect((await request.get(`http://localhost:${port}/`)).status()).toBe(200)
 })
 
+test('waits for an app that is not running yet', async ({ page }) => {
+  const appPort = await freePort()
+  const ownPort = await freePort()
+  const own = createServer({
+    targetPort: appPort,
+    assets: new URL('../dist/', import.meta.url),
+    uiOrigin: `http://localhost:${ownPort}`,
+  })
+  await listen(own, ownPort)
+  await page.goto(`http://localhost:${ownPort}`)
+  const answer = page.getByRole('complementary', { name: 'Explanation' })
+  await expect(answer).toContainText(`Start it on localhost:${appPort}`)
+  await expect(page.getByRole('button', { name: 'Play' })).toBeDisabled()
+
+  const app = createHttpServer((_, response) =>
+    response.setHeader('content-type', 'text/html').end('<!doctype html><h1>Awake</h1>'),
+  )
+  await listen(app, appPort)
+  await expect(answer).toContainText('Main content: “Awake”', { timeout: 10_000 })
+  for (const server of [own, app]) {
+    server.close()
+    server.closeAllConnections()
+  }
+})
+
+test('says why a page can’t be recorded', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  const answer = page.getByRole('complementary', { name: 'Explanation' })
+  for (const [path, reason] of [
+    ['/elsewhere', 'Your app sent you to 127.0.0.1:1.'],
+    ['/nowhere', 'Your app answered with 404.'],
+    ['/api/user', 'This isn’t a page.'],
+  ] as const) {
+    await page.getByLabel('Page to look at').fill(path)
+    await page.getByLabel('Page to look at').press('Enter')
+    await expect(answer).toContainText(reason)
+  }
+  await expect(answer).not.toContainText('secret')
+})
+
 test('records a page that the app always compresses', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/compressed')

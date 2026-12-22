@@ -42,7 +42,7 @@ export const Details = memo(function Details({ recording, current, onPeek }: Det
         aria-busy={!finished}
         className="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 [scrollbar-gutter:stable]"
       >
-        {recording.isEmpty && <Placeholder />}
+        {recording.isEmpty && !finished && <Placeholder />}
         <ol
           className={`transition-opacity duration-200 ${finished ? '' : 'opacity-45'}`}
           onMouseLeave={() => peek(null)}
@@ -104,7 +104,7 @@ function Answer({ recording }: { recording: Recording }) {
         className={`transition-opacity duration-200 ${finished || isEmpty ? '' : 'opacity-45'}`}
       >
         <p
-          className={`text-2xl leading-[1.1] font-bold tracking-[-0.025em] text-balance ${isEmpty ? 'min-h-[2lh]' : ''}`}
+          className={`text-2xl leading-[1.1] font-bold tracking-[-0.025em] text-balance ${isEmpty && !finished ? 'min-h-[2lh]' : ''}`}
         >
           {headline}
         </p>

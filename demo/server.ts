@@ -123,6 +123,9 @@ export const demo = http.createServer(async (request, response) => {
   if (request.url === '/moving') {
     return response.setHeader('content-type', 'text/html; charset=utf-8').end(moving)
   }
+  if (request.url === '/elsewhere') {
+    return response.writeHead(302, { location: 'http://127.0.0.1:1/login?to=secret' }).end()
+  }
   if (request.url === '/compressed') {
     return response
       .writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })

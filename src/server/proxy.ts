@@ -1,4 +1,4 @@
-import { BACKEND_PATH, LOGIN_HEADER, TIMING } from '../events.ts'
+import { BACKEND_PATH, LOGIN_HEADER, type Missed, TIMING } from '../events.ts'
 import http from 'node:http'
 import net from 'node:net'
 import { type Duplex, pipeline } from 'node:stream'
@@ -36,6 +36,8 @@ type Visit = {
   body?: Buffer
   /** Tells a request apart from others to the same address. */
   name?: string
+  /** For the page the interface opened: called when there is nothing to record in the answer. */
+  onMissed?: (missed: Missed) => void
 }
 
 /** Forwards a copy's traffic to the app. Only pages from `uiOrigin` may show the copy. */
@@ -96,7 +98,7 @@ export function createProxy(targetPort: number, uiOrigin: string) {
   function forwardRequest(
     request: http.IncomingMessage,
     response: http.ServerResponse,
-    { session, script, backend, body, name }: Visit,
+    { session, script, backend, body, name, onMissed }: Visit,
   ) {
     const jar = session?.jar
     const upstream = http.request(
@@ -140,18 +142,36 @@ export function createProxy(targetPort: number, uiOrigin: string) {
           delete headers['content-encoding']
         }
 
-        response.writeHead(reply.statusCode ?? 502, headers)
+        const status = reply.statusCode ?? 502
+        if (onMissed) {
+          const page = URL.parse(headers.location ?? '', `http://${request.headers.host}`)
+          if (!headers.location) {
+            const type = reply.headers['content-type']?.split(';')[0] ?? ''
+            if (!record) onMissed({ reason: 'no-page', status, type })
+          } else if (page && page.host !== request.headers.host) {
+            onMissed({ reason: 'away', site: page.host })
+          }
+        }
+
+        response.writeHead(status, headers)
         const steps = record ? [...(decompress ? [decompress()] : []), injectScript(script)] : []
         // A page that breaks off halfway only ends this answer.
         pipeline([reply, ...steps, response], () => undefined)
       },
     )
-    upstream.on('error', () => {
+    upstream.on('error', ({ code }: NodeJS.ErrnoException) => {
       if (response.headersSent) return response.destroy()
       if (backend) return failInPage(response)
+      onMissed?.({ reason: code === 'ECONNREFUSED' ? 'down' : 'broken' })
+      // It asks again by itself, so the page is there as soon as the app is.
       response
-        .writeHead(502, { 'content-type': 'text/plain; charset=utf-8' })
-        .end(`Nothing is answering on http://${targetHost}. Start your app, then reload.`)
+        .writeHead(502, {
+          'content-type': 'text/html; charset=utf-8',
+          'content-security-policy': `frame-ancestors ${uiOrigin}`,
+        })
+        .end(
+          `<!doctype html><meta http-equiv="refresh" content="1"><body style="display:grid;place-items:center;height:100vh;margin:0;font:24px system-ui;color:#655f50">Waiting for ${targetHost}`,
+        )
     })
     response.on('close', () => upstream.destroy())
     if (body) upstream.end(body)

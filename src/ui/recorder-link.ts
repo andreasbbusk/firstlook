@@ -1,6 +1,8 @@
 import { PORT } from '../config.ts'
 import {
   BUILT_PATH,
+  MISSED_PATH,
+  type MissedAnswer,
   OPEN_PATH,
   type OpenOptions,
   type RecorderMessage,
@@ -60,6 +62,18 @@ export function listenToRecorder() {
       copyOrigin,
     )
   })
+}
+
+/**
+ * Asks the server what it sent, in case the frame has nothing in it that can say so. Not every
+ * browser tells when a frame failed, so this is also asked while `isLoading`.
+ */
+export async function settle(load: number, isLoading = false) {
+  const answer = await fetch(serverOrigin + MISSED_PATH)
+    .then((response) => response.json() as Promise<MissedAnswer>)
+    .catch(() => undefined)
+  if (isLoading && !answer?.missed) return
+  useFirstlook.getState().settle(load, answer)
 }
 
 /** Puts the report at `/report.md` and `/report.json`. */

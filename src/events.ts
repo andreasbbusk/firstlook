@@ -94,8 +94,23 @@ export const LOGIN_HEADER = 'x-firstlook-login'
 export const TIMING = { name: 'firstlook-name', blocked: 'firstlook-blocked' }
 /** Answers once the app's server has nothing left to build for the page. */
 export const BUILT_PATH = '/__firstlook/built'
+/** Tells the interface why the page it opened cannot be recorded. */
+export const MISSED_PATH = '/__firstlook/missed'
 export const REPORT_PATH = '/__firstlook/report'
 export const STILL_PATH = '/__firstlook/still'
+
+/** Why there is no recorder in the page: the app's server never sent one it could go in. */
+export type Missed =
+  | { reason: 'down' | 'broken' }
+  /** The app sent the visitor to another site. */
+  | { reason: 'away'; site: string }
+  | { reason: 'no-page'; status: number; type: string }
+
+export type MissedAnswer = {
+  /** The address of the user's own server. */
+  app: string
+  missed: Missed | null
+}
 
 export type OpenOptions = {
   path: string
