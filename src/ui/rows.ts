@@ -12,6 +12,8 @@ export type Row = {
   ids: number[]
   /** Only for requests: the address to delay. */
   url?: string
+  /** Only for what appeared: whether the server sent it. */
+  isFromHtml?: boolean
   effect?: Effect
   normalStart?: number
 }
@@ -44,11 +46,12 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
       const ids = event.moved.map(({ id }) => id)
       rows.push({ ...base, kind: 'shift', label: describeMove(event), detail, ids })
     } else if (event.kind === 'shown') {
-      const key = `${event.at} ${effect}`
+      const { isFromHtml } = event
+      const key = `${event.at} ${effect} ${isFromHtml}`
       let group = groups.get(key)
       if (!group) {
         group = {
-          row: { ...base, kind: 'shown', label: '', detail: '', ids: [] },
+          row: { ...base, kind: 'shown', label: '', detail: '', ids: [], isFromHtml },
           names: [],
           selectors: [],
         }

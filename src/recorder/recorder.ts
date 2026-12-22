@@ -59,7 +59,7 @@ if (uiOrigin && window.parent !== window) {
         if (!(node instanceof Element) && (node.nodeType !== Node.TEXT_NODE || !readText(node)))
           return []
         if (hasAddedAncestor(node, added)) return []
-        return [{ kind: 'shown', at, thing: describe(element, node) }]
+        return [{ kind: 'shown', at, thing: describe(element, node), isFromHtml }]
       }),
     )
   }
