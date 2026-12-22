@@ -79,7 +79,7 @@ test('does not blame a request for what came before its answer', () => {
 test('explains main content that waits for browser storage', () => {
   const read: PageEvent = { kind: 'read', at: 890, storage: 'session', key: 'step' }
   expect(describeNormal([first, main(100), read, main(910, 900)]).join(' ')).toBe(
-    "Your page looked half finished for 810 ms: something showed after 100 ms, but the main content, “Step 1”, came after 910 ms. It was not in the HTML and no request answered in between, so it waited for your JavaScript. Before that, the page read “step” from the browser's storage. If the main content needs that, a server can't send it ready-made.",
+    "Your page looked half finished for 810 ms. Something showed after 100 ms, but the main content, “Step 1”, came after 910 ms. It was not in the HTML and no request answered in between, so it waited for your JavaScript. Before that, the page read “step” from the browser's storage. If the main content needs that, a server can't send it ready-made.",
   )
 })
 

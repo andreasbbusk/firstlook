@@ -1,5 +1,6 @@
+import { ChevronRight, HatGlasses, User } from 'lucide-react'
 import { useState } from 'react'
-import { inkButton } from './buttons.ts'
+import { inkButton, quietButton } from './buttons.ts'
 import { CopyButton } from './copy-button.tsx'
 import { Popover } from './popover.tsx'
 import { parseStorage, READ_STORAGE } from './storage.ts'
@@ -9,14 +10,26 @@ import { useFirstlook } from './store.ts'
 export function Visitor() {
   const { visitor, storage, cookies, visitAs } = useFirstlook()
   const [pasted, setPasted] = useState('')
+  const Icon = visitor === 'me' ? User : HatGlasses
   const parsed = parseStorage(pasted)
   const count = storage
     ? Object.keys(storage.local).length + Object.keys(storage.session).length
     : 0
 
   return (
-    <Popover label={visitor === 'me' ? 'Visit as you' : 'Visit as a stranger'} title="Who visits?">
-      <fieldset className="mt-3 grid gap-3">
+    <Popover
+      label={
+        <>
+          <Icon aria-hidden className="size-3.5" />
+          <span className="max-sm:sr-only">
+            {visitor === 'me' ? 'Visit as you' : 'Visit as a stranger'}
+          </span>
+        </>
+      }
+      title="Who visits?"
+      className={`${quietButton} min-h-7 shrink-0 px-2.5 py-0.5 max-sm:px-2`}
+    >
+      <fieldset className="mt-4 grid gap-2">
         <legend className="sr-only">Who visits the page</legend>
         <Choice name="You" isChecked={visitor === 'me'} onChoose={() => visitAs('me', storage)}>
           Uses the login from this browser. Log in on your app’s own tab first, then reload here.
@@ -32,8 +45,12 @@ export function Visitor() {
         </Choice>
       </fieldset>
 
-      <details className="mt-4 border-t border-line pt-3">
-        <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-request">
+      <details className="group mt-5">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md font-medium">
+          <ChevronRight
+            aria-hidden
+            className="size-4 shrink-0 transition-transform duration-200 ease-out group-open:rotate-90"
+          />
           Still logged out, or want to start halfway through?
         </summary>
         <p className="mt-2">
@@ -43,7 +60,7 @@ export function Visitor() {
         <ol className="mt-2 list-decimal space-y-2 pl-5">
           <li>
             Copy this line, then run it in the console on your app’s own tab.
-            <code className="my-1.5 block rounded-md bg-white/60 p-2 text-xs wrap-anywhere select-all">
+            <code className="my-2 block rounded-xl bg-ink/5 p-3 text-xs wrap-anywhere select-all">
               {READ_STORAGE}
             </code>
             <CopyButton text={READ_STORAGE} label="Copy line" />
@@ -56,7 +73,7 @@ export function Visitor() {
               value={pasted}
               spellCheck={false}
               aria-describedby="storage-note"
-              className="mt-1.5 block w-full rounded-md bg-white/60 p-2 text-xs focus-visible:outline-2 focus-visible:outline-request"
+              className="mt-2 block w-full rounded-xl bg-ink/5 p-3 text-xs"
               onChange={(event) => setPasted(event.target.value)}
             />
           </li>
@@ -64,7 +81,7 @@ export function Visitor() {
         <p id="storage-note" className="mt-2 text-quiet">
           {pasted && !parsed
             ? 'This is not what the line copies. Run it again and paste the whole result.'
-            : 'It stays in this tab until you close it, and is never part of a report.'}
+            : 'It stays in this tab until you close or reload it, and is never part of a report.'}
         </p>
         <button
           type="button"
@@ -91,16 +108,16 @@ type ChoiceProps = {
 
 function Choice({ name, isChecked, onChoose, children }: ChoiceProps) {
   return (
-    <label className="flex gap-3">
+    <label className="flex cursor-pointer gap-3 rounded-xl p-3.5 ring-1 ring-line transition-[box-shadow,background-color] duration-150 ring-inset hover:bg-ink/3 has-checked:bg-signal/20 has-checked:ring-2 has-checked:ring-ink">
       <input
         type="radio"
         name="visitor"
         checked={isChecked}
-        className="mt-1.5 self-start accent-request"
+        className="mt-1 size-4 shrink-0 appearance-none rounded-full border-[1.5px] border-ink/50 transition-[border-width] duration-150 checked:border-5 checked:border-ink"
         onChange={onChoose}
       />
       <span>
-        <span className="block font-medium">{name}</span>
+        <span className="block font-semibold">{name}</span>
         {children}
       </span>
     </label>

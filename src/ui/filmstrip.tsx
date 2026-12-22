@@ -4,19 +4,28 @@ import { findStill, SCREEN } from './stills.ts'
 
 const FRAMES = 10
 
-type FilmstripProps = { label?: string; stills: Still[]; firstAt: number; span: number }
+type FilmstripProps = {
+  /** Only when there are two, which are then lower to leave room for the rows. */
+  label?: string
+  stills: Still[]
+  firstAt: number
+  span: number
+}
 
 /** The page itself as a time axis: each frame shows the moment at its left edge. */
 export function Filmstrip({ label, stills, firstAt, span }: FilmstripProps) {
   return (
-    <div className="@container relative">
-      <div className="grid grid-cols-10 gap-px">
+    <div className="relative">
+      <div className="grid grid-cols-10 gap-1 max-sm:grid-cols-5">
         {Array.from({ length: FRAMES }, (_, index) => (
-          <div key={index} className="h-[6.2cqw] min-h-12 overflow-hidden bg-white/40">
+          <div
+            key={index}
+            className={`@container overflow-hidden rounded-md bg-ink/4 ring-1 ring-ink/10 max-sm:even:hidden ${label ? 'aspect-9/4' : 'aspect-8/5'}`}
+          >
             {stills.length > 0 && (
               <div
                 className="origin-top-left"
-                style={{ ...SCREEN, transform: `scale(calc(10cqw / ${SCREEN.width}px))` }}
+                style={{ ...SCREEN, transform: `scale(calc(100cqw / ${SCREEN.width}px))` }}
               >
                 <StillFrame html={findStill({ stills, firstAt }, (index / FRAMES) * span)?.html} />
               </div>
@@ -25,7 +34,7 @@ export function Filmstrip({ label, stills, firstAt, span }: FilmstripProps) {
         ))}
       </div>
       {label && (
-        <p className="absolute bottom-0 left-0 bg-ink px-1.5 py-0.5 text-xs font-medium text-panel">
+        <p className="absolute bottom-1.5 left-1.5 rounded-full bg-ink px-2 py-0.5 text-xs font-medium text-sheet">
           {label}
         </p>
       )}

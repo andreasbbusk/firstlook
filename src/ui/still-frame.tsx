@@ -36,7 +36,7 @@ export function StillFrame({ html = '', ids = NONE }: StillFrameProps) {
       title="A moment of your page"
       src={stillUrl}
       tabIndex={-1}
-      className="pointer-events-none size-full bg-white"
+      className={`pointer-events-none size-full bg-white transition-opacity duration-300 ease-out ${isReady ? '' : 'opacity-0'}`}
     />
   )
 }

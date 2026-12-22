@@ -10,6 +10,8 @@ export type Load = { events: PageEvent[]; stills: Still[] }
 const NOTHING: Load = { events: [], stills: [] }
 
 type State = {
+  /** The address of the user's own server. Known once the page has started. */
+  app: string
   /** The page the user asked for. */
   asked: string
   /** The page the app opened, which can be a login page instead. */
@@ -81,6 +83,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
   }
 
   return {
+    app: '',
     asked: '/',
     path: '/',
     visitor: 'me',
@@ -121,7 +124,8 @@ export const useFirstlook = create<State & Actions>((set, get) => {
         if (get().delayed && isOtherPage) return get().open(message.path)
         // Only a finished page can have been left by the user. Before that, it was a redirect.
         if (get().finished && isOtherPage) set({ asked: message.path, isWarmUp: true })
-        set({ path: message.path, cookies: message.cookies, time: null, selected: null })
+        const { app, path, cookies } = message
+        set({ app, path, cookies, time: null, selected: null })
         setLoad(() => NOTHING)
       }
       set({ finished: false })

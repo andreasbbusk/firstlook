@@ -43,6 +43,7 @@ if (uiOrigin && window.parent !== window) {
   send({
     source: 'firstlook',
     type: 'start',
+    app: appOrigin ?? '',
     path: location.pathname + location.search,
     cookies: Number(cookies),
   })

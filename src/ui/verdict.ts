@@ -35,12 +35,14 @@ function describeLoad(events: PageEvent[]) {
   const gap = main.at - first.at
   if (!isHalfFinished(events)) {
     return [
-      `The main content, ${name}, was there after ${formatTime(main.at)}.`,
+      `The main content was there after ${formatTime(main.at)}.`,
+      `Your browser counts ${name} as the main content.`,
       describeNext(events),
     ]
   }
   return [
-    `Your page looked half finished for ${formatTime(gap)}: something showed after ${formatTime(first.at)}, but the main content, ${name}, came after ${formatTime(main.at)}.`,
+    `Your page looked half finished for ${formatTime(gap)}.`,
+    `Something showed after ${formatTime(first.at)}, but the main content, ${name}, came after ${formatTime(main.at)}.`,
     ...explainWait(events, main),
   ]
 }

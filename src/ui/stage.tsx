@@ -23,8 +23,11 @@ export function Stage({ recording, time, ids }: StageProps) {
   }, [])
 
   return (
-    <div ref={area} className="relative grid min-h-0 place-items-center overflow-hidden">
-      <div style={{ width: SCREEN.width * scale, height: SCREEN.height * scale }}>
+    <div ref={area} className="relative aspect-8/5 min-h-0 overflow-hidden md:h-full md:max-w-3/5">
+      <div
+        className="overflow-hidden rounded-lg bg-white"
+        style={{ width: SCREEN.width * scale, height: SCREEN.height * scale }}
+      >
         <div
           className="relative origin-top-left"
           style={{ ...SCREEN, transform: `scale(${scale})` }}
