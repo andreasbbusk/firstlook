@@ -12,7 +12,7 @@ export function Details({ recording, row }: { recording: Recording; row?: Row })
   return (
     <aside
       aria-label="Explanation"
-      className="min-h-0 overflow-y-auto rounded-lg bg-panel p-5 leading-relaxed"
+      className="min-h-0 overflow-y-auto rounded-lg bg-panel p-5 leading-relaxed text-pretty"
     >
       {row ? <Moment recording={recording} row={row} /> : <Answer recording={recording} />}
     </aside>

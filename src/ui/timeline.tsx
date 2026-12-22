@@ -55,7 +55,7 @@ export function Timeline({ recording, time, onPeek }: TimelineProps) {
             </option>
           ))}
         </select>
-        <p className="w-16 font-medium tabular-nums">{time === null ? 'Live' : formatTime(time)}</p>
+        <p className="w-16 font-medium">{time === null ? 'Live' : formatTime(time)}</p>
         {chosen !== null && (
           <button
             type="button"
@@ -119,7 +119,7 @@ export function Timeline({ recording, time, onPeek }: TimelineProps) {
               {lines.map((line) => (
                 <div
                   key={line}
-                  className="absolute inset-y-0 border-l border-line pt-1 pl-1.5 text-xs text-quiet tabular-nums"
+                  className="absolute inset-y-0 border-l border-line pt-1 pl-1.5 text-xs text-quiet"
                   style={{ left: `${(line / span) * 100}%` }}
                 >
                   {formatTime(line)}
