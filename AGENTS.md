@@ -31,6 +31,8 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 
 - **A request:** the server holds it back 1 s and the page loads again. What comes more than half a second later, and not before the answer, waited for it. Timing within one load is only a hint, so the interface tells the user to check.
 - **Not a request:** the recorder marks what JavaScript added after the HTML, when it became visible, and what was read from browser storage before that. These are clues, so word them as clues.
+- **What the server sent late:** streamed HTML arrives out of sight and a script moves it into place. The recorder remembers where each element came from, so this is not blamed on JavaScript.
+- **No recorder in the page:** the server knows why (`Missed`): the app is down, sent the visitor elsewhere, or answered with something that isn't a page. Say which, never "nothing was recorded" when we know more.
 - **Dev servers build on the first visit.** The first load of each page and visitor is thrown away, once, behind a cover. Comparing with it once hid a real cause. It ends when the proxy has no open requests (`/__firstlook/built`), because a build announces nothing else. Nothing counts down before the page answers: a slow server was asked twice.
 
 ## Rules
@@ -39,13 +41,17 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 - Keep the recorder free of dependencies and of layout reads such as `getBoundingClientRect`: it must not change what it measures.
 - Write for someone who does not know the code: name elements by the words on them. Selectors belong in tooltips and the report.
 - Recording must stay cheap: copying the page took at most 0.4 ms per moment for 260 elements (2026-12-22). Turning copies into text waits until the load is over.
-- Between copies, `film.ts` only records changed attributes and animations. Stills replay them, and let the browser run the animations during playback: setting them on every frame halved the frame rate.
+- Between copies, `film.ts` only records changed attributes, changed texts and animations. Stills replay them, and let the browser run the animations during playback: setting them on every frame halved the frame rate.
 - Copies must not change data in the user's app. Only GET, HEAD and OPTIONS pass, plus GraphQL documents that hold nothing but queries (`graphql.ts`) and addresses the user let through. When unsure, block and say so in the timeline.
 - The logo is one disc with one cut, in one colour. In the app the cut is the playhead. Change `logo.tsx`, `docs/logo*.svg` and `public/favicon.svg` together.
 - The live page is one frame that never remounts: changing the view must not load it again. The views only move and cover it. Never hide it with `display: none`, or it stops drawing.
 - The interface stays quiet so the page and the rows stand out: one neutral field, one white sheet, `signal` only for Play and what is picked. Colours live in `styles.css`.
 - The interface stands still while a page loads. `store.ts` collects a load out of sight and shows it all at once; until then the last results stay, faded. Shown piece by piece, one reload moved the interface 8 times (2026-12-22).
 - Give everything around the page a fixed size, also when it is empty. The page takes the space that is left, so anything that grows resizes it.
+- A page may never rest. What repeats (`HABIT`) does not count as loading, and `LIMIT` ends every recording.
+- Read the store with `usePick` and only what you show: playback changes `time` on every frame.
+- Handle keys with `useKeys` from `keyboard.ts`, which knows when a key is meant for something else.
+- Any website can send requests to the server. One that can't be read must be refused, never thrown on.
 - The recorder says when a page is quiet: no request, finite animation or changing attribute for 600 ms. What comes later is added in one go.
 - Tailwind's `scale-*` sets `scale`, not `transform`. Name `scale` in a transition, or it jumps.
 - Explain a control with `tip()` from `tooltip.tsx`, never with `title`. Name the key there too.

@@ -55,6 +55,8 @@ bun run build
 node dist/cli.js 3000 # the port your app runs on
 ```
 
+The order doesn't matter: if your app isn't running yet, firstlook waits for it.
+
 No app at hand? Run `bun run demo` in another terminal and use port 4500. Its `/onboarding` page shows a shell first and the real content almost a second later.
 
 ## Good to know
@@ -66,7 +68,8 @@ No app at hand? Run `bun run demo` in another terminal and use port 4500. Its `/
 - Logins kept in IndexedDB, as Firebase does, don't come along yet.
 - "Main content" is the largest text or image, as browsers measure it. A form made of many small fields may not count.
 - Moments are redrawn from the page's HTML, with its animations at the right point. Canvas and video look different.
-- Layout shifts are only reported in Chromium browsers.
+- Use Chrome or another Chromium browser for full answers. Safari's engine records pages too, but there firstlook may not know which part was the main content or what moved.
+- Recording ends 15 seconds after the page started. A text or request that keeps repeating counts three times, so a clock or polling doesn't fill the list.
 - Everything stays on your machine.
 
 ## License
