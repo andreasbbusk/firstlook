@@ -7,7 +7,7 @@ import { Visitor } from './visitor.tsx'
 
 /** Works like the bar in a browser: reload, the address, and who the page thinks you are. */
 export function AddressBar() {
-  const { app, asked, load, finished, reload } = useFirstlook()
+  const { app, asked, visit, finished, reload } = useFirstlook()
   const [turns, setTurns] = useState(0)
   return (
     <div className="relative flex h-9 w-full items-center gap-1 rounded-full bg-sheet px-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-request">
@@ -29,7 +29,7 @@ export function AddressBar() {
       </button>
       <form
         key={asked}
-        className="flex min-w-0 flex-1 items-center"
+        className={`flex min-w-0 flex-1 items-center transition-opacity duration-150 ${app ? '' : 'opacity-0'}`}
         onSubmit={(event) => {
           event.preventDefault()
           const input = new FormData(event.currentTarget).get('path') as string
@@ -57,7 +57,7 @@ export function AddressBar() {
         className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
       >
         <div
-          key={load}
+          key={visit}
           data-done={finished || undefined}
           className="progress absolute inset-x-0 bottom-0 h-0.5 bg-request"
         />

@@ -48,8 +48,8 @@ export function listenToRecorder() {
     // The page that was there before may still have something to say.
     if (source === copy) useFirstlook.getState().receive(data)
   })
-  useFirstlook.subscribe(({ finished }, before) => {
-    if (!finished || before.finished) return
+  useFirstlook.subscribe(({ isDeveloping }, before) => {
+    if (!isDeveloping || before.isDeveloping) return
     copy?.postMessage(
       { source: 'firstlook', type: 'send-stills' } satisfies StillsRequest,
       copyOrigin,

@@ -17,6 +17,9 @@ const SPEEDS = [
   { value: 0.1, label: 'Very slow', name: 'Very slow', title: '10 times slower' },
 ]
 
+/** The frames of a load that is still being recorded. */
+const NOT_YET = { stills: [], motions: [], firstAt: 0 }
+
 type PlayerProps = {
   recording: Recording
   /** The moment on screen, also while the user only points at a row. */
@@ -25,7 +28,7 @@ type PlayerProps = {
 
 /** Plays the load like a video, with the page itself as the time axis. */
 export function Player({ recording, time }: PlayerProps) {
-  const { rows, span, finished, heldBack, firstAt } = recording
+  const { rows, span, finished, heldBack, isCompared, isEmpty, firstAt } = recording
   const { view, normal, goTo } = useFirstlook()
   const end = Math.max(0, ...rows.map((row) => row.end))
   const pictures = useMemo(() => toPictures(recording), [recording])
@@ -46,18 +49,24 @@ export function Player({ recording, time }: PlayerProps) {
       hidden={view === 'pictures'}
       className="relative z-20 rounded-t-2xl bg-sheet px-4 pb-2.5"
     >
-      <Controls playback={playback}>
+      <Controls playback={playback} status={isEmpty ? undefined : recording.status}>
         {isFull && current && (
           <p className="min-w-0 truncate max-sm:hidden">{describeRow(current)}</p>
         )}
       </Controls>
 
       <div className="@container relative">
-        <div className="overflow-hidden rounded-lg ring-1 ring-line">
+        <div
+          className={`overflow-hidden rounded-lg ring-1 ring-line transition-opacity duration-200 ${finished || isEmpty ? '' : 'opacity-45'}`}
+        >
           {/* Hidden instead of removed, because drawing ten pages again takes most of a second. */}
           <div className={`grid gap-px bg-line ${isFull ? 'hidden' : ''}`}>
             {heldBack && <Filmstrip label="Normal" moments={normalMoments} span={span} />}
-            <Filmstrip label={heldBack && 'Held back'} moments={recording} span={span} />
+            <Filmstrip
+              label={heldBack && 'Held back'}
+              moments={heldBack && !isCompared ? NOT_YET : recording}
+              span={span}
+            />
           </div>
           <Marks recording={recording} />
         </div>
@@ -76,7 +85,7 @@ export function Player({ recording, time }: PlayerProps) {
               style={moveTo(`${position}cqw`)}
             />
             <p
-              className="absolute -top-6 left-0 w-15 rounded-full bg-ink py-0.5 text-center text-xs font-semibold text-sheet"
+              className="absolute -top-6 left-0 w-15 rounded-full bg-ink py-0.5 text-center text-xs font-semibold text-sheet tabular-nums"
               style={moveTo(`clamp(0px, ${position}cqw - 1.875rem, 100cqw - 3.75rem)`)}
             >
               {time === null ? 'Live' : formatTime(time)}
@@ -100,7 +109,7 @@ export function Player({ recording, time }: PlayerProps) {
           }}
         />
       </div>
-      <Ticks span={span} step={recording.step} />
+      <Ticks span={isEmpty ? 0 : span} step={recording.step} />
     </section>
   )
 }
@@ -108,12 +117,9 @@ export function Player({ recording, time }: PlayerProps) {
 /** What people could see on the first line, and the requests below it. */
 function Marks({ recording: { rows, span } }: { recording: Recording }) {
   const lines = toLines(rows)
-  const requestLines = Math.max(
-    0,
-    ...rows.map(({ kind }, i) => (kind === 'request' ? lines[i]! + 1 : 0)),
-  )
+  // Always as high as three lines of requests, or the page above would change size with each load.
   return (
-    <div aria-hidden className="relative bg-sheet" style={{ height: 18 + requestLines * 7 }}>
+    <div aria-hidden className="relative h-10 bg-sheet">
       {rows.map(({ kind, start, end }, index) => {
         const isRequest = kind === 'request'
         return (
@@ -149,9 +155,13 @@ function Ticks({ span, step }: { span: number; step: number }) {
   )
 }
 
-type ControlsProps = { playback: ReturnType<typeof usePlayback>; children: ReactNode }
+type ControlsProps = {
+  playback: ReturnType<typeof usePlayback>
+  status?: string
+  children: ReactNode
+}
 
-function Controls({ playback, children }: ControlsProps) {
+function Controls({ playback, status, children }: ControlsProps) {
   const { isPlaying, speed, setSpeed, canPlay, toggle, step, pause } = playback
   const { time, goTo } = useFirstlook()
   const PlayIcon = isPlaying ? Pause : Play
@@ -199,6 +209,12 @@ function Controls({ playback, children }: ControlsProps) {
         >
           Back to live
         </button>
+      )}
+      {status && (
+        <p role="status" className="appear mx-2 flex min-w-0 items-center gap-2">
+          <span aria-hidden className="recording size-2 shrink-0 rounded-full bg-shift" />
+          <span className="truncate">{status}</span>
+        </p>
       )}
       {children}
       <div className="ml-auto pl-2">

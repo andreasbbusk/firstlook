@@ -7,9 +7,12 @@ const KEY = 'firstlook'
  * What could hold a login, and what the user let through, is left out on purpose.
  */
 export function continueSession() {
-  const saved = sessionStorage.getItem(KEY)
+  let saved = sessionStorage.getItem(KEY)
   if (saved) useFirstlook.setState(JSON.parse(saved))
-  useFirstlook.subscribe(({ asked, visitor, view }) => {
-    sessionStorage.setItem(KEY, JSON.stringify({ asked, path: asked, visitor, view }))
+  useFirstlook.subscribe(({ app, asked, visitor, view, isWarmUp }) => {
+    const next = JSON.stringify({ app, asked, path: asked, visitor, view, isWarmUp })
+    // Playback changes the time on every frame, and writing waits for the disk.
+    if (next !== saved) sessionStorage.setItem(KEY, next)
+    saved = next
   })
 }

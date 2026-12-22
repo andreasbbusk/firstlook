@@ -61,8 +61,8 @@ export function Stage({ recording, time, ids }: StageProps) {
 /** Keeps the address it was created with: the page itself decides where it goes from there. */
 function LivePage() {
   const [{ src, name }] = useState(() => {
-    const { asked, visitor, delayed, allowed } = useFirstlook.getState()
-    const delay = delayed ? { url: delayed.url, ms: DELAY } : undefined
+    const { asked, visitor, holding, allowed } = useFirstlook.getState()
+    const delay = holding ? { url: holding, ms: DELAY } : undefined
     return { src: toOpenUrl({ path: asked, visitor, delay, allowed }), name: toVisitorState() }
   })
   return <iframe title="Your page" src={src} name={name} className="size-full bg-white" />

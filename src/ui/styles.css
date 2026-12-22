@@ -128,6 +128,15 @@
   opacity: 1;
 }
 
+.recording {
+  animation: recording 700ms ease-in-out infinite alternate;
+}
+@keyframes recording {
+  to {
+    opacity: 0.25;
+  }
+}
+
 .appear {
   transition:
     opacity 160ms var(--ease-out),
@@ -143,6 +152,9 @@
   .unfolding,
   .unfold::details-content {
     transition-property: opacity, visibility, content-visibility;
+  }
+  .recording {
+    animation: none;
   }
   .popover,
   .popover:popover-open {

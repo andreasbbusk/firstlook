@@ -6,6 +6,9 @@ import { useFirstlook } from './store.ts'
 import { continueSession } from './session.ts'
 import './styles.css'
 
+// Text that changes its font moves everything around it.
+await document.fonts.load('1em "Schibsted Grotesk Variable"').catch(() => [])
+
 continueSession()
 listenToRecorder()
 useFirstlook.getState().reload()

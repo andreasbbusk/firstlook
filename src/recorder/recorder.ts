@@ -19,17 +19,22 @@ type LargestPaint = PerformanceEntry & { element: Element | null }
 const { ui: uiOrigin, app: appOrigin, cookies } = document.currentScript?.dataset ?? {}
 const IGNORED = 'script,style,template,link,meta,noscript,title'
 const TEXT_LIMIT = 80
+/** How long nothing may happen before a page counts as quiet, in milliseconds. */
+const QUIET = 600
 
 let thingCount = 0
 const ids = new WeakMap<Element, number>()
 /** When JavaScript added an element. Elements from the HTML are not in here. */
 const addedAt = new WeakMap<Element, number>()
+/** Requests from the page's code that have no answer yet. */
+let waiting = 0
 
 if (uiOrigin && window.parent !== window) {
   const send = (message: RecorderMessage) => window.parent.postMessage(message, uiOrigin)
   const sendEvents = (events: PageEvent[]) => {
     if (!events.length) return
     send({ source: 'firstlook', type: 'events', events })
+    waitUntilQuiet()
     const seen = events.find(({ kind }) => kind !== 'request' && kind !== 'read')
     if (seen) film.schedule(seen.at)
   }
@@ -44,6 +49,22 @@ if (uiOrigin && window.parent !== window) {
     cookies: Number(cookies),
   })
   const stop = new AbortController()
+
+  let quietTimer = 0
+  function waitUntilQuiet(wait = QUIET) {
+    clearTimeout(quietTimer)
+    quietTimer = window.setTimeout(() => {
+      if (stop.signal.aborted) return
+      const isBusy =
+        waiting > 0 ||
+        document.readyState !== 'complete' ||
+        performance.now() - film.changedAt() < QUIET ||
+        document.getAnimations().some(isEnding)
+      if (isBusy) waitUntilQuiet(100)
+      else send({ source: 'firstlook', type: 'quiet' })
+    }, wait)
+  }
+
   const film = createFilm({ getId: (element) => ids.get(element), toId, signal: stop.signal })
 
   const recordAdded = (records: MutationRecord[], isFromHtml: boolean) => {
@@ -171,6 +192,10 @@ if (uiOrigin && window.parent !== window) {
   })
 }
 
+/** Whether it moves now and will stop by itself. A spinner would keep a page busy forever. */
+const isEnding = ({ playState, effect }: Animation) =>
+  playState === 'running' && Number.isFinite(effect?.getComputedTiming().endTime)
+
 function findAdded(element: Element) {
   for (let current: Element | null = element; current; current = current.parentElement) {
     const at = addedAt.get(current)
@@ -215,7 +240,15 @@ function redirectBackendRequests() {
     return isLocal ? { path: BACKEND_PATH + url.host + path, isBackend: true } : undefined
   }
 
-  const fetch = window.fetch.bind(window)
+  const original = window.fetch.bind(window)
+  const fetch: typeof window.fetch = async (input, init) => {
+    waiting++
+    try {
+      return await original(input, init)
+    } finally {
+      waiting--
+    }
+  }
   window.fetch = async (input, init) => {
     const target = redirect(input instanceof Request ? input.url : input)
     if (!target) return fetch(input, init)
@@ -245,6 +278,8 @@ function redirectBackendRequests() {
   }
   XMLHttpRequest.prototype.send = function (body) {
     if (backendRequests.has(this) && this.withCredentials) this.setRequestHeader(LOGIN_HEADER, '1')
+    waiting++
+    this.addEventListener('loadend', () => waiting--, { once: true })
     return send.call(this, body)
   }
 
