@@ -34,7 +34,13 @@ export function Timeline({ recording, time, onPeek }: TimelineProps) {
   return (
     <section aria-label="What happened" className="flex min-h-0 flex-col bg-panel px-5 pt-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pb-3">
-        <button type="button" disabled={!canPlay} className={`${inkButton} w-20`} onClick={toggle}>
+        <button
+          type="button"
+          disabled={!canPlay}
+          className={`${inkButton} w-20`}
+          title="Press space to play or pause, and Escape for the live page"
+          onClick={toggle}
+        >
           {isPlaying ? 'Pause' : 'Play'}
         </button>
         <select

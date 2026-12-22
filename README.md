@@ -5,7 +5,7 @@ See what your page shows while it loads, in which order, and why.
 firstlook runs next to your dev server and opens your page. It works with any framework, because it only looks at the page itself.
 
 - **Read the answer.** "Your page looked half finished for 784 ms", followed by what the main content waited for: a request, your JavaScript, browser storage or an animation.
-- **Move through the load.** Drag over the filmstrip or press Play to see the page as it was at any moment, in slow motion if you like.
+- **Move through the load.** Drag over the filmstrip or press Play to see the page as it was at any moment, in slow motion if you like. Space plays and pauses, Escape goes back to the live page.
 - **Point at anything.** Each line explains what it means, what may have caused it and where it is on the page.
 - **Check a cause.** Hold a request back for a second. The held load appears under the normal one, and everything that waited for it is late too.
 - **Choose who visits.** Use your own login, or see what a stranger sees.
