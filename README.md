@@ -8,6 +8,20 @@ firstlook runs next to your dev server and opens your page. It works with any fr
 - **Check a request.** Pick one to load the page again with that request a second late. Everything that waited for it is late too.
 - **Point at things.** Hover over a line to outline it on the page.
 - **Pass it on.** "Copy report" gives you the same as text, for an issue or a coding agent.
+- **Choose who visits.** Use your own login, or see what a stranger sees.
+
+## Pages behind a login
+
+Log in to your app in the same browser, on `localhost`, as you normally do. Browsers share cookies between ports, so firstlook gets the same login and passes it on to its copy of your page.
+
+If your app keeps the login in browser storage instead, "Visit as you" shows how to bring it along. The same way lets you start halfway through a flow.
+
+What keeps this safe:
+
+- firstlook only answers on your own machine, and keeps cookies and storage in memory only.
+- Only firstlook's own page can use your login. Requests from other websites go through without it, and they can't show the copy in a frame.
+- The copy can only read. Requests that change data are blocked, as long as they go to your app's own address.
+- Reports name storage keys, never their values. They do contain text from your page.
 
 ## Try it
 
@@ -23,9 +37,9 @@ No app at hand? Run `bun run demo` in another terminal and use port 4500. Its `/
 
 ## Good to know
 
-- Requests that could change data are blocked, so you can't log in inside firstlook yet.
-- Each page starts with empty browser storage, not the storage your own tab has.
-- Requests to another server or port can't be held back.
+- An app that replaces your login token on every visit may log you out of its own tab, because the copy gets the new one.
+- Logins kept in IndexedDB, as Firebase does, don't come along yet.
+- A backend on another port sees the copy as a different website and may refuse it. Its requests aren't blocked or held back either.
 - "Main content" is the largest text or image, as browsers measure it. A form made of many small fields may not count.
 - Layout shifts are only reported in Chromium browsers.
 - Everything stays on your machine.

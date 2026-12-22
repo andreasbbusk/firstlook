@@ -17,10 +17,11 @@ const freePort = async () => {
 }
 
 let port: number
+let targetPort: number
 let firstlook: Server
 
 test.beforeAll(async () => {
-  const targetPort = await listen(demo)
+  targetPort = await listen(demo)
   port = await freePort()
   firstlook = createServer({
     targetPort,
@@ -85,13 +86,87 @@ test('explains why the main content came late, and points it out', async ({ page
   expect(report).toContain('`h1`')
 })
 
+test('uses the login from the app’s own tab, and can visit as a stranger', async ({
+  page,
+  context,
+}) => {
+  const own = await context.newPage()
+  await own.goto(`http://localhost:${targetPort}/login`)
+  await own.getByRole('button', { name: 'Log in' }).click()
+  await expect(own.getByRole('heading', { name: 'Hello Ada' })).toBeVisible()
+
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/account')
+  await page.getByLabel('Page to look at').press('Enter')
+  const live = page.frameLocator('iframe[title="Your page"]')
+  await expect(live.getByRole('heading', { name: 'Hello Ada' })).toBeVisible()
+  // The page's own code sees its normal cookie, but never the one it may not read.
+  await expect(live.locator('#theme')).toHaveText('theme=dark')
+
+  await page.getByRole('button', { name: 'Visit as you' }).click()
+  await page.getByRole('radio', { name: 'A stranger' }).check()
+  await expect(live.getByRole('heading', { name: 'Log in' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(
+    page
+      .getByRole('region', { name: 'What happened' })
+      .getByText('Your app opened /login instead of /account.'),
+  ).toBeVisible({
+    timeout: 10_000,
+  })
+})
+
+test('starts with the storage the user brings, on every load', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/onboarding')
+  await page.getByLabel('Page to look at').press('Enter')
+  await page.getByRole('button', { name: 'Visit as you' }).click()
+  await page.getByText('Still logged out').click()
+  await page.getByLabel('Paste it here').fill('{"local":{},"session":{"onboarding-step":"3"}}')
+  await page.getByRole('button', { name: 'Load with this storage' }).click()
+  const live = page.frameLocator('iframe[title="Your page"]')
+  await expect(live.getByRole('heading', { name: 'Step 3' })).toBeVisible()
+  await page.getByRole('radio', { name: 'A stranger' }).check()
+  await expect(live.getByRole('heading', { name: 'Step 1' })).toBeVisible()
+})
+
+test('never lends the login to another website', async ({ page, context }) => {
+  const own = await context.newPage()
+  await own.goto(`http://localhost:${targetPort}/login`)
+  await own.getByRole('button', { name: 'Log in' }).click()
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/account')
+  await page.getByLabel('Page to look at').press('Enter')
+  const live = page.frameLocator('iframe[title="Your page"]')
+  await expect(live.getByRole('heading', { name: 'Hello Ada' })).toBeVisible()
+
+  const seen: (string | undefined)[] = []
+  demo.on('request', ({ url, headers }) => {
+    if (url?.includes('from-evil')) seen.push(headers.cookie)
+  })
+  const copy = `http://a.localhost:${port}`
+  // Another address on this machine, because Chrome keeps public websites from it altogether.
+  const evilServer = createHttpServer((_, response) =>
+    response.setHeader('content-type', 'text/html')
+      .end(`<img src="${copy}/image?from-evil"><iframe src="${copy}/frame?from-evil"></iframe>
+      <iframe src="http://localhost:${port}/__firstlook/open?path=/account&visitor=me"></iframe>`),
+  )
+  const evil = await context.newPage()
+  await evil.goto(`http://127.0.0.1:${await listen(evilServer)}/`)
+  await expect.poll(() => seen.length).toBe(2)
+  expect(seen).toEqual([undefined, undefined])
+  for (const frame of evil.frames().slice(1)) expect(frame.url()).toContain('chrome-error')
+  evilServer.close()
+  const read = evil.evaluate((url) => fetch(url, { credentials: 'include' }), `${copy}/account`)
+  await expect(read).rejects.toThrow('Failed to fetch')
+})
+
 test('only opens pages in the app', async ({ request }) => {
   const open = (path: string) =>
-    request.get(`http://127.0.0.1:${port}/__firstlook/open?path=${encodeURIComponent(path)}`, {
-      headers: { host: `a.localhost:${port}` },
+    request.get(`http://localhost:${port}/__firstlook/open?path=${encodeURIComponent(path)}`, {
       maxRedirects: 0,
     })
-  expect((await open('/a?b=c')).headers().location).toBe('/a?b=c')
+  expect((await open('/a?b=c')).headers().location).toBe(`http://a.localhost:${port}/a?b=c`)
   for (const path of ['//evil.example', '/\\evil.example', 'https://evil.example']) {
     expect((await open(path)).status()).toBe(403)
   }

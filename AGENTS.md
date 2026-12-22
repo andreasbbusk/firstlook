@@ -13,6 +13,15 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
   - `verdict.ts`: the answer in sentences. `words.ts`: names for elements, moves and times.
   - `cascade-rows.ts`: rows for `cascade.tsx`, which only draws. `report.ts`: the same as Markdown.
 
+## The login
+
+`/__firstlook/open` runs on `localhost`, where the browser sends the app's cookies because cookies ignore ports. The server keeps them in a jar per visit and adds them to what the copy asks for. The frame itself is on another site, where browsers drop most cookies.
+
+- Only add the jar to requests that pass `isOwnRequest`. Every website the user visits can send requests to this machine.
+- Keep `frame-ancestors` on every page of a copy: the app's own protection is removed.
+- Never put cookies or storage values in an address, a log or a report. Storage reaches the copy through `window.name`.
+- `e2e` attacks this from another address. Keep that test when you change the server.
+
 ## How it finds causes
 
 - **A request:** the server holds it back 1 s and the page loads again. What comes more than half a second later, and not before the answer, waited for it. Timing within one load is only a hint, so the interface tells the user to check.

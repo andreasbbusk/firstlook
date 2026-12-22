@@ -10,7 +10,7 @@ const request = (at: number): PageEvent => ({
   status: 200,
 })
 const start = (path: string) =>
-  useFirstlook.getState().receive({ source: 'firstlook', type: 'start', path })
+  useFirstlook.getState().receive({ source: 'firstlook', type: 'start', path, cookies: 0 })
 const record = (...events: PageEvent[]) =>
   useFirstlook.getState().receive({ source: 'firstlook', type: 'events', events })
 
@@ -64,4 +64,10 @@ test('loads a page once more after warming up, also when it redirects every time
   start('/new?visit=2')
   vi.advanceTimersByTime(1500)
   expect(useFirstlook.getState()).toMatchObject({ load: load + 1, finished: true })
+})
+
+test('remembers what the user asked for when the app opens a login page instead', () => {
+  useFirstlook.getState().open('/account')
+  start('/login')
+  expect(useFirstlook.getState()).toMatchObject({ asked: '/account', path: '/login' })
 })

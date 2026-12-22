@@ -21,7 +21,7 @@ const KINDS = {
 
 /** Every row sits at its moment, so order reads downwards and time reads across. */
 export function Cascade() {
-  const { path, normal, delayed, finished, isWarmUp, delay } = useFirstlook()
+  const { asked, path, normal, delayed, finished, isWarmUp, delay } = useFirstlook()
   const comparison = delayed && compare(normal, delayed.events, delayed.url, DELAY)
   const rows = toRows(comparison?.events ?? toTimeline(normal).map((event) => ({ event })))
   const events = delayed?.events ?? normal
@@ -32,7 +32,9 @@ export function Cascade() {
   if (delayed) verdict = [`Loading again with ${delayed.url} held back…`]
   if (finished) {
     verdict =
-      delayed && comparison ? describeDelay(delayed.url, DELAY, comparison) : describeNormal(normal)
+      delayed && comparison
+        ? describeDelay(delayed.url, DELAY, comparison)
+        : [...describeRedirect(asked, path), ...describeNormal(normal)]
   }
   const [headline, ...explanation] = verdict
 
@@ -90,6 +92,15 @@ export function Cascade() {
       </div>
     </section>
   )
+}
+
+function describeRedirect(asked: string, path: string) {
+  const withoutQuery = (address: string) => address.split('?')[0]
+  if (withoutQuery(asked) === withoutQuery(path)) return []
+  return [
+    `Your app opened ${path} instead of ${asked}.`,
+    'If you need to be logged in, log in on your app’s own tab, then reload here.',
+  ]
 }
 
 type CascadeRowProps = {
