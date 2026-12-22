@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useKeys } from './keyboard.ts'
+import { isWanted } from './filter.ts'
+import { useKeys } from './hotkeys.ts'
+import type { Recording } from './recording.ts'
+import { toMoment } from './rows.ts'
 import type { Picture } from './stills.ts'
 import { useFirstlook } from './store.ts'
 
@@ -7,7 +10,12 @@ import { useFirstlook } from './store.ts'
 const REST = 500
 
 /** Moves through the load at a fraction of its real speed and ends on the live page. */
-export function usePlayback(canPlay: boolean, end: number, pictures: Picture[]) {
+export function usePlayback(
+  { rows, firstAt }: Pick<Recording, 'rows' | 'firstAt'>,
+  canPlay: boolean,
+  end: number,
+  pictures: Picture[],
+) {
   const isPlaying = useFirstlook((state) => state.playing)
   const [speed, setSpeed] = useState(0.25)
 
@@ -54,28 +62,50 @@ export function usePlayback(canPlay: boolean, end: number, pictures: Picture[]) 
     goTo(next?.at ?? null)
   }
 
-  useKeys((event) => {
-    const { target, key } = event
-    const { view, time, goTo, show, isPicking, focus, look, toggleTall } = useFirstlook.getState()
-    const isControl = target instanceof HTMLElement && target.matches('button, a, summary')
-    const hasArrows = target instanceof HTMLInputElement
-    if (key === 'Escape') {
-      if (isPicking || (focus && time === null)) look({ isPicking: false, focus: null })
-      else if (time === null) show('overview')
-      else goTo(null)
-    } else if (!canPlay || view === 'pictures') {
-      return
-    } else if (key === 'e') {
-      toggleTall()
-    } else if (key === 'p') {
-      look({ isPicking: !isPicking })
-    } else if (key === ' ' && !isControl) {
-      event.preventDefault()
-      toggle()
-    } else if ((key === 'ArrowLeft' || key === 'ArrowRight') && !hasArrows) {
-      step(key === 'ArrowLeft' ? -1 : 1)
-    }
-  })
+  /** To the row before or after the open one, out of those someone wants to see. */
+  const stepRow = (direction: -1 | 1) => {
+    const { selected, filters, focus, goTo } = useFirstlook.getState()
+    const wanted = rows.flatMap((row, index) => (isWanted(row, filters, focus) ? [index] : []))
+    const next =
+      selected === null
+        ? wanted.at(direction === 1 ? 0 : -1)
+        : direction === 1
+          ? wanted.find((index) => index > selected)
+          : wanted.findLast((index) => index < selected)
+    if (next !== undefined) goTo(toMoment(rows[next]!, firstAt), next)
+  }
+
+  /** Space plays what is open, if that moves. The Play button always plays the page. */
+  const toggleOpen = () => {
+    const { selected, playing, part, playPart } = useFirstlook.getState()
+    const row = rows[selected ?? -1]
+    if (!playing && !part && row?.moves && row.end > row.start) {
+      playPart(Math.max(row.start, firstAt), row.end)
+    } else toggle()
+  }
+
+  /** One step back each time: from what was opened last to what was there first. */
+  const goBack = () => {
+    const { time, focus, filters, isPicking, goTo, look, show } = useFirstlook.getState()
+    if (isPicking) look({ isPicking: false })
+    else if (time !== null) goTo(null)
+    else if (focus) look({ focus: null })
+    else if (filters.length) look({ filters: [] })
+    else show('overview')
+  }
+
+  const view = useFirstlook((state) => state.view)
+  const isTall = useFirstlook((state) => state.isTall)
+  const isOff = !canPlay || view === 'pictures'
+  const hasNoRows = isOff || (view === 'page' && !isTall)
+  useKeys([
+    { hotkey: 'Escape', callback: goBack },
+    { hotkey: 'Space', callback: toggleOpen, isOff },
+    { hotkey: 'ArrowLeft', callback: () => step(-1), isOff, isRepeating: true },
+    { hotkey: 'ArrowRight', callback: () => step(1), isOff, isRepeating: true },
+    { hotkey: 'ArrowUp', callback: () => stepRow(-1), isOff: hasNoRows, isRepeating: true },
+    { hotkey: 'ArrowDown', callback: () => stepRow(1), isOff: hasNoRows, isRepeating: true },
+  ])
 
   return {
     isPlaying,

@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test'
 import type { Look, Motion } from '../events.ts'
 import { addStep, type Run, runToLook } from '../recorder/look.ts'
-import { describeCode, explainMoves, toMoveRows } from './moves.ts'
+import { describeMoves, describeTimings, toMoveRows } from './moves.ts'
 
 const fade = { property: 'opacity', values: ['0', '1'] }
 const motion = (id: number, text: string, look: Partial<Look> = {}): Motion => ({
@@ -27,8 +27,8 @@ test('shows cards that follow each other as one movement', () => {
     motion(3, 'C', { from: 200, to: 700 }),
   ])
   expect(others).toEqual([])
-  expect(row).toMatchObject({ label: '“A”, “B” and 1 more', outcome: 'faded in over 600 ms' })
-  expect(explainMoves(row!.moves!, false)[0]).toBe('Each takes 500 ms, and they start 50 ms apart.')
+  expect(row).toMatchObject({ label: '“A”, “B” and 1 more', outcome: '600 ms' })
+  expect(describeMoves(row!.moves!)).toContainEqual(['Stagger', '50 ms'])
 })
 
 test('keeps movements apart that were made differently or come much later', () => {
@@ -47,10 +47,14 @@ test('joins what the browser and a script move on one element, and names the num
     motion(1, 'A', { delay: 40 }),
   ])
   expect(others).toEqual([])
-  expect(describeCode(row!.moves!)).toEqual([
-    'CSS transition, 500 ms, ease-out, 40 ms delay',
-    'opacity: 0 → 1',
-    'transform: translateY(8px) → none',
+  expect(row!.term).toBe('Transition')
+  expect(describeMoves(row!.moves!)).toEqual([
+    ['Duration', '500 ms'],
+    ['Easing', 'ease-out'],
+    ['Delay', '40 ms'],
+    ['opacity', '0 → 1'],
+    ['transform', 'translateY(8px) → none'],
+    ['Cost', 'compositor only'],
   ])
 })
 
@@ -67,10 +71,11 @@ test('joins them too when a busy page lets the script start late', () => {
 test('says what is heavy, and that endless motion is not loading', () => {
   const height = { property: 'height', values: ['0px', '90px'] }
   const [row] = toMoveRows([motion(1, 'A', { changes: [height] })])
-  expect(explainMoves(row!.moves!, false).join(' ')).toContain('Changing height makes the browser')
+  expect(describeMoves(row!.moves!)).toContainEqual(['Cost', 'layout on every frame'])
+  expect(describeTimings([row!]).join(' ')).toContain('Animating height costs a layout')
   const spinners = toMoveRows([motion(1, '', { to: null }), motion(2, '', { to: null, from: 900 })])
   expect(spinners).toMatchObject([
-    { label: 'An empty box and 1 more', outcome: 'keep moving', start: 100, end: 100 },
+    { label: 'p and 1 more', outcome: 'infinite', start: 100, end: 100 },
   ])
 })
 
@@ -81,4 +86,15 @@ test('knows a script that moves something from one that sets it once', () => {
   expect(runs).toHaveLength(2)
   expect(runToLook(runs[0]!, 2000)).toMatchObject({ from: 100, to: 200, changes: [fade] })
   expect(runToLook(runs[1]!, 2000)).toBeUndefined()
+})
+
+test('says whether the page moves everything the same way', () => {
+  const same = [motion(1, 'A'), motion(2, 'B')]
+  expect(describeTimings(toMoveRows(same))).toEqual(['Everything uses 500 ms ease-out.'])
+  const other = motion(3, 'C', { duration: 200, to: 300 })
+  expect(describeTimings(toMoveRows([...same, other]))).toEqual([
+    '2 different timings.',
+    '500 ms ease-out (2) and 200 ms ease-out (1).',
+  ])
+  expect(describeTimings([])).toEqual(['No animations while the page loads.'])
 })

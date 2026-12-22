@@ -38,7 +38,7 @@ export function Stage({ recording, time, ids }: StageProps) {
   return (
     <div
       ref={area}
-      className={`relative z-10 min-h-0 ${isFull ? 'flex-1' : 'aspect-8/5 md:h-full md:max-w-[calc(100%-21rem)] md:shrink-0'}`}
+      className={`relative z-10 min-h-0 ${isFull ? 'flex-1' : 'aspect-8/5 md:h-full md:max-w-[calc(100%-24rem)] md:shrink-0'}`}
     >
       <div
         className={`overflow-hidden bg-white ${isFull ? '' : 'rounded-lg'}`}

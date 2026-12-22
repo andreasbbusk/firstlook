@@ -25,8 +25,11 @@ export type PageEvent =
     }
   /** `isFromHtml` tells what the server sent from what JavaScript added. */
   | { kind: 'shown'; at: number; thing: Thing; isFromHtml: boolean }
-  /** `x` and `y` are how far each thing moved, in pixels. Both are 0 when that is unknown. */
-  | { kind: 'shift'; at: number; moved: (Thing & { x: number; y: number })[] }
+  /**
+   * `score` is what the browser adds to CLS. `x` and `y` are how far each thing moved, in pixels.
+   * Both are 0 when that is unknown.
+   */
+  | { kind: 'shift'; at: number; score: number; moved: (Thing & { x: number; y: number })[] }
   /** The first moment there was anything to see. */
   | { kind: 'first'; at: number }
   /**

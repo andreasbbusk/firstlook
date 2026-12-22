@@ -1,23 +1,18 @@
 import { expect, test } from 'vite-plus/test'
-import { countRows, describeTimings, isWanted } from './filter.ts'
+import { countRows, isWanted, toggleFilter } from './filter.ts'
 import type { Row } from './rows.ts'
 
-const row = (kind: Row['kind'], ids: number[] = [], change: Partial<Row> = {}): Row => ({
+const row = (kind: Row['kind'], ids: number[] = []): Row => ({
   kind,
+  term: '',
   start: 0,
   end: 0,
   label: '',
   detail: '',
   ids,
-  ...change,
 })
-const fade = (duration: number, easing = 'ease-out') =>
-  row('motion', [], {
-    end: duration,
-    moves: { source: 'transition', duration, easing, delay: 0, changes: [], count: 1, stagger: 0 },
-  })
 
-test('narrows down by kind and by element, also when only its parent moved', () => {
+test('narrows down by track and by element, also when only its parent moved', () => {
   const rows = [
     row('request'),
     row('first'),
@@ -25,18 +20,17 @@ test('narrows down by kind and by element, also when only its parent moved', () 
     row('motion', [2]),
     row('shift', [9]),
   ]
-  expect(countRows(rows, null)).toEqual({ all: 5, requests: 1, enters: 2, motion: 1, jumps: 1 })
+  expect(countRows(rows, null)).toEqual({ network: 1, paint: 2, animation: 1, shift: 1 })
   const focus = { ids: [2, 1], name: 'A' }
-  expect(rows.map((one) => isWanted(one, 'all', focus))).toEqual([false, false, true, true, false])
-  expect(isWanted(rows[2]!, 'motion', focus)).toBe(false)
+  expect(rows.map((one) => isWanted(one, [], focus))).toEqual([false, false, true, true, false])
+  expect(isWanted(rows[2]!, ['animation'], focus)).toBe(false)
+  expect(rows.filter((one) => isWanted(one, ['network', 'animation'], null))).toHaveLength(2)
 })
 
-test('says whether the page moves everything the same way', () => {
-  expect(describeTimings([fade(500), fade(500)])).toBe(
-    'Everything that comes in uses 500 ms ease-out.',
-  )
-  expect(describeTimings([fade(200), fade(500), fade(500)])).toBe(
-    '2 different timings: 500 ms ease-out and 200 ms ease-out.',
-  )
-  expect(describeTimings([row('motion')])).toBeUndefined()
+test('shows one track, adds another, and goes back to everything', () => {
+  expect(toggleFilter(['network'], 'paint', false)).toEqual(['paint'])
+  expect(toggleFilter(['network'], 'paint', true)).toEqual(['network', 'paint'])
+  expect(toggleFilter(['network', 'paint'], 'paint', false)).toEqual(['paint'])
+  expect(toggleFilter(['network', 'paint'], 'paint', true)).toEqual(['network'])
+  expect(toggleFilter(['paint'], 'paint', false)).toEqual([])
 })

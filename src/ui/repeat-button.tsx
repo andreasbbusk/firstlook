@@ -1,4 +1,5 @@
 import { Pause, Play } from 'lucide-react'
+import { tip } from './hotkeys.ts'
 import type { Row } from './rows.ts'
 import { useFirstlook, usePick } from './store.ts'
 
@@ -11,6 +12,7 @@ export function RepeatButton({ row, firstAt, className }: RepeatButtonProps) {
   return (
     <button
       type="button"
+      {...tip('Only this animation, over and over', 'Space')}
       className={className}
       onClick={() => {
         if (playing) useFirstlook.setState({ playing: false })
@@ -18,7 +20,7 @@ export function RepeatButton({ row, firstAt, className }: RepeatButtonProps) {
       }}
     >
       <Icon aria-hidden className="size-3.5 shrink-0 fill-current" />
-      {playing ? 'Pause' : 'Repeat this part'}
+      {playing ? 'Pause' : 'Loop'}
     </button>
   )
 }

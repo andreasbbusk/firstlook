@@ -12,10 +12,10 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 - `src/ui` is the React interface. It receives events with `postMessage` and keeps them in one Zustand store. Views derive everything from those events, in small functions with tests:
   - `compare.ts`: which things waited for a held request.
   - `verdict.ts`: the answer in sentences. `words.ts`: names for elements, moves and times.
-  - `explain.ts`: what one row means, and the request to check.
+  - `explain.ts`: the spec sheet of one row, and the request to delay. `summary.ts`: the answer to each filter's question. `metrics.ts`: FCP, LCP and CLS.
   - `moves.ts`: what people see as one movement, out of dozens of animations.
-  - `filter.ts`: which rows someone wants to see. The list drops the others, the small timeline only fades them, because one thing is often late because of another.
-  - `rows.ts`: rows for `details.tsx`, and their marks in `player.tsx`. `stills.ts`: what was on screen at a moment, and the pictures worth showing.
+  - `filter.ts`: which rows someone wants to see. The list and the timeline drop the others. Fading them was tried: people still saw them. Shift-click combines tracks for when one thing is late because of another.
+  - `rows.ts`: rows for `details.tsx` and `moment.tsx`, and their marks in `player.tsx`. `stills.ts`: what was on screen at a moment, and the pictures worth showing.
   - `recording.ts` puts these together once for all views. `report.ts` turns that into Markdown and JSON.
 
 ## The login
@@ -53,24 +53,25 @@ Diagnosing everything a page paints: what moves and what enters, set against the
 
 - Never depend on the user's framework. Everything must work from HTML, requests and DOM changes.
 - Keep the recorder free of dependencies and of layout reads such as `getBoundingClientRect`: it must not change what it measures.
-- Write for someone who does not know the code: name elements by the words on them. Selectors belong in tooltips and the report.
+- Write for a front-end developer who knows how browsers work. Use the terms of DevTools and web.dev: fetch, FCP, LCP, layout shift, WAAPI, compositor. Name elements by the words on them, or by their selector. Every filter answers one question; a filter that has none does not belong.
+- Each fact has one short name and one value. Sentences are only for what no value says.
 - Recording must stay cheap: copying the page took at most 0.4 ms per moment for 260 elements (2026-12-22). Turning copies into text waits until the load is over.
 - Between copies, `film.ts` only records changed attributes, changed texts and animations. Stills replay them, and let the browser run the animations during playback: setting them on every frame halved the frame rate.
 - Copies must not change data in the user's app. Only GET, HEAD and OPTIONS pass, plus GraphQL documents that hold nothing but queries (`graphql.ts`) and addresses the user let through. When unsure, block and say so in the timeline.
 - The logo is one disc with one cut, in one colour. In the app the cut is the playhead. Change `logo.tsx`, `docs/logo*.svg` and `public/favicon.svg` together.
 - The live page is one frame that never remounts: changing the view must not load it again. The views only move and cover it. Never hide it with `display: none`, or it stops drawing.
-- Four colours, one for each filter: requests, what enters, motion, jumps. Never add a colour without a filter.
+- Four colours, one for each filter: network, paint, animation, layout shift. Never add a colour without a filter.
 - The interface stays quiet so the page and the rows stand out: one neutral field, one white sheet, `signal` only for Play and what is picked. Colours live in `styles.css`.
 - The interface stands still while a page loads. `store.ts` collects a load out of sight and shows it all at once; until then the last results stay, faded. Shown piece by piece, one reload moved the interface 8 times (2026-12-22).
 - Give everything around the page a fixed size, also when it is empty. The page takes the space that is left, so anything that grows resizes it.
 - A page may never rest. What repeats (`HABIT`) does not count as loading, and `LIMIT` ends every recording.
 - Read the store with `usePick` and only what you show: playback changes `time` on every frame.
-- Handle keys with `useKeys` from `keyboard.ts`, which knows when a key is meant for something else.
+- Handle keys with `useKeys` from `hotkeys.ts`, a thin layer over TanStack Hotkeys, which knows when a field or button needs a key itself. Set `isOff` when a key does nothing, or it is taken from the browser: an arrow would no longer scroll.
 - Any website can send requests to the server. One that can't be read must be refused, never thrown on.
 - The recorder says when a page is quiet: no request, finite animation or changing attribute for 600 ms. What comes later is added in one go.
 - Tailwind's `scale-*` sets `scale`, not `transform`. Name `scale` in a transition, or it jumps.
 - A bar is 36 px high and what lies in it 28 px, so the gap is 4 px on every side and the round ends share one centre. Never override a size in `buttons.ts` with a second class: which one wins depends on the order in the stylesheet, and a 28 px button came out as 32 px that way.
-- Explain a control with `tip()` from `tooltip.tsx`, never with `title`. Name the key there too.
+- Explain a control with `tip()` from `hotkeys.ts`, never with `title`. Name the key there too.
 - Never animate the page or the views. Scaling a page with heavy effects dropped to 13-80 frames a second, and view transitions froze for half a second (Quibble, 2026-12-22). Small controls may move, with only `transform` and `opacity`.
 - The playhead glides only to a row someone points at. Playback, dragging and keys move it at once.
 - Listen on loopback only, and send recordings only to the interface's own origin.

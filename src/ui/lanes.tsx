@@ -4,7 +4,7 @@ import { isWanted } from './filter.ts'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
 import { RepeatButton } from './repeat-button.tsx'
-import { describeRow, toMoment } from './rows.ts'
+import { toMoment } from './rows.ts'
 import { usePick } from './store.ts'
 import { formatTime } from './words.ts'
 
@@ -14,8 +14,8 @@ const LATE = 60
 /** The same time axis with a line for everything, so nothing overlaps and all of it has a name. */
 export const Lanes = memo(function Lanes({ recording }: { recording: Recording }) {
   const { rows, span, firstAt, finished } = recording
-  const { filter, focus, selected, goTo, view } = usePick(
-    'filter',
+  const { filters, focus, selected, goTo, view } = usePick(
+    'filters',
     'focus',
     'selected',
     'goTo',
@@ -28,8 +28,8 @@ export const Lanes = memo(function Lanes({ recording }: { recording: Recording }
       className="h-[36dvh] overflow-y-auto overscroll-contain bg-sheet py-1 [scrollbar-width:none]"
     >
       {rows.map((row, index) => {
-        if (!isWanted(row, filter, focus)) return null
-        const { kind, start, end, moves } = row
+        if (!isWanted(row, filters, focus)) return null
+        const { kind, term, label, outcome, start, end, moves } = row
         const isBar = end > start
         const isLate = toPlace(start) > LATE
         const timing = moves &&
@@ -59,10 +59,11 @@ export const Lanes = memo(function Lanes({ recording }: { recording: Recording }
                     : { left: `max(0.5rem, ${toPlace(start)}%)` }
                 }
               >
-                <span className="truncate font-medium">{describeRow(row)}</span>
-                {timing && (
-                  <span className="shrink-0 text-quiet">{timing.filter(Boolean).join(', ')}</span>
-                )}
+                <span className={`shrink-0 font-medium ${KINDS[kind].text}`}>{term}</span>{' '}
+                <span className="truncate font-medium">{label}</span>{' '}
+                <span className="shrink-0 text-quiet">
+                  {timing ? timing.filter(Boolean).join(', ') : outcome}
+                </span>
               </span>
               {moves && moves.delay > 0 && (
                 <span

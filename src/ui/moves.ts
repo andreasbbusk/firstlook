@@ -39,17 +39,14 @@ export function toMoveRows(motions: Motion[]): Row[] {
     const end = to === null ? from : Math.max(...group.map((one) => one.to ?? one.from))
     const count = new Set(group.map(({ thing }) => thing.id)).size
     const names = new Set(group.map(({ thing }) => nameThing(thing)))
-    const verb = describeChange(look.changes)
     return {
       kind: 'motion',
+      term: TERMS[look.source],
       start: from,
       end,
       label:
         names.size === 1 && count > 1 ? `${[...names][0]} and ${count - 1} more` : list([...names]),
-      outcome:
-        to === null
-          ? `${count > 1 ? 'keep' : 'keeps'} moving`
-          : `${verb} over ${formatTime(end - from)}`,
+      outcome: to === null ? 'infinite' : formatTime(end - from),
       detail: [...new Set(group.map(({ thing }) => thing.selector))].join(', '),
       ids: group.map(({ thing }) => thing.id),
       moves: {
@@ -111,34 +108,40 @@ const identify = ({ source, name, duration, easing, to, changes }: Move) =>
 
 const LAYOUT =
   /^(width|height|top|left|right|bottom|inset|margin|padding|(min|max)-(width|height)|font-size|border(-\w+)?-width|line-height|gap|flex-basis|grid-template-\w+)/
+const COMPOSITED = /^(opacity|transform|translate|scale|rotate|offset|filter|backdrop-filter)/
 
-function describeChange(changes: Look['changes']) {
-  const has = (pattern: RegExp) => changes.some(({ property }) => pattern.test(property))
-  const opacity = changes.find(({ property }) => property === 'opacity')?.values
-  if (opacity && opacity.length > 1) {
-    return Number(opacity.at(-1)) >= Number(opacity[0]) ? 'faded in' : 'faded out'
-  }
-  if (has(/^(transform|translate|scale|rotate|offset)/)) return 'moved'
-  if (has(LAYOUT)) return 'changed size'
-  if (has(/color|background|fill|stroke/)) return 'changed colour'
-  return 'changed'
+/** The API that made it, which is also what to search the code for. */
+const TERMS = {
+  animation: 'Keyframes',
+  transition: 'Transition',
+  script: 'WAAPI',
+  frames: 'rAF',
 }
 
-const SOURCES = {
-  animation: 'CSS animation',
-  transition: 'CSS transition',
-  script: 'Started by JavaScript',
-  frames: 'Moved by JavaScript on every frame',
+/** What it costs the browser on every frame. */
+function describeCost({ source, changes }: Moves) {
+  if (changes.some(({ property }) => LAYOUT.test(property))) return 'layout on every frame'
+  if (source === 'frames') return 'style on every frame, on the main thread'
+  return changes.every(({ property }) => COMPOSITED.test(property))
+    ? 'compositor only'
+    : 'paint on every frame'
 }
 
-/** What to look for in the code, and which numbers to change there. */
-export function describeCode({ source, name, duration, easing, delay, changes }: Moves) {
-  const facts = [name ? `${SOURCES[source]} “${name}”` : SOURCES[source]]
-  if (source !== 'frames') facts.push(formatTime(duration), easing)
-  if (delay) facts.push(`${formatTime(delay)} delay`)
+/** The numbers to change in the code, by the name they have there. */
+export function describeMoves(moves: Moves): [name: string, value: string][] {
+  const { source, name, duration, easing, delay, stagger, changes } = moves
+  const facts: [string, string][] = []
+  if (name) facts.push(['Name', name])
+  if (source !== 'frames') facts.push(['Duration', formatTime(duration)], ['Easing', easing])
+  if (delay) facts.push(['Delay', formatTime(delay)])
+  if (stagger) facts.push(['Stagger', formatTime(stagger)])
   return [
-    facts.join(', '),
-    ...changes.map(({ property, values }) => `${property}: ${values.map(shorten).join(' → ')}`),
+    ...facts,
+    ...changes.map(({ property, values }): [string, string] => [
+      property,
+      values.map(shorten).join(' → '),
+    ]),
+    ['Cost', describeCost(moves)],
   ]
 }
 
@@ -149,29 +152,34 @@ function shorten(value: string) {
   return rounded.length > 44 ? `${rounded.slice(0, 43)}…` : rounded
 }
 
-export function explainMoves(
-  { source, count, stagger, duration, delay, changes }: Moves,
-  isEndless: boolean,
-) {
-  if (isEndless) return ['It repeats forever, so it does not count as loading.']
-  const sentences: string[] = []
-  if (stagger) {
-    sentences.push(
-      `Each takes ${formatTime(duration)}, and they start ${formatTime(stagger)} apart.`,
-    )
-  } else if (count > 1) sentences.push('They move together.')
-  if (delay)
-    sentences.push(
-      `${count > 1 ? 'The first' : 'It'} waited ${formatTime(delay)} before it started.`,
-    )
-  const heavy = changes
-    .filter(({ property }) => LAYOUT.test(property))
-    .map(({ property }) => property)
-  if (heavy.length) {
-    sentences.push(
-      `Changing ${list(heavy)} makes the browser lay the page out again on every frame. transform does not.`,
-    )
+/** Whether everything that moves does so in the same time and the same way. */
+export function describeTimings(rows: Row[]) {
+  const all = rows.flatMap(({ moves }) => moves ?? [])
+  if (!all.length) return ['No animations while the page loads.']
+  const timings = new Map<string, number>()
+  for (const moves of rows.flatMap((row) => (row.end > row.start && row.moves) || [])) {
+    if (moves.source === 'frames') continue
+    const timing = `${formatTime(moves.duration)} ${moves.easing}`
+    timings.set(timing, (timings.get(timing) ?? 0) + moves.count)
   }
-  if (source === 'frames') sentences.push('It can stutter while the page is busy.')
-  return sentences.length ? sentences : ['It started right away.']
+  const [first, ...others] = [...timings].toSorted(([, a], [, b]) => b - a)
+  const heavy = all.flatMap(({ changes }) =>
+    changes.map(({ property }) => property).filter((property) => LAYOUT.test(property)),
+  )
+  return [
+    !first
+      ? 'Nothing here has a fixed duration.'
+      : others.length
+        ? `${timings.size} different timings.`
+        : `Everything uses ${first[0]}.`,
+    ...(others.length
+      ? [
+          `${list(
+            [first!, ...others].map(([name, count]) => `${name} (${count})`),
+            4,
+          )}.`,
+        ]
+      : []),
+    ...(heavy.length ? [`Animating ${list(heavy)} costs a layout on every frame.`] : []),
+  ]
 }

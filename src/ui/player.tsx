@@ -30,7 +30,7 @@ export function Player({ recording, time, isRow }: PlayerProps) {
   const end = Math.max(0, ...rows.map((row) => row.end))
   const pictures = useMemo(() => toPictures(recording), [recording])
   const canPlay = finished && !isEmpty
-  const playback = usePlayback(canPlay, end, pictures)
+  const playback = usePlayback(recording, canPlay, end, pictures)
   const normalMoments = useMemo(
     () => ({ ...normal, firstAt: normal.events.find(({ kind }) => kind === 'first')?.at ?? 0 }),
     [normal],
@@ -64,7 +64,7 @@ export function Player({ recording, time, isRow }: PlayerProps) {
           <div className={`grid gap-px bg-line ${isFull ? 'hidden' : ''}`}>
             {heldBack && <Filmstrip label="Normal" moments={normalMoments} span={span} />}
             <Filmstrip
-              label={heldBack && 'Held back'}
+              label={heldBack && 'Delayed'}
               moments={heldBack && !isCompared ? NOT_YET : recording}
               span={span}
             />
@@ -119,16 +119,14 @@ export function Player({ recording, time, isRow }: PlayerProps) {
 
 /** What people could see on the first line, and the requests below it. */
 const Marks = memo(function Marks({ recording: { rows, span } }: { recording: Recording }) {
-  const { filter, focus } = usePick('filter', 'focus')
+  const { filters, focus } = usePick('filters', 'focus')
   const lines = toLines(rows)
   // Always as high as three lines of requests and five of motion, or the page above would change size with each load.
   return (
     <div aria-hidden className="relative h-16 bg-sheet">
       {rows.map((row, index) => {
         const { kind, start, end, moves } = row
-        // The rest stays in sight, because one thing is often late because of another.
-        const faded = isWanted(row, filter, focus) ? '' : 'opacity-15'
-        if (kind === 'motion' && start === end) return null
+        if (!isWanted(row, filters, focus) || (kind === 'motion' && start === end)) return null
         const isBar = kind === 'request' || kind === 'motion'
         const isMotion = kind === 'motion'
         const top = isMotion ? 39 + lines[index]! * 5 : 17 + lines[index]! * 7
@@ -136,7 +134,7 @@ const Marks = memo(function Marks({ recording: { rows, span } }: { recording: Re
           <Fragment key={index}>
             {moves && moves.delay > 0 && (
               <span
-                className={`absolute h-px bg-motion ${faded}`}
+                className={`absolute h-px bg-motion`}
                 style={{
                   left: `${(Math.max(0, start - moves.delay) / span) * 100}%`,
                   width: `${(Math.min(start, moves.delay) / span) * 100}%`,
@@ -145,7 +143,7 @@ const Marks = memo(function Marks({ recording: { rows, span } }: { recording: Re
               />
             )}
             <span
-              className={`absolute forced-color-adjust-none ${KINDS[kind].mark} ${faded} ${isBar ? '' : '-translate-x-1/2'}`}
+              className={`absolute forced-color-adjust-none ${KINDS[kind].mark} ${isBar ? '' : '-translate-x-1/2'}`}
               style={{
                 left: `${(start / span) * 100}%`,
                 top: isBar ? top : 5,

@@ -4,10 +4,10 @@ import { toPictures } from './stills.ts'
 
 const row = (kind: Row['kind'], start: number, label: string): Row => ({
   kind,
+  term: 'JS',
   start,
   end: start,
   label,
-  outcome: kind === 'shown' ? 'appeared' : undefined,
   detail: '',
   ids: [],
 })
@@ -20,22 +20,22 @@ const stills = [
 test('makes one picture for each time the screen changed', () => {
   const rows = [
     row('shown', 50, '“Menu”'),
-    row('request', 60, '/api/list took 700 ms'),
-    row('first', 100, 'First thing on screen'),
+    row('request', 60, '/api/list'),
+    row('first', 100, 'First'),
     row('shift', 300, 'Nothing you can see'),
     row('main', 520, 'Main content'),
     row('shown', 900, '“Ada”'),
-    row('shift', 910, '“Save” moved down 18 px'),
+    row('shift', 910, '“Save”'),
   ]
   expect(toPictures({ rows, stills, motions: [], firstAt: 100 })).toEqual([
     { at: 0, duration: 100, changes: ['A blank screen'] },
     {
       at: 100,
       duration: 420,
-      changes: ['“Menu” appeared', 'First thing on screen', 'Nothing you can see'],
+      changes: ['JS “Menu”', 'JS First', 'JS Nothing you can see'],
     },
-    { at: 520, duration: 380, changes: ['Main content'] },
-    { at: 900, changes: ['“Ada” appeared', '“Save” moved down 18 px'] },
+    { at: 520, duration: 380, changes: ['JS Main content'] },
+    { at: 900, changes: ['JS “Ada”', 'JS “Save”'] },
   ])
 })
 

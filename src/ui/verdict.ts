@@ -21,7 +21,7 @@ const JUMP = 20
 /** Two things this close together probably belong together. A hint, never proof. */
 export const TOGETHER = 50
 
-/** The answer in plain words, one sentence each: when the page was there, and what it waited for. */
+/** What decided when the page was there, one sentence each. */
 export function describeNormal(events: PageEvent[], moves: Row[] = []) {
   return [
     ...describeLoad(events, moves),
@@ -99,22 +99,22 @@ function describeLoad(events: PageEvent[], moves: Row[]) {
 
   const jump = findJump(events, first.at)
   if (!isHalfFinished(events)) {
-    const ready = `Your page was ready after ${formatTime(main.at)}`
-    return [
-      jump ? `${ready}, but jumped at ${formatTime(jump.at)}.` : `${ready}.`,
-      ...(jump ? [jump.story] : []),
+    const reasons = [
       ...explainBlank(events, first.at),
+      ...(jump
+        ? [`A layout shift came at ${formatTime(jump.at)}, after LCP.`, jump.what, jump.why]
+        : []),
     ]
+    return reasons.length ? reasons : ['Nothing held LCP back.']
   }
   return [
-    `Your page looked half finished for ${formatTime(main.at - first.at)}.`,
     ...explainWait(events, main, moves),
-    ...(jump ? [`It also jumped at ${formatTime(jump.at)}. ${jump.story}`] : []),
+    ...(jump ? [`A layout shift came at ${formatTime(jump.at)}.`, jump.what, jump.why] : []),
   ]
 }
 
-/** The biggest move that people saw after they could have started reading. */
-function findJump(events: PageEvent[], firstAt: number) {
+/** The biggest shift that people saw after they could have started reading. */
+export function findJump(events: PageEvent[], firstAt: number) {
   const measure = ({ moved }: Extract<PageEvent, { kind: 'shift' }>) =>
     Math.max(0, ...moved.map(({ x, y }) => Math.max(Math.abs(x), Math.abs(y))))
   const [biggest] = toTimeline(events)
@@ -128,7 +128,8 @@ function findJump(events: PageEvent[], firstAt: number) {
   )
   return {
     at,
-    story: `${describeMove(biggest).join(' ')}. ${explainPush(list(pushers))}`,
+    what: `${describeMove(biggest).filter(Boolean).join(' moved ')}.`,
+    why: explainPush(list(pushers)),
   }
 }
 
@@ -141,61 +142,68 @@ export const explainPush = (pusher?: string) =>
     ? `${pusher} probably pushed it. Keep a space ready for it.`
     : 'Look for something near it that changed size, such as an image without a set height.'
 
-/** Why the screen stayed blank for so long, if it did. */
+/** Why FCP was late, if it was. The headline first. */
 function explainBlank(events: PageEvent[], firstAt: number) {
   if (firstAt < NOTICEABLE) return []
   const html = events.find(
     (event) => event.kind === 'shown' && event.isFromHtml && isSomething(event.thing),
   )
-  if (!html) return ['The screen was blank until your JavaScript had built the page.']
-  if (firstAt - html.at < NOTICEABLE) return [`Your server took ${formatTime(html.at)} to answer.`]
+  if (!html)
+    return ['FCP waited for your JavaScript.', 'The HTML had nothing to show before it ran.']
+  if (firstAt - html.at < NOTICEABLE) {
+    return ['FCP waited for your server.', `The HTML came after ${formatTime(html.at)}.`]
+  }
   return [
-    `Your server had answered after ${formatTime(html.at)}. Look for styles or scripts that have to load first.`,
+    'FCP waited for blocking CSS or JavaScript.',
+    `The HTML was there after ${formatTime(html.at)}. Look for stylesheets and scripts in the head.`,
   ]
 }
 
 const isSomething = (thing: Thing) => nameThing(thing) !== NOTHING_YET
 
-/** Why the main content came later than the first thing to see. */
+/** What held LCP back. The headline first. */
 export function explainWait(
   events: PageEvent[],
-  { at, addedAt, isFromHtml, thing, within = [] }: Extract<PageEvent, { kind: 'main' }>,
+  { at, addedAt, isFromHtml, thing }: Extract<PageEvent, { kind: 'main' }>,
   moves: Row[] = [],
 ) {
   const name = nameThing(thing)
   if (at - addedAt > NOTICEABLE) {
     const firstAt = events.find(({ kind }) => kind === 'first')?.at ?? 0
-    const since =
-      isFromHtml && addedAt <= firstAt ? 'from the start' : `after ${formatTime(addedAt)}`
+    const since = isFromHtml && addedAt <= firstAt ? 'from the start' : `at ${formatTime(addedAt)}`
     if (thing.tag === 'img') {
       return [
-        `${name} was in the page ${since}, but its file came later. Look for a large or slow image.`,
+        'LCP waited for an image file.',
+        `${name} was in the DOM ${since}. The file came ${formatTime(at - addedAt)} later: look for a large image, or preload it.`,
       ]
     }
-    const entrance = moves.findLast(
-      ({ ids, start, end }) => end > addedAt && start < at && ids.some((id) => within.includes(id)),
-    )
-    if (entrance?.moves) {
-      const { delay, duration, stagger } = entrance.moves
-      const turn = delay || stagger ? 'waited its turn and then ' : ''
+    const { delay, duration } = findEntrance(events, moves)?.moves ?? {}
+    if (duration !== undefined) {
       return [
-        `${name} was there ${since}, but an animation held it back.`,
-        `It ${turn}took ${formatTime(duration)} to come in. Pick its “${entrance.outcome!.split(' over ')[0]}” row to watch it slowly.`,
+        'An animation held LCP back.',
+        `${name} was in the DOM ${since}. It ${delay ? `waited ${formatTime(delay)}, then took` : 'took'} ${formatTime(duration)} to come in.`,
       ]
     }
     return [
-      `${name} was there ${since}, but hidden. Look for an entrance animation or a slow image or font.`,
+      'LCP was in the DOM, but hidden.',
+      `${name} was there ${since}. Look for an entrance animation or a slow font.`,
     ]
   }
   if (isFromHtml) {
-    return [`Your server sent ${name} later than the rest. Look for slow data on the server.`]
+    return [
+      'LCP waited for your server.',
+      `It sent ${name} later than the rest. Look for slow data on the server.`,
+    ]
   }
   const answered = findSuspect(events)
   const reads = events.filter((event) => event.kind === 'read').filter(({ at }) => at <= addedAt)
   const sentences = [
-    answered
-      ? `${name} came right after ${nameUrl(answered)} answered. Hold that back to be sure.`
-      : `${name} had to wait for your JavaScript.`,
+    ...(answered
+      ? [
+          `LCP probably waited for ${nameUrl(answered)}.`,
+          `${name} came right after it answered. Delay it to be sure.`,
+        ]
+      : ['LCP waited for your JavaScript.', `${name} was not in the HTML.`]),
     ...explainQueue(events, answered),
   ]
   if (reads.length) {
@@ -203,6 +211,16 @@ export function explainWait(
     sentences.push(`It may need ${keys} from the browser’s storage, which a server can’t see.`)
   }
   return sentences
+}
+
+/** The animation that LCP came in with. */
+export function findEntrance(events: PageEvent[], moves: Row[]) {
+  const main = events.findLast((event) => event.kind === 'main')
+  if (!main || main.at - main.addedAt <= NOTICEABLE || main.thing.tag === 'img') return undefined
+  return moves.findLast(
+    ({ moves: own, ids, start, end }) =>
+      own && end > main.addedAt && start < main.at && ids.some((id) => main.within?.includes(id)),
+  )
 }
 
 /** A request that waited for another one costs both their times, and the last one gets the blame. */
@@ -214,7 +232,7 @@ function explainQueue(events: PageEvent[], url?: string) {
   const before = findAnswered(requests, last)
   if (!before) return []
   return [
-    `${nameUrl(last.url)} was only asked for after ${formatTime(last.at)}, right after ${nameUrl(before.url)} answered. If it doesn’t need that answer, ask for both at once.`,
+    `${nameUrl(last.url)} was only sent at ${formatTime(last.at)}, right after ${nameUrl(before.url)} answered. If it doesn’t need that answer, send both at once.`,
   ]
 }
 
@@ -261,10 +279,7 @@ function describeEnd(events: PageEvent[]) {
   const end = Math.max(
     ...events.map((event) => event.at + (event.kind === 'request' ? event.duration : 0)),
   )
-  return [
-    `The page was done after ${formatTime(end)}.`,
-    'Your browser didn’t say which part was the main content.',
-  ]
+  return [`The page was done after ${formatTime(end)}.`, 'Your browser reported no LCP.']
 }
 
 const describeNext = (events: PageEvent[]) =>
@@ -296,7 +311,7 @@ export function describeDelay(url: string, delay: number, { events, missing }: C
   if (first?.effect === 'late') {
     sentences.push(`Your whole page waits for ${name}.`, 'The screen stays blank until it answers.')
   } else if (isMainLate) {
-    sentences.push(`The main content waits for ${name}.`)
+    sentences.push(`LCP waits for ${name}.`)
     if (late.length) sentences.push(`So ${isPlural(late) ? 'do' : 'does'} ${list(late)}.`)
   } else if (late.length) {
     sentences.push(`${toStart(list(late))} ${isPlural(late) ? 'wait' : 'waits'} for ${name}.`)

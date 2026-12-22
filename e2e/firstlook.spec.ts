@@ -46,31 +46,29 @@ test('shows what the page did, in order', async ({ page }) => {
   await expect(page.getByRole('complementary').getByText('Pick a request')).toBeVisible({
     timeout: 10_000,
   })
-  await expect(log).toContainText('“Save” moved down 18 px')
+  await expect(log).toContainText('Shift “Save” 18 px down')
 
   await expect(log).not.toContainText('getElementById')
 
   const text = (await log.textContent())!
-  const order = ['The page arrived', '“Ada”', '“First”', '“Late banner”'].map((part) =>
-    text.indexOf(part),
-  )
+  const order = ['HTML', '“Ada”', '“First”', '“Late banner”'].map((part) => text.indexOf(part))
   expect(order).not.toContain(-1)
   expect(order).toEqual(order.toSorted((a, b) => a - b))
 })
 
 test('shows what waits for a request', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
-  await page.getByRole('button', { name: '/api/user took' }).click({ timeout: 10_000 })
-  await page.getByRole('button', { name: 'Hold /api/user back' }).click()
+  await page.getByRole('button', { name: 'Fetch /api/user' }).click({ timeout: 10_000 })
+  await page.getByRole('button', { name: 'Delay /api/user' }).click()
   const answer = page.getByRole('complementary', { name: 'Explanation' })
   await page.mouse.move(0, 0)
   await expect(answer).toContainText('“Ada”, “3 new messages” and 1 more wait for /api/user', {
     timeout: 10_000,
   })
-  await expect(page.getByText('Held back', { exact: true })).toBeVisible()
+  await expect(page.getByText('Delayed', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Load normally' }).click()
-  await expect(page.getByText('Held back', { exact: true })).toBeHidden()
+  await expect(page.getByText('Delayed', { exact: true })).toBeHidden()
 })
 
 test('explains why the main content came late, and points it out', async ({ page, context }) => {
@@ -79,11 +77,11 @@ test('explains why the main content came late, and points it out', async ({ page
   await page.getByLabel('Page to look at').fill('/onboarding')
   await page.getByLabel('Page to look at').press('Enter')
   const answer = page.getByRole('complementary', { name: 'Explanation' })
-  await expect(answer).toContainText('had to wait for your JavaScript', { timeout: 10_000 })
+  await expect(answer).toContainText('LCP waited for your JavaScript', { timeout: 10_000 })
   await expect(answer).toContainText('“onboarding-step”')
 
-  await page.getByRole('button', { name: 'Main content: “Step 1' }).click()
-  await expect(answer).toContainText('Largest Contentful Paint')
+  await page.getByRole('button', { name: 'LCP “Step 1' }).click()
+  await expect(answer).toContainText('In the DOM')
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
   await expect(still.locator('h1')).toHaveCSS('outline-style', 'solid')
 
@@ -135,17 +133,18 @@ test('lists what moves next to the requests, and repeats one part of it', async 
   await page.getByLabel('Page to look at').fill('/moving')
   await page.getByLabel('Page to look at').press('Enter')
   const log = page.getByRole('region', { name: 'What happened' })
-  for (const name of ['Transition', 'Keyframes', 'Script']) {
-    await expect(log).toContainText(`“${name}” faded in over 1.0 s`, { timeout: 10_000 })
+  for (const row of ['Transition “Transition”', 'Keyframes “Keyframes”', 'WAAPI “Script”']) {
+    await expect(log).toContainText(`${row} 1.0 s`, { timeout: 10_000 })
   }
   // Measured from what the script did on each frame, so it can miss one.
-  await expect(log).toContainText(/“Frames” faded in over (1\.0 s|9\d\d ms)/)
+  await expect(log).toContainText(/rAF “Frames” (1\.0 s|9\d\d ms)/)
   await log.getByRole('button', { name: '“Keyframes”' }).click()
-  await expect(log).toContainText('CSS animation “show”, 1.0 s, linear')
-  await expect(log).toContainText('opacity: 0 → 1')
+  for (const fact of ['Nameshow', 'Duration1.0 s', 'Easinglinear', 'opacity0 → 1']) {
+    await expect(log).toContainText(fact)
+  }
 
   await page.getByText('Real time').click()
-  const repeat = log.getByRole('button', { name: 'Repeat this part' })
+  const repeat = log.getByRole('button', { name: 'Loop' })
   await expect(repeat).toBeInViewport({ ratio: 1 })
   await repeat.click()
   const slider = page.getByRole('slider', { name: 'Moment' })
@@ -160,37 +159,61 @@ test('lists what moves next to the requests, and repeats one part of it', async 
   await expect(repeat).toBeVisible()
 })
 
-test('shows one kind of thing, or one element, at a time', async ({ page }) => {
+test('shows one track, a few of them, or one element', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/moving')
   await page.getByLabel('Page to look at').press('Enter')
+  const answer = page.getByRole('complementary', { name: 'Explanation' })
   const rows = page.getByRole('region', { name: 'What happened' }).getByRole('listitem')
   await expect(rows.filter({ hasText: '“The end”' })).toBeVisible({ timeout: 10_000 })
+  const all = await rows.count()
   const show = page.getByRole('group', { name: 'Show' })
-  await show.locator('label', { hasText: 'Motion' }).click()
+  await show.getByRole('button', { name: 'Animation' }).click()
   await expect(rows).toHaveCount(4)
-  await expect(page.getByText('Everything that comes in uses 1.0 s linear.')).toBeVisible()
-  await show.locator('label', { hasText: 'All' }).click()
+  await expect(answer).toContainText('Everything uses 1.0 s linear.')
+  // What is filtered out is gone from the timeline too.
+  await expect(page.locator('[aria-label="Player"] .bg-shown:not(button *)')).toHaveCount(0)
+  await show.getByRole('button', { name: 'Paint' }).click({ modifiers: ['Shift'] })
+  await expect(rows).toHaveCount(all)
+  await page.keyboard.press('l')
+  await expect(rows).toHaveCount(0)
+  await expect(answer).toContainText('No layout shifts.')
+  await page.keyboard.press('Escape')
+  await expect(rows).toHaveCount(all)
 
-  await page.getByRole('button', { name: 'Pick an element' }).click()
+  await page.getByRole('button', { name: 'Inspect an element' }).click()
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
   await still.locator('#keyframes').click()
-  await expect(rows.filter({ hasText: 'faded in' })).toHaveCount(1)
-  await expect(rows.filter({ hasText: '“Keyframes” faded in' })).toBeVisible()
+  await expect(rows.filter({ hasText: 'Keyframes “Keyframes”' })).toBeVisible()
+  await expect(rows.filter({ hasText: 'WAAPI' })).toHaveCount(0)
 
   await page.keyboard.press('e')
   const line = page
     .getByRole('list', { name: 'Timeline' })
-    .getByRole('button', { name: 'faded in' })
+    .getByRole('button', { name: 'Keyframes “Keyframes”' })
   await expect(line).toHaveCount(1)
   await line.click()
   await expect(rows).toHaveCount(1)
-  await expect(rows).toContainText('CSS animation “show”')
+  await expect(rows).toContainText('Nameshow')
+})
 
-  await page.getByRole('button', { name: '“Keyframes”', exact: true }).click()
-  await expect(page.getByRole('list', { name: 'Timeline' }).getByRole('listitem')).not.toHaveCount(
-    1,
-  )
+test('goes through the rows with the arrow keys, and plays the open one', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/moving')
+  await page.getByLabel('Page to look at').press('Enter')
+  const list = page.getByRole('region', { name: 'What happened' })
+  await expect(list).toContainText('“The end”', { timeout: 10_000 })
+  await page.getByLabel('Page to look at').blur()
+  await page.keyboard.press('a')
+  await page.keyboard.press('ArrowDown')
+  const open = list.locator('[aria-expanded="true"]')
+  const first = await open.textContent()
+  await page.keyboard.press('ArrowDown')
+  await expect(open).not.toHaveText(first!)
+  await page.keyboard.press('ArrowUp')
+  await expect(open).toHaveText(first!)
+  await page.keyboard.press('Space')
+  await expect(list.getByRole('button', { name: 'Pause' })).toBeVisible()
 })
 
 test('finishes a page that never rests, and still replays all of it', async ({ page }) => {
@@ -199,7 +222,7 @@ test('finishes a page that never rests, and still replays all of it', async ({ p
   await page.getByLabel('Page to look at').press('Enter')
   await expect(page.getByRole('button', { name: '“The end”' })).toBeEnabled({ timeout: 10_000 })
   const log = page.getByRole('region', { name: 'What happened' })
-  await expect(log.getByRole('button', { name: '/api/user took' })).toHaveCount(3)
+  await expect(log.getByRole('button', { name: 'Fetch /api/user' })).toHaveCount(3)
   expect(await log.getByRole('listitem').count()).toBeLessThan(12)
 
   const slider = page.getByRole('slider', { name: 'Moment' })
@@ -215,7 +238,7 @@ test('knows a slow server from slow JavaScript', async ({ page }) => {
   await page.getByLabel('Page to look at').fill('/streaming')
   await page.getByLabel('Page to look at').press('Enter')
   await expect(page.getByRole('complementary')).toContainText(
-    'Your server sent “Everything we sell, from the server” later than the rest.',
+    'It sent “Everything we sell, from the server” later than the rest.',
     { timeout: 10_000 },
   )
 })
@@ -262,8 +285,8 @@ test('keeps the keyboard where it was when a button goes away', async ({ page })
   await page.getByRole('button', { name: 'Back to live' }).press('Enter')
   await expect(play).toBeFocused()
 
-  await page.getByRole('button', { name: '/api/user took' }).press('Enter')
-  await page.getByRole('button', { name: 'Hold /api/user back' }).press('Enter')
+  await page.getByRole('button', { name: 'Fetch /api/user' }).press('Enter')
+  await page.getByRole('button', { name: 'Delay /api/user' }).press('Enter')
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: 'Load normally' })).toBeFocused()
 })
@@ -331,7 +354,7 @@ test('stays still while the page loads again', async ({ page }) => {
   // A page with something to check, because that button must not come and go.
   await page.getByLabel('Page to look at').fill('/queue')
   await page.getByLabel('Page to look at').press('Enter')
-  await expect(page.getByRole('button', { name: /^Hold/ })).toBeEnabled({ timeout: 10_000 })
+  await expect(page.getByRole('button', { name: /^Delay/ })).toBeEnabled({ timeout: 10_000 })
   const play = page.getByRole('button', { name: 'Play' })
   await expect(play).toBeEnabled({ timeout: 10_000 })
   const boxes = () =>
@@ -449,8 +472,8 @@ test('works with a backend on another port', async ({ page, context }) => {
   await expect(live.locator('#orders')).toHaveText('3 orders')
 
   const me = `localhost:${apiPort}/me`
-  await page.getByRole('button', { name: `${me} took` }).click({ timeout: 10_000 })
-  await page.getByRole('button', { name: `Hold ${me} back` }).click()
+  await page.getByRole('button', { name: `Fetch ${me}` }).click({ timeout: 10_000 })
+  await page.getByRole('button', { name: `Delay ${me}` }).click()
   await expect(page.getByRole('complementary')).toContainText(`waits for ${me}`, {
     timeout: 10_000,
   })
@@ -493,16 +516,16 @@ test('lets reads through and blocks changes, unless the user says otherwise', as
   await expect(live.locator('#saved')).toHaveText('Blocked')
   await expect(live.locator('#savings')).toHaveText('Blocked')
 
-  const query = page.getByRole('button', { name: '/graphql (GetUser) took' })
+  const query = page.getByRole('button', { name: 'Fetch /graphql (GetUser)' })
   await expect(query).toBeEnabled({ timeout: 10_000 })
-  await page.getByRole('button', { name: '/api/savings was blocked' }).click()
+  await page.getByRole('button', { name: 'Fetch /api/savings blocked' }).click()
   await page.getByRole('button', { name: 'Let /api/savings through' }).click()
   await expect(live.locator('#savings')).toContainText('Answer to')
   await expect(live.locator('#saved')).toHaveText('Blocked')
 
   await expect(query).toBeEnabled({ timeout: 10_000 })
   await query.click()
-  await page.getByRole('button', { name: 'Hold /graphql (GetUser) back' }).click()
+  await page.getByRole('button', { name: 'Delay /graphql (GetUser)' }).click()
   await expect(page.getByRole('complementary')).toContainText('waits for /graphql (GetUser)', {
     timeout: 10_000,
   })
@@ -627,7 +650,7 @@ test('waits for an app that is not running yet', async ({ page }) => {
     response.setHeader('content-type', 'text/html').end('<!doctype html><h1>Awake</h1>'),
   )
   await listen(app, appPort)
-  await expect(answer).toContainText('Main content: “Awake”', { timeout: 10_000 })
+  await expect(answer).toContainText('LCP “Awake”', { timeout: 10_000 })
   for (const server of [own, app]) {
     server.close()
     server.closeAllConnections()
@@ -653,7 +676,7 @@ test('records a page that the app always compresses', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/compressed')
   await page.getByLabel('Page to look at').press('Enter')
-  await expect(page.getByRole('button', { name: 'Main content: “Compressed”' })).toBeEnabled({
+  await expect(page.getByRole('button', { name: 'LCP “Compressed”' })).toBeEnabled({
     timeout: 10_000,
   })
 })

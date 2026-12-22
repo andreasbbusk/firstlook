@@ -11,6 +11,7 @@ import {
 import { createFilm } from './film.ts'
 
 type LayoutShift = PerformanceEntry & {
+  value: number
   sources: { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[]
 }
 
@@ -146,6 +147,7 @@ if (uiOrigin && window.parent !== window) {
       (list.getEntries() as LayoutShift[]).map((entry) => ({
         kind: 'shift',
         at: entry.startTime,
+        score: entry.value,
         moved: entry.sources.flatMap(({ node, previousRect, currentRect }) => {
           const element = node instanceof Element ? node : node?.parentElement
           if (!element) return []

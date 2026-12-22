@@ -73,8 +73,8 @@ export type State = {
   rate: number
   /** The row the user picked. */
   selected: number | null
-  /** What to look at, out of everything that happened. */
-  filter: Filter
+  /** What to look at, out of everything that happened. Empty means all of it. */
+  filters: Filter[]
   /** Only what happened to this element. */
   focus: Focus | null
   /** The next click on the page picks an element. */
@@ -87,7 +87,7 @@ export type State = {
 }
 
 type Actions = {
-  look: (change: Partial<Pick<State, 'filter' | 'focus' | 'isPicking'>>) => void
+  look: (change: Partial<Pick<State, 'filters' | 'focus' | 'isPicking'>>) => void
   toggleTall: () => void
   show: (view: View) => void
   reload: () => void
@@ -199,7 +199,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     time: null,
     rate: 0,
     selected: null,
-    filter: 'all',
+    filters: [],
     focus: null,
     isPicking: false,
     isTall: false,

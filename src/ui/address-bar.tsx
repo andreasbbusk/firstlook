@@ -3,7 +3,7 @@ import { memo, useState } from 'react'
 import { iconButton } from './buttons.ts'
 import { toPath } from './paths.ts'
 import { usePick } from './store.ts'
-import { tip } from './tooltip.tsx'
+import { tip } from './hotkeys.ts'
 import { Visitor } from './visitor.tsx'
 
 /** Works like the bar in a browser: reload, the address, and who the page thinks you are. */
@@ -54,7 +54,7 @@ export const AddressBar = memo(function AddressBar() {
         <input
           id="path"
           name="path"
-          {...tip('Type a page in your app', { label: '↵', shortcut: 'Enter' })}
+          {...tip('Open another page of your app', 'Enter')}
           defaultValue={asked}
           spellCheck={false}
           autoComplete="off"

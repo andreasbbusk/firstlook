@@ -54,7 +54,7 @@ test('pairs repeated things in order', () => {
 
 test('sums up a normal load', () => {
   expect(describeNormal([shown(5, 'A'), request(10, '/api', 1200)]).join(' ')).toBe(
-    'The page was done after 1.2 s. Your browser didn’t say which part was the main content. Pick a request to see what waits for it.',
+    'The page was done after 1.2 s. Your browser reported no LCP. Pick a request to see what waits for it.',
   )
 })
 
@@ -80,26 +80,24 @@ test('does not blame a request for what came before its answer', () => {
 test('explains main content that waits for browser storage', () => {
   const read: PageEvent = { kind: 'read', at: 890, storage: 'session', key: 'step' }
   expect(describeNormal([first, main(100), read, main(910, 900)]).join(' ')).toBe(
-    'Your page looked half finished for 810 ms. “Step 1” had to wait for your JavaScript. It may need “step” from the browser’s storage, which a server can’t see.',
+    'LCP waited for your JavaScript. “Step 1” was not in the HTML. It may need “step” from the browser’s storage, which a server can’t see.',
   )
 })
 
 test('points to the request to check when one answered just before', () => {
   expect(
     describeNormal([first, request(110, '/api/list', 600), main(730, 715)]).join(' '),
-  ).toContain('“Step 1” came right after /api/list answered. Hold that back')
+  ).toContain('LCP probably waited for /api/list. “Step 1” came right after it answered. Delay it')
   expect(describeNormal([first, main(900, 5, true)]).join(' ')).toContain(
-    'there from the start, but hidden',
+    '“Step 1” was there from the start. Look for an entrance animation',
   )
-  expect(describeNormal([first, main(900, 90)]).join(' ')).toContain(
-    'there after 90 ms, but hidden',
-  )
+  expect(describeNormal([first, main(900, 90)]).join(' ')).toContain('“Step 1” was there at 90 ms.')
 })
 
 test('does not blame the page for what the server sent late', () => {
   const answer = describeNormal([first, request(110, '/api', 600), main(730, 715, true)]).join(' ')
-  expect(answer).toContain('Your server sent “Step 1” later than the rest')
-  expect(answer).not.toContain('Hold that back')
+  expect(answer).toContain('LCP waited for your server. It sent “Step 1” later than the rest')
+  expect(answer).not.toContain('Delay it')
 })
 
 test('says when something on the page failed', () => {
@@ -111,10 +109,10 @@ test('says what kept the screen blank', () => {
   const html = (at: number): PageEvent => ({ ...shown(at, 'Shop'), isFromHtml: true }) as PageEvent
   const drawn = (at: number, ...events: PageEvent[]) =>
     describeNormal([...events, { kind: 'first', at }, main(at, at)]).join(' ')
-  expect(drawn(900, shown(890, 'Shop'))).toContain('until your JavaScript had built the page')
-  expect(drawn(900, html(850))).toContain('Your server took 850 ms to answer')
-  expect(drawn(900, html(50))).toContain('styles or scripts that have to load first')
-  expect(drawn(100, html(50))).toBe('Your page was ready after 100 ms.')
+  expect(drawn(900, shown(890, 'Shop'))).toContain('FCP waited for your JavaScript.')
+  expect(drawn(900, html(850))).toContain('FCP waited for your server. The HTML came after 850 ms.')
+  expect(drawn(900, html(50))).toContain('FCP waited for blocking CSS or JavaScript.')
+  expect(drawn(100, html(50))).toBe('Nothing held LCP back.')
   const empty = { id: 0, tag: 'body', selector: 'body', text: '' }
   expect(describeNormal([{ ...html(5), thing: empty } as PageEvent])[0]).toBe(
     'Your page stayed blank.',
@@ -129,10 +127,15 @@ test('mentions the request that answered before main content on a fast page too'
 
 test('sees a slow push as one move', () => {
   const thing = { id: 1, tag: 'p', selector: 'p', text: 'Text' }
-  const push = (at: number): PageEvent => ({ kind: 'shift', at, moved: [{ ...thing, x: 0, y: 4 }] })
+  const push = (at: number): PageEvent => ({
+    kind: 'shift',
+    at,
+    score: 0.25,
+    moved: [{ ...thing, x: 0, y: 4 }],
+  })
   const shifts = toTimeline([push(100), push(116), push(132), push(900)])
   expect(shifts).toEqual([
-    { kind: 'shift', at: 100, moved: [{ ...thing, x: 0, y: 12 }] },
+    { kind: 'shift', at: 100, score: 0.75, moved: [{ ...thing, x: 0, y: 12 }] },
     push(900),
   ])
 })
@@ -163,26 +166,27 @@ test('says that a page which was ready jumped afterwards', () => {
   const jump = (at: number, y: number): PageEvent => ({
     kind: 'shift',
     at,
+    score: 0.1,
     moved: [{ ...text, x: 0, y }],
   })
   const ready = [first, main(100)]
   expect(describeNormal([...ready, shown(890, 'Banner'), jump(900, 80)]).join(' ')).toBe(
-    'Your page was ready after 100 ms, but jumped at 900 ms. “Shop” moved down 80 px. “Banner” probably pushed it. Keep a space ready for it.',
+    'A layout shift came at 900 ms, after LCP. “Shop” moved 80 px down. “Banner” probably pushed it. Keep a space ready for it.',
   )
   expect(describeNormal([...ready, jump(900, 80)]).join(' ')).toContain(
     'image without a set height',
   )
   // Too small to notice, or while the page was still coming.
   expect(describeNormal([...ready, jump(200, 80), jump(900, 6)]).join(' ')).toBe(
-    'Your page was ready after 100 ms.',
+    'Nothing held LCP back.',
   )
 })
 
 test('says when the request it waited for had to wait itself', () => {
   const orders = [request(701, '/api/orders', 400), main(1110, 1105)]
   const queued = describeNormal([first, request(90, '/api/me', 610), ...orders]).join(' ')
-  expect(queued).toContain('only asked for after 701 ms, right after /api/me answered')
+  expect(queued).toContain('only sent at 701 ms, right after /api/me answered')
   expect(describeNormal([first, request(90, '/api/me', 100), ...orders]).join(' ')).not.toContain(
-    'only asked for',
+    'only sent at',
   )
 })

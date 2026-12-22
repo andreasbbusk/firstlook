@@ -3,7 +3,7 @@ import { type ReactNode, useRef } from 'react'
 import { iconButton, quietButton, signalButton } from './buttons.ts'
 import { Segments } from './segments.tsx'
 import { useFirstlook } from './store.ts'
-import { tip } from './tooltip.tsx'
+import { tip } from './hotkeys.ts'
 import type { usePlayback } from './use-playback.ts'
 
 const SPEEDS = [
@@ -32,7 +32,7 @@ export function Controls({ playback, status, note, children }: ControlsProps) {
       <button
         type="button"
         aria-label="Previous picture"
-        {...tip('Previous picture', { label: '←', shortcut: 'ArrowLeft' })}
+        {...tip('Previous picture', 'ArrowLeft')}
         disabled={!canPlay}
         className={`${iconButton} max-sm:hidden`}
         onClick={() => step(-1)}
@@ -44,10 +44,7 @@ export function Controls({ playback, status, note, children }: ControlsProps) {
         type="button"
         disabled={!canPlay}
         className={`${signalButton} w-22 justify-center`}
-        {...tip(isPlaying ? 'Stop here' : 'Watch the page load', {
-          label: 'Space',
-          shortcut: 'Space',
-        })}
+        {...tip(isPlaying ? 'Stop here' : 'Watch the page load', 'Space')}
         onClick={toggle}
       >
         <PlayIcon aria-hidden className="size-3.5 fill-current" />
@@ -56,7 +53,7 @@ export function Controls({ playback, status, note, children }: ControlsProps) {
       <button
         type="button"
         aria-label="Next picture"
-        {...tip('Next picture', { label: '→', shortcut: 'ArrowRight' })}
+        {...tip('Next picture', 'ArrowRight')}
         disabled={!canPlay}
         // Still a stop for the keyboard, or stepping to the end would lose the focus.
         aria-disabled={isLive}
@@ -71,7 +68,7 @@ export function Controls({ playback, status, note, children }: ControlsProps) {
         <button
           type="button"
           className={`${quietButton} appear mx-2 shrink-0 whitespace-nowrap max-sm:hidden`}
-          {...tip('Use the page again', { label: 'Esc', shortcut: 'Escape' })}
+          {...tip('Use the page again', 'Escape')}
           onClick={() => {
             // This button goes away now.
             playButton.current?.focus()
