@@ -19,7 +19,7 @@ function describeBlocked(events: PageEvent[]) {
   )
   if (!blocked.length) return []
   return [
-    `firstlook blocked ${list(blocked)}, because it could change data. If something is missing on the page, pick the request to let it through.`,
+    `firstlook blocked ${list(blocked)}, because it could change data. Pick it to let it through.`,
   ]
 }
 
@@ -31,45 +31,35 @@ function describeLoad(events: PageEvent[]) {
   const main = events.findLast((event) => event.kind === 'main')
   if (!first || !main) return describeEnd(events)
 
-  const name = nameInSentence(main.thing)
   const gap = main.at - first.at
   if (!isHalfFinished(events)) {
-    return [
-      `The main content was there after ${formatTime(main.at)}.`,
-      `Your browser counts ${name} as the main content.`,
-      describeNext(events),
-    ]
+    return [`Your page was ready after ${formatTime(main.at)}.`, ...describeNext(events)]
   }
-  return [
-    `Your page looked half finished for ${formatTime(gap)}.`,
-    `Something showed after ${formatTime(first.at)}, but the main content, ${name}, came after ${formatTime(main.at)}.`,
-    ...explainWait(events, main),
-  ]
+  return [`Your page looked half finished for ${formatTime(gap)}.`, ...explainWait(events, main)]
 }
 
 /** Why the main content came later than the first thing to see. */
 export function explainWait(
   events: PageEvent[],
-  { at, addedAt }: Extract<PageEvent, { kind: 'main' }>,
+  { at, addedAt, thing }: Extract<PageEvent, { kind: 'main' }>,
 ) {
+  const name = nameThing(thing)
   if (addedAt === undefined || at - addedAt > NOTICEABLE) {
-    const since = addedAt === undefined ? 'in the HTML' : `in the page after ${formatTime(addedAt)}`
+    const since = addedAt === undefined ? 'from the start' : `after ${formatTime(addedAt)}`
     return [
-      `It was already ${since} but stayed hidden, so look for an entrance animation or a slow image, font or stylesheet.`,
+      `${name} was there ${since}, but hidden. Look for an entrance animation or a slow image or font.`,
     ]
   }
   const answered = findSuspect(events)
   const reads = events.filter((event) => event.kind === 'read').filter(({ at }) => at <= addedAt)
   const sentences = [
     answered
-      ? `JavaScript added it after ${nameUrl(answered)} answered. Hold that request back to check if it waited for it.`
-      : 'It was not in the HTML and no request answered in between, so it waited for your JavaScript.',
+      ? `${name} came right after ${nameUrl(answered)} answered. Hold that back to be sure.`
+      : `${name} had to wait for your JavaScript.`,
   ]
   if (reads.length) {
     const keys = list(reads.toReversed().map(({ key }) => `“${key}”`))
-    sentences.push(
-      `Before that, the page read ${keys} from the browser's storage. If the main content needs that, a server can't send it ready-made.`,
-    )
+    sentences.push(`It may need ${keys} from the browser’s storage, which a server can’t see.`)
   }
   return sentences
 }
@@ -102,15 +92,15 @@ function describeEnd(events: PageEvent[]) {
   )
   return [
     `The page was done after ${formatTime(end)}.`,
-    'Your browser didn’t report which part was the main content, so firstlook can’t say if it came late.',
-    describeNext(events),
+    'Your browser didn’t say which part was the main content.',
+    ...describeNext(events),
   ]
 }
 
 const describeNext = (events: PageEvent[]) =>
   events.some((event) => event.kind === 'request' && canHoldBack(event.url))
-    ? 'Pick a request and hold it back to see what waits for it.'
-    : 'It made no requests to your app after loading, so there is nothing to hold back.'
+    ? ['Pick a request to see what waits for it.']
+    : []
 
 export function describeDelay(url: string, delay: number, { events, missing }: Comparison) {
   const things = (effect: string) =>
@@ -128,17 +118,17 @@ export function describeDelay(url: string, delay: number, { events, missing }: C
   )
 
   const name = nameUrl(url)
-  const sentences = [
-    isMainLate
-      ? `The main content waits for ${name}.`
-      : late.length
-        ? `${toStart(list(late, 1))} ${isPlural(late) ? 'wait' : 'waits'} for ${name}.`
-        : `Nothing waits for ${name}.`,
-    late.length
-      ? `When it was ${formatTime(delay)} late, so ${isPlural(late) ? 'were' : 'was'} ${list(late, 3)}.`
-      : `It was ${formatTime(delay)} late, and ${isMainLate ? 'so was the main content' : 'everything else came as usual'}.`,
-  ]
-  if (meanwhile.length) sentences.push(`This time the page also showed ${list(meanwhile)}.`)
+  const sentences: string[] = []
+  if (isMainLate) {
+    sentences.push(`The main content waits for ${name}.`)
+    if (late.length) sentences.push(`So ${isPlural(late) ? 'do' : 'does'} ${list(late)}.`)
+  } else if (late.length) {
+    sentences.push(`${toStart(list(late))} ${isPlural(late) ? 'wait' : 'waits'} for ${name}.`)
+  } else {
+    sentences.push(`Nothing waits for ${name}.`)
+    sentences.push(`It came ${formatTime(delay)} late, and the rest came as usual.`)
+  }
+  if (meanwhile.length) sentences.push(`Meanwhile the page showed ${list(meanwhile)}.`)
   if (gone.length) sentences.push(`It never showed ${list(gone)}.`)
   return sentences
 }

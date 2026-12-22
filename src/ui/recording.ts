@@ -63,6 +63,6 @@ export function describeRedirect(asked: string, path: string) {
   if (withoutQuery(asked) === withoutQuery(path)) return []
   return [
     `Your app opened ${path} instead of ${asked}.`,
-    'If you need to be logged in, log in on your app’s own tab, then reload here.',
+    'Logged out? Log in on your app’s own tab, then reload.',
   ]
 }

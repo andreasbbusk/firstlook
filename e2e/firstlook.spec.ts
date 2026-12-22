@@ -64,8 +64,9 @@ test('shows what waits for a request', async ({ page }) => {
   await page.getByRole('button', { name: 'Hold /api/user back' }).click()
   const answer = page.getByRole('complementary', { name: 'Explanation' })
   await page.mouse.move(0, 0)
-  await expect(answer).toContainText('wait for /api/user', { timeout: 10_000 })
-  await expect(answer).toContainText('“Ada”, “3 new messages”')
+  await expect(answer).toContainText('“Ada”, “3 new messages” and 1 more wait for /api/user', {
+    timeout: 10_000,
+  })
   await expect(page.getByText('Held back', { exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Load normally' }).click()
@@ -78,7 +79,7 @@ test('explains why the main content came late, and points it out', async ({ page
   await page.getByLabel('Page to look at').fill('/onboarding')
   await page.getByLabel('Page to look at').press('Enter')
   const answer = page.getByRole('complementary', { name: 'Explanation' })
-  await expect(answer).toContainText('it waited for your JavaScript', { timeout: 10_000 })
+  await expect(answer).toContainText('had to wait for your JavaScript', { timeout: 10_000 })
   await expect(answer).toContainText('“onboarding-step”')
 
   await page.getByRole('button', { name: 'Main content: “Step 1' }).hover()

@@ -31,14 +31,14 @@ test('tells what waited from what did not', () => {
   )
   expect(comparison.events.map(({ effect }) => effect)).toEqual(['same', 'same', 'late', 'late'])
   expect(describeDelay('/api/user', 1000, comparison).join(' ')).toBe(
-    '“Ada” and 1 more wait for /api/user. When it was 1.0 s late, so were “Ada” and /api/messages.',
+    '“Ada” and /api/messages wait for /api/user.',
   )
 })
 
 test('mentions what only a slow load shows, and what never came', () => {
   const comparison = compare([shown(60, 'Ada')], [shown(20, 'Please wait')], '/api/user', 1000)
   expect(describeDelay('/api/user', 1000, comparison).join(' ')).toBe(
-    'Nothing waits for /api/user. It was 1.0 s late, and everything else came as usual. This time the page also showed “Please wait”. It never showed “Ada”.',
+    'Nothing waits for /api/user. It came 1.0 s late, and the rest came as usual. Meanwhile the page showed “Please wait”. It never showed “Ada”.',
   )
 })
 
@@ -54,7 +54,7 @@ test('pairs repeated things in order', () => {
 
 test('sums up a normal load', () => {
   expect(describeNormal([request(10, '/api', 1200)]).join(' ')).toBe(
-    'The page was done after 1.2 s. Your browser didn’t report which part was the main content, so firstlook can’t say if it came late. Pick a request and hold it back to see what waits for it.',
+    'The page was done after 1.2 s. Your browser didn’t say which part was the main content. Pick a request to see what waits for it.',
   )
 })
 
@@ -79,19 +79,17 @@ test('does not blame a request for what came before its answer', () => {
 test('explains main content that waits for browser storage', () => {
   const read: PageEvent = { kind: 'read', at: 890, storage: 'session', key: 'step' }
   expect(describeNormal([first, main(100), read, main(910, 900)]).join(' ')).toBe(
-    "Your page looked half finished for 810 ms. Something showed after 100 ms, but the main content, “Step 1”, came after 910 ms. It was not in the HTML and no request answered in between, so it waited for your JavaScript. Before that, the page read “step” from the browser's storage. If the main content needs that, a server can't send it ready-made.",
+    'Your page looked half finished for 810 ms. “Step 1” had to wait for your JavaScript. It may need “step” from the browser’s storage, which a server can’t see.',
   )
 })
 
 test('points to the request to check when one answered just before', () => {
   expect(
     describeNormal([first, request(110, '/api/list', 600), main(730, 715)]).join(' '),
-  ).toContain('JavaScript added it after /api/list answered. Hold that request back')
-  expect(describeNormal([first, main(900)]).join(' ')).toContain(
-    'already in the HTML but stayed hidden',
-  )
+  ).toContain('“Step 1” came right after /api/list answered. Hold that back')
+  expect(describeNormal([first, main(900)]).join(' ')).toContain('there from the start, but hidden')
   expect(describeNormal([first, main(900, 90)]).join(' ')).toContain(
-    'already in the page after 90 ms',
+    'there after 90 ms, but hidden',
   )
 })
 
