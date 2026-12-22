@@ -9,6 +9,7 @@ import { findCurrent, toMoment } from './rows.ts'
 import { Share } from './share.tsx'
 import { Stage } from './stage.tsx'
 import { useFirstlook } from './store.ts'
+import { Tooltip } from './tooltip.tsx'
 import { Views } from './views.tsx'
 
 export function App() {
@@ -49,6 +50,7 @@ export function App() {
         {view === 'pictures' && <Pictures recording={recording} />}
       </main>
       <Player recording={recording} time={moment} />
+      <Tooltip />
     </div>
   )
 }

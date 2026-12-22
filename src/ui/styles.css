@@ -72,6 +72,32 @@
   }
 }
 
+/* Grows out of the control it explains. Moving on to the next one shows its tip at once. */
+.tooltip {
+  opacity: 0;
+  scale: 0.97;
+  transition:
+    opacity 100ms ease,
+    scale 100ms ease,
+    display 100ms allow-discrete,
+    overlay 100ms allow-discrete;
+}
+.tooltip:popover-open {
+  display: flex;
+  opacity: 1;
+  scale: 1;
+  transition-duration: 140ms;
+  transition-timing-function: var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+.tooltip[data-instant] {
+  transition-duration: 0ms;
+}
+
 /* As in a browser: quick at first, then slower, because nobody knows when a page is done. */
 .progress {
   transform: scaleX(0.9);
@@ -155,6 +181,9 @@
   }
   .recording {
     animation: none;
+  }
+  .tooltip {
+    scale: 1 !important;
   }
   .popover,
   .popover:popover-open {

@@ -5,6 +5,7 @@ import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
 import { describeRow, type Row, toMoment } from './rows.ts'
 import { DELAY, useFirstlook } from './store.ts'
+import { tip } from './tooltip.tsx'
 import { findSuspect, isHalfFinished } from './verdict.ts'
 import { formatTime, nameUrl } from './words.ts'
 
@@ -232,7 +233,9 @@ function HoldBack({ url }: { url: string }) {
     <button
       type="button"
       className={`${requestButton} mt-3`}
-      title={`Loads the page again with this answer ${formatTime(DELAY)} late, to see what waits for it`}
+      {...tip(
+        `Loads the page with this answer ${formatTime(DELAY)} late, to see what waits for it`,
+      )}
       onClick={() => delay(url)}
     >
       Hold {nameUrl(url)} back
