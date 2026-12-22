@@ -13,7 +13,7 @@ export type PageEvent =
   | { kind: 'shift'; at: number; moved: (Thing & { x: number; y: number })[] }
 
 export type RecorderMessage =
-  | { source: 'firstlook'; type: 'start' }
+  | { source: 'firstlook'; type: 'start'; path: string }
   | { source: 'firstlook'; type: 'events'; events: PageEvent[] }
 
 /** Opening a copy through this path sets how it loads, then continues to the page itself. */

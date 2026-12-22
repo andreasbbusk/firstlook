@@ -1,22 +1,26 @@
-import type { PageEvent } from '../events.ts'
+import type { Compared, Effect } from './compare.ts'
 import { describeMove, formatTime, list, nameThing } from './words.ts'
 
 export type Row = {
-  kind: PageEvent['kind']
+  kind: 'request' | 'shown' | 'shift'
   start: number
   end: number
   label: string
   /** Where a developer finds it in the page. */
   detail: string
+  /** Only for requests: the address to delay. */
+  url?: string
+  effect?: Effect
+  normalStart?: number
 }
 
 /** One row per thing that happened. Elements that appeared in the same instant share a row. */
-export function toRows(events: PageEvent[]): Row[] {
+export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[]): Row[] {
   const rows: Row[] = []
-  const groups = new Map<number, { row: Row; names: string[]; selectors: string[] }>()
+  const groups = new Map<string, { row: Row; names: string[]; selectors: string[] }>()
 
-  for (const event of events) {
-    const base = { start: event.at, end: event.at }
+  for (const { event, effect, normalAt } of events) {
+    const base = { start: event.at, end: event.at, effect, normalStart: normalAt }
     if (event.kind === 'request') {
       const outcome = event.status >= 400 ? `failed with ${event.status} after` : 'took'
       rows.push({
@@ -25,15 +29,21 @@ export function toRows(events: PageEvent[]): Row[] {
         end: event.at + event.duration,
         label: `${event.url} ${outcome} ${formatTime(event.duration)}`,
         detail: event.url,
+        url: event.url,
       })
     } else if (event.kind === 'shift') {
       const detail = event.moved.map(({ selector }) => selector).join(', ')
       rows.push({ ...base, kind: 'shift', label: describeMove(event), detail })
     } else {
-      let group = groups.get(event.at)
+      const key = `${event.at} ${effect}`
+      let group = groups.get(key)
       if (!group) {
-        group = { row: { ...base, kind: 'shown', label: '', detail: '' }, names: [], selectors: [] }
-        groups.set(event.at, group)
+        group = {
+          row: { ...base, kind: 'shown', label: '', detail: '' },
+          names: [],
+          selectors: [],
+        }
+        groups.set(key, group)
         rows.push(group.row)
       }
       group.names.push(nameThing(event.thing))
@@ -53,8 +63,8 @@ export function toScale(rows: Row[]) {
 }
 
 /** Where a row's label has most room. A bar that fills the width carries its label on top. */
-export function toLabelSide({ start, end }: Row, span: number) {
-  const before = start
+export function toLabelSide({ start, end, normalStart = start }: Row, span: number) {
+  const before = Math.min(start, normalStart)
   const after = span - end
   if (Math.max(before, after) < span / 4) return 'over'
   return before > after ? 'before' : 'after'
