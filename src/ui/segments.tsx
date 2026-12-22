@@ -22,12 +22,13 @@ export function Segments<Value extends string | number>({
   return (
     <fieldset
       onPointerDown={() => setIsPointed(true)}
+      onKeyDown={() => setIsPointed(false)}
       className="relative grid shrink-0 auto-cols-fr grid-flow-col rounded-full bg-ink/7 p-0.5"
     >
       <legend className="sr-only">{label}</legend>
       <span
         aria-hidden
-        className={`absolute inset-y-0.5 left-0.5 rounded-full bg-sheet shadow-[0_1px_2px_rgb(23_21_15/0.16)] ease-out motion-reduce:transition-none ${isPointed ? 'transition-transform duration-200' : ''}`}
+        className={`absolute inset-y-0.5 left-0.5 rounded-full bg-sheet forced-colors:border-2 forced-colors:border-[Highlight] shadow-[0_1px_2px_rgb(23_21_15/0.16)] ease-out motion-reduce:transition-none ${isPointed ? 'transition-transform duration-200' : ''}`}
         onTransitionEnd={() => setIsPointed(false)}
         style={{
           width: `calc((100% - 0.25rem) / ${options.length})`,
@@ -38,7 +39,7 @@ export function Segments<Value extends string | number>({
         <label
           key={option.value}
           {...option.hint}
-          className={`relative flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 font-medium whitespace-nowrap max-sm:px-2 transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink ${option.value === value ? '' : 'text-ink/65 hover:text-ink'}`}
+          className={`relative flex h-7 cursor-pointer select-none isolate after:absolute after:-z-1 after:inset-x-0 after:-inset-y-1.5 items-center justify-center gap-1.5 rounded-full px-2.5 font-medium whitespace-nowrap max-sm:px-2 transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink ${option.value === value ? '' : 'text-ink/65 hover:text-ink active:text-ink'}`}
         >
           <input
             type="radio"

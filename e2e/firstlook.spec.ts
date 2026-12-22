@@ -186,6 +186,25 @@ test('shows every picture and opens one, then steps to the next', async ({ page 
   await expect(still.locator('body')).toContainText('Late banner')
 })
 
+test('keeps the keyboard where it was when a button goes away', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  const play = page.getByRole('button', { name: 'Play' })
+  await expect(play).toBeEnabled({ timeout: 10_000 })
+  await page.getByRole('button', { name: 'Previous picture' }).press('Enter')
+  const next = page.getByRole('button', { name: 'Next picture' })
+  await next.press('Enter')
+  await expect(page.getByRole('button', { name: 'Back to live' })).toBeHidden()
+  await expect(next).toBeFocused()
+  await page.getByRole('button', { name: 'Previous picture' }).press('Enter')
+  await page.getByRole('button', { name: 'Back to live' }).press('Enter')
+  await expect(play).toBeFocused()
+
+  await page.getByRole('button', { name: '/api/user took' }).press('Enter')
+  await page.getByRole('button', { name: 'Hold /api/user back' }).press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Load normally' })).toBeFocused()
+})
+
 test('leaves alone what is not meant for it', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })

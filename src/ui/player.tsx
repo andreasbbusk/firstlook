@@ -74,11 +74,11 @@ export function Player({ recording, time }: PlayerProps) {
         {canPlay && (
           <div aria-hidden className="pointer-events-none">
             <div
-              className="absolute -inset-y-1 -left-px w-0.5 rounded-full bg-ink"
+              className="absolute -inset-y-1 -left-px w-0.5 rounded-full bg-ink forced-colors:bg-[CanvasText]"
               style={moveTo(`${position}cqw`)}
             />
             <p
-              className="absolute -top-6 left-0 w-15 rounded-full bg-ink py-0.5 text-center text-xs font-semibold text-sheet"
+              className="absolute -top-6 left-0 w-15 rounded-full bg-ink py-0.5 text-center text-xs font-semibold text-sheet tabular-nums forced-colors:border"
               style={moveTo(`clamp(0px, ${position}cqw - 1.875rem, 100cqw - 3.75rem)`)}
             >
               {time === null ? 'Live' : formatTime(time)}
@@ -117,7 +117,7 @@ const Marks = memo(function Marks({ recording: { rows, span } }: { recording: Re
         return (
           <span
             key={index}
-            className={`absolute ${KINDS[kind].mark} ${isRequest ? '' : '-translate-x-1/2'}`}
+            className={`absolute forced-color-adjust-none ${KINDS[kind].mark} ${isRequest ? '' : '-translate-x-1/2'}`}
             style={{
               left: `${(start / span) * 100}%`,
               top: isRequest ? 17 + lines[index]! * 7 : 5,

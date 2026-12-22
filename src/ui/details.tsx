@@ -92,13 +92,18 @@ function Placeholder() {
   )
 }
 
+const ANSWER = 'answer'
+
+/** For a button that goes away when it is used: the news is in the answer. */
+const focusAnswer = () => document.getElementById(ANSWER)?.focus({ preventScroll: true })
+
 function Answer({ recording }: { recording: Recording }) {
   const { answer, events, finished, heldBack, isEmpty } = recording
   const [headline, ...explanation] = answer
   const reload = useFirstlook((state) => state.reload)
   const suspect = finished && !heldBack && isHalfFinished(events) ? findSuspect(events) : undefined
   return (
-    <div>
+    <div id={ANSWER} tabIndex={-1} className="outline-none">
       <div
         aria-live="polite"
         className={`transition-opacity duration-200 ${finished || isEmpty ? '' : 'opacity-45'}`}
@@ -116,7 +121,14 @@ function Answer({ recording }: { recording: Recording }) {
       </div>
       {suspect && <HoldBack url={suspect} />}
       {heldBack && (
-        <button type="button" className={`${inkButton} mt-3`} onClick={reload}>
+        <button
+          type="button"
+          className={`${inkButton} mt-3`}
+          onClick={() => {
+            focusAnswer()
+            reload()
+          }}
+        >
           Load normally
         </button>
       )}
@@ -175,7 +187,9 @@ function Moment({
       >
         <span className="text-right text-quiet">{formatTime(row.start)}</span>
         <span aria-hidden className="grid h-2 place-items-center self-center">
-          <span className={`${KINDS[row.kind].mark} ${row.kind === 'request' ? 'w-3' : ''}`} />
+          <span
+            className={`forced-color-adjust-none ${KINDS[row.kind].mark} ${row.kind === 'request' ? 'w-3' : ''}`}
+          />
         </span>
         <span className={isSelected ? 'wrap-anywhere' : 'truncate'}>{describeRow(row)}</span>
         <Difference row={row} isHeld={isHeld} />
@@ -236,7 +250,10 @@ function HoldBack({ url }: { url: string }) {
       {...tip(
         `Loads the page with this answer ${formatTime(DELAY)} late, to see what waits for it`,
       )}
-      onClick={() => delay(url)}
+      onClick={() => {
+        focusAnswer()
+        delay(url)
+      }}
     >
       Hold {nameUrl(url)} back
     </button>
@@ -252,7 +269,10 @@ function LetThrough({ url, isBlocked }: { url: string; isBlocked: boolean }) {
     <button
       type="button"
       className={`${isBlocked ? requestButton : quietButton} mt-3 text-left wrap-anywhere`}
-      onClick={() => toggleAllowed(address)}
+      onClick={() => {
+        focusAnswer()
+        toggleAllowed(address)
+      }}
     >
       {isBlocked ? `Let ${nameUrl(address)} through` : `Block ${nameUrl(address)} again`}
     </button>
