@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { toOpenUrl, toVisitorState } from './recorder-link.ts'
 import type { Recording } from './recording.ts'
 import { StillFrame } from './still-frame.tsx'
-import { findStill, SCREEN } from './stills.ts'
+import { SCREEN } from './stills.ts'
 import { DELAY, useFirstlook } from './store.ts'
 
 type StageProps = { recording: Recording; time: number | null; ids?: number[] }
@@ -10,6 +10,7 @@ type StageProps = { recording: Recording; time: number | null; ids?: number[] }
 /** The page at the chosen moment. The live page stays underneath, so it can still be used. */
 export function Stage({ recording, time, ids }: StageProps) {
   const load = useFirstlook((state) => state.load)
+  const rate = useFirstlook((state) => state.rate)
   const isFull = useFirstlook((state) => state.view === 'page')
   const area = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState({ width: 0, height: 0 })
@@ -42,10 +43,13 @@ export function Stage({ recording, time, ids }: StageProps) {
           className="relative origin-top-left"
           style={{ ...screen, transform: isFull ? undefined : `scale(${scale})` }}
         >
-          <LivePage key={load} />
+          {/* It rests while a moment covers it. Only then, or it would stop drawing what we record. */}
+          <div className={`size-full ${time === null ? '' : 'invisible'}`}>
+            <LivePage key={load} />
+          </div>
           {recording.stills.length > 0 && (
             <div className={`absolute inset-0 ${time === null ? 'invisible' : ''}`}>
-              <StillFrame html={findStill(recording, time ?? Infinity)?.html} ids={ids} />
+              <StillFrame moments={recording} time={time ?? recording.span} rate={rate} ids={ids} />
             </div>
           )}
         </div>

@@ -17,13 +17,13 @@ export function Pictures({ recording }: { recording: Recording }) {
   return (
     <section
       aria-label="Pictures"
-      className="absolute inset-0 overflow-y-auto bg-field px-4 pt-3 pb-6"
+      className="absolute inset-0 z-10 overflow-y-auto bg-field px-4 pt-3 pb-6"
     >
       {pictures.length === 0 && (
         <p className="text-2xl font-bold tracking-tight">{recording.answer[0]}</p>
       )}
       <ol className="grid min-h-full grid-cols-[repeat(auto-fill,minmax(min(24rem,100%),1fr))] content-center gap-x-5 gap-y-10">
-        {pictures.map(({ at, html, duration, changes }) => (
+        {pictures.map(({ at, duration, changes }) => (
           <li key={at}>
             <button
               type="button"
@@ -42,7 +42,7 @@ export function Pictures({ recording }: { recording: Recording }) {
                   className="block origin-top-left"
                   style={{ ...SCREEN, transform: `scale(calc(100cqw / ${SCREEN.width}px))` }}
                 >
-                  <StillFrame html={html} isLazy />
+                  <StillFrame moments={recording} time={at} isLazy />
                 </span>
               </span>
               <span className="mt-3 flex items-baseline justify-between gap-3">

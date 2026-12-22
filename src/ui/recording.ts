@@ -1,18 +1,18 @@
-import type { PageEvent, Still } from '../events.ts'
+import { useMemo } from 'react'
+import type { Film, PageEvent } from '../events.ts'
 import { compare, toTimeline } from './compare.ts'
 import { type Row, toRows, toScale } from './rows.ts'
-import { DELAY, useFirstlook } from './store.ts'
+import { DELAY, type State, useFirstlook } from './store.ts'
 import { nameUrl } from './words.ts'
 import { describeDelay, describeNormal } from './verdict.ts'
 
 /** Everything the views show about the load on screen, worked out once. */
-export type Recording = {
+export type Recording = Film & {
   path: string
   finished: boolean
   answer: string[]
   rows: Row[]
   events: PageEvent[]
-  stills: Still[]
   heldBack?: string
   /** When there was first anything to see. */
   firstAt: number
@@ -22,7 +22,17 @@ export type Recording = {
 
 export function useRecording(): Recording {
   const { asked, path, normal, delayed, finished, isWarmUp } = useFirstlook()
-  const { events, stills } = delayed ?? normal
+  // Playback changes the time on every frame, and none of this depends on it.
+  return useMemo(
+    () => toRecording({ asked, path, normal, delayed, finished, isWarmUp }),
+    [asked, path, normal, delayed, finished, isWarmUp],
+  )
+}
+
+type Source = Pick<State, 'asked' | 'path' | 'normal' | 'delayed' | 'finished' | 'isWarmUp'>
+
+function toRecording({ asked, path, normal, delayed, finished, isWarmUp }: Source): Recording {
+  const { events, stills, motions } = delayed ?? normal
   const comparison = delayed && compare(normal.events, delayed.events, delayed.url, DELAY)
   const rows = toRows(comparison?.events ?? toTimeline(events).map((event) => ({ event })))
 
@@ -41,6 +51,7 @@ export function useRecording(): Recording {
     rows,
     events,
     stills,
+    motions,
     heldBack: delayed?.url,
     firstAt: events.find(({ kind }) => kind === 'first')?.at ?? 0,
     ...toScale(rows),

@@ -46,6 +46,41 @@ const onboarding = `<!doctype html>
   </body>
 </html>`
 
+/** One second of each way a page can move, all starting 300 ms after it loads. */
+const moving = `<!doctype html>
+<html lang="en">
+  <head>
+    <title>Moving</title>
+    <style>
+      p { opacity: 0 }
+      #transition { transition: opacity 1s linear }
+      .in #transition { opacity: 1 }
+      .in #keyframes { animation: show 1s linear forwards }
+      @keyframes show { to { opacity: 1 } }
+    </style>
+  </head>
+  <body>
+    <h1>Moving</h1>
+    <p id="transition">Transition</p>
+    <p id="keyframes">Keyframes</p>
+    <p id="script">Script</p>
+    <p id="frames">Frames</p>
+    <script>
+      setTimeout(() => {
+        document.body.className = 'in'
+        document.getElementById('script').animate({ opacity: [0, 1] }, { duration: 1000, fill: 'forwards' })
+        const start = performance.now()
+        requestAnimationFrame(function step(now) {
+          const done = Math.min(1, Math.max(0, now - start) / 1000)
+          document.getElementById('frames').style.opacity = done
+          if (done < 1) requestAnimationFrame(step)
+        })
+      }, 300)
+      setTimeout(() => document.body.appendChild(document.createElement('div')).append('The end'), 1500)
+    </script>
+  </body>
+</html>`
+
 /** Reads and changes that all travel as POST, so only what they say tells them apart. */
 const posting = `<!doctype html>
 <html lang="en">
@@ -83,6 +118,9 @@ export const demo = http.createServer(async (request, response) => {
   if (request.url === '/api/list') {
     await wait(600)
     return response.setHeader('content-type', 'application/json').end('["First","Second"]')
+  }
+  if (request.url === '/moving') {
+    return response.setHeader('content-type', 'text/html; charset=utf-8').end(moving)
   }
   if (request.url === '/posting') {
     return response.setHeader('content-type', 'text/html; charset=utf-8').end(posting)

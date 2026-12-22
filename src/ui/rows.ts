@@ -1,5 +1,5 @@
 import type { Compared, Effect } from './compare.ts'
-import { describeMove, formatTime, list, nameThing, nameUrl } from './words.ts'
+import { describeMove, formatTime, list, nameThing, nameUrl, NOTHING_YET } from './words.ts'
 
 export type Row = {
   kind: 'request' | 'shown' | 'shift' | 'first' | 'main'
@@ -50,7 +50,7 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
       const detail = event.moved.map(({ selector }) => selector).join(', ')
       const ids = event.moved.map(({ id }) => id)
       rows.push({ ...base, kind: 'shift', label: describeMove(event), detail, ids })
-    } else if (event.kind === 'shown') {
+    } else if (event.kind === 'shown' && nameThing(event.thing) !== NOTHING_YET) {
       const { isFromHtml } = event
       const key = `${event.at} ${effect} ${isFromHtml}`
       let group = groups.get(key)

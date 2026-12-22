@@ -109,6 +109,26 @@ test('shows the page as it was at a moment', async ({ page }) => {
   await expect(still.locator('body')).toContainText('Second')
 })
 
+test('shows every kind of movement where it was', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/moving')
+  await page.getByLabel('Page to look at').press('Enter')
+  const slider = page.getByRole('slider', { name: 'Moment' })
+  await expect(page.getByRole('button', { name: '“The end”' })).toBeEnabled({ timeout: 10_000 })
+  const still = page.frameLocator('main iframe[title="A moment of your page"]')
+  const opacities = () =>
+    still.locator('p').evaluateAll((all) => all.map((p) => Number(getComputedStyle(p).opacity)))
+
+  await slider.fill('250')
+  await expect.poll(opacities).toEqual([0, 0, 0, 0])
+  await slider.fill('1450')
+  await expect.poll(opacities).toEqual([1, 1, 1, 1])
+  // Going back must work as well as going forward.
+  await slider.fill('800')
+  await expect.poll(async () => Math.max(...(await opacities()))).toBeLessThan(0.7)
+  for (const opacity of await opacities()) expect(opacity).toBeGreaterThan(0.3)
+})
+
 test('gives the page the whole window without loading it again', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
