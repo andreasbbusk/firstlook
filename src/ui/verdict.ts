@@ -1,6 +1,6 @@
 import type { PageEvent, Thing } from '../events.ts'
 import type { Comparison } from './compare.ts'
-import { canHoldBack, formatTime, list, nameThing } from './words.ts'
+import { canHoldBack, formatTime, list, nameThing, nameUrl } from './words.ts'
 
 const nameInSentence = (thing: Thing) =>
   nameThing(thing).replace(/^(An?|The) /, (article) => article.toLowerCase())
@@ -46,7 +46,7 @@ export function explainWait(
   const reads = events.filter((event) => event.kind === 'read').filter(({ at }) => at <= addedAt)
   const sentences = [
     answered
-      ? `JavaScript added it after ${answered} answered. Hold that request back to check if it waited for it.`
+      ? `JavaScript added it after ${nameUrl(answered)} answered. Hold that request back to check if it waited for it.`
       : 'It was not in the HTML and no request answered in between, so it waited for your JavaScript.',
   ]
   if (reads.length) {
@@ -102,19 +102,25 @@ export function describeDelay(url: string, delay: number, { events, missing }: C
       own === effect && event.kind === 'shown' ? [nameInSentence(event.thing)] : [],
     )
   const lateRequests = events.flatMap(({ event, effect }) =>
-    effect === 'late' && event.kind === 'request' && event.url !== url ? [event.url] : [],
+    effect === 'late' && event.kind === 'request' && event.url !== url ? [nameUrl(event.url)] : [],
   )
   const isMainLate = events.some(({ event, effect }) => effect === 'late' && event.kind === 'main')
-  const late = [...(isMainLate ? ['the main content'] : []), ...things('late'), ...lateRequests]
+  const late = [...things('late'), ...lateRequests]
   const meanwhile = things('new')
   const gone = missing.flatMap((event) =>
     event.kind === 'shown' ? [nameInSentence(event.thing)] : [],
   )
 
+  const name = nameUrl(url)
   const sentences = [
+    isMainLate
+      ? `The main content waits for ${name}.`
+      : late.length
+        ? `${toStart(list(late, 1))} ${isPlural(late) ? 'wait' : 'waits'} for ${name}.`
+        : `Nothing waits for ${name}.`,
     late.length
-      ? `When ${url} is ${formatTime(delay)} late, so ${isPlural(late) ? 'are' : 'is'} ${list(late, 3)}.`
-      : `Nothing else is late when ${url} is ${formatTime(delay)} late.`,
+      ? `When it was ${formatTime(delay)} late, so ${isPlural(late) ? 'were' : 'was'} ${list(late, 3)}.`
+      : `It was ${formatTime(delay)} late, and ${isMainLate ? 'so was the main content' : 'everything else came as usual'}.`,
   ]
   if (meanwhile.length) sentences.push(`This time the page also showed ${list(meanwhile)}.`)
   if (gone.length) sentences.push(`It never showed ${list(gone)}.`)
@@ -122,3 +128,5 @@ export function describeDelay(url: string, delay: number, { events, missing }: C
 }
 
 const isPlural = (names: string[]) => new Set(names).size > 1
+
+const toStart = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

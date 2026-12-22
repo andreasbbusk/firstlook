@@ -2,6 +2,7 @@ import type { PageEvent, Still } from '../events.ts'
 import { compare, toTimeline } from './compare.ts'
 import { type Row, toRows, toScale } from './rows.ts'
 import { DELAY, useFirstlook } from './store.ts'
+import { nameUrl } from './words.ts'
 import { describeDelay, describeNormal } from './verdict.ts'
 
 /** Everything the views show about the load on screen, worked out once. */
@@ -26,7 +27,7 @@ export function useRecording(): Recording {
   const rows = toRows(comparison?.events ?? toTimeline(events).map((event) => ({ event })))
 
   let answer = [isWarmUp ? 'Loading once so your dev server is ready…' : 'Recording your page…']
-  if (delayed) answer = [`Loading again with ${delayed.url} held back…`]
+  if (delayed) answer = [`Loading again with ${nameUrl(delayed.url)} held back…`]
   if (finished) {
     answer = comparison
       ? describeDelay(delayed.url, DELAY, comparison)

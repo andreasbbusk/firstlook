@@ -23,7 +23,7 @@ const NAMES: Record<string, string> = {
 /** Names something the way a person would point at it: by the words on it, or by what it is. */
 export function nameThing({ tag, text }: Pick<Thing, 'tag' | 'text'>) {
   if (tag === 'body' || tag === 'html') return text ? 'The whole page' : 'An empty page'
-  if (!text) return NAMES[tag] ?? 'A box without text'
+  if (!text) return NAMES[tag] ?? 'An empty box'
   if (text.length <= TEXT_LIMIT) return `“${text}”`
   const cut = text.slice(0, TEXT_LIMIT)
   const lastSpace = cut.lastIndexOf(' ')
@@ -62,3 +62,25 @@ export const formatTime = (ms: number) =>
 
 /** Another server's requests do not pass through firstlook, so they cannot be held back. */
 export const canHoldBack = (url: string) => !/^\w+:\/\//.test(url)
+
+/** An address as short as it can be while a developer still recognises it. */
+export function nameUrl(url: string) {
+  const [path = '', query] = url.split('?')
+  const shortQuery = query && query.length > 24 ? '…' : query
+  return path.split('/').map(nameSegment).join('/') + (query ? `?${shortQuery}` : '')
+}
+
+function nameSegment(segment: string) {
+  const [first = '', ...others] = segment.split(',')
+  if (others.length) return `${first} and ${others.length} more`
+  if (segment.length <= 32) return segment
+  try {
+    // While developing, TanStack Start packs a server function's file and name into its address.
+    const json = atob(segment.replaceAll('-', '+').replaceAll('_', '/'))
+    const { export: name } = JSON.parse(json) as { export?: unknown }
+    if (typeof name === 'string') return name.replace(/_createServerFn_handler$/, '')
+  } catch {
+    // It is just a long word.
+  }
+  return `${segment.slice(0, 12)}…`
+}
