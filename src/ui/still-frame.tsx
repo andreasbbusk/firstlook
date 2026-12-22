@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DrawMessage } from '../events.ts'
 import { stillUrl } from './recorder-link.ts'
+import { findStill, type Moments } from './stills.ts'
 
 const NONE: number[] = []
 
 type StillFrameProps = {
-  /** Empty while the screen was still blank. */
-  html?: string
+  moments: Moments
+  time: number
+  /** How fast time passes while it plays. 0 stands still. */
+  rate?: number
   /** What to outline. Pass the same array while nothing changes. */
   ids?: number[]
   /** Waits until it is almost in view. For long lists of moments. */
@@ -14,9 +17,11 @@ type StillFrameProps = {
 }
 
 /** A moment of the page, drawn by the browser from its own HTML. It fills its parent. */
-export function StillFrame({ html = '', ids = NONE, isLazy }: StillFrameProps) {
+export function StillFrame({ moments, time, rate = 0, ids = NONE, isLazy }: StillFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [isReady, setIsReady] = useState(false)
+  const still = findStill(moments, time)
+  const { motions } = moments
 
   useEffect(() => {
     const listen = ({ source }: MessageEvent) => {
@@ -27,10 +32,13 @@ export function StillFrame({ html = '', ids = NONE, isLazy }: StillFrameProps) {
   }, [])
 
   useEffect(() => {
-    if (!isReady) return
-    const message: DrawMessage = { source: 'firstlook', type: 'draw', html, ids }
-    frame.current?.contentWindow?.postMessage(message, new URL(stillUrl).origin)
-  }, [isReady, html, ids])
+    if (isReady) post(frame.current, { source: 'firstlook', type: 'draw', still, motions })
+  }, [isReady, still, motions])
+
+  // Runs after the one above, because a new still starts at its beginning.
+  useEffect(() => {
+    if (isReady) post(frame.current, { source: 'firstlook', type: 'seek', time, rate, ids })
+  }, [isReady, still, motions, time, rate, ids])
 
   return (
     <iframe
@@ -39,7 +47,11 @@ export function StillFrame({ html = '', ids = NONE, isLazy }: StillFrameProps) {
       src={stillUrl}
       tabIndex={-1}
       loading={isLazy ? 'lazy' : undefined}
-      className={`pointer-events-none size-full bg-white transition-opacity duration-300 ease-out ${isReady ? '' : 'opacity-0'}`}
+      className={`pointer-events-none size-full bg-white transition-opacity duration-200 ease-out ${isReady ? '' : 'opacity-0'}`}
     />
   )
+}
+
+function post(frame: HTMLIFrameElement | null, message: DrawMessage) {
+  frame?.contentWindow?.postMessage(message, new URL(stillUrl).origin)
 }

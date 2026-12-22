@@ -1,19 +1,18 @@
-import type { Still } from '../events.ts'
+import { memo } from 'react'
 import { StillFrame } from './still-frame.tsx'
-import { findStill, SCREEN } from './stills.ts'
+import { type Moments, SCREEN } from './stills.ts'
 
 const FRAMES = 10
 
 type FilmstripProps = {
   /** Only when there are two, which are then lower to leave room for the rows. */
   label?: string
-  stills: Still[]
-  firstAt: number
+  moments: Moments
   span: number
 }
 
 /** The page itself as a time axis: each frame shows the moment at its left edge. */
-export function Filmstrip({ label, stills, firstAt, span }: FilmstripProps) {
+export const Filmstrip = memo(function Filmstrip({ label, moments, span }: FilmstripProps) {
   return (
     <div className="relative">
       <div className="grid grid-cols-10 gap-1 max-sm:grid-cols-5">
@@ -22,12 +21,12 @@ export function Filmstrip({ label, stills, firstAt, span }: FilmstripProps) {
             key={index}
             className={`@container overflow-hidden rounded-md bg-ink/4 ring-1 ring-ink/10 max-sm:even:hidden ${label ? 'aspect-9/4' : 'aspect-8/5'}`}
           >
-            {stills.length > 0 && (
+            {moments.stills.length > 0 && (
               <div
                 className="origin-top-left"
                 style={{ ...SCREEN, transform: `scale(calc(100cqw / ${SCREEN.width}px))` }}
               >
-                <StillFrame html={findStill({ stills, firstAt }, (index / FRAMES) * span)?.html} />
+                <StillFrame moments={moments} time={(index / FRAMES) * span} />
               </div>
             )}
           </div>
@@ -40,4 +39,4 @@ export function Filmstrip({ label, stills, firstAt, span }: FilmstripProps) {
       )}
     </div>
   )
-}
+})

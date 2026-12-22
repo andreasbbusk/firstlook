@@ -34,8 +34,26 @@ export type PageEvent =
   /** The first time the page read this key from the browser's storage. */
   | { kind: 'read'; at: number; storage: 'session' | 'local'; key: string }
 
-/** What the page looked like from this moment on. */
-export type Still = { at: number; html: string }
+/** What the page looked like from this moment on, and the attributes that changed after it. */
+export type Still = {
+  at: number
+  html: string
+  changes: { at: number; id: number; name: string; value: string | null }[]
+}
+
+/** Something that moved. One from the page's own CSS has a `name`, others bring their keyframes. */
+export type Motion = {
+  at: number
+  /** When the page took it away again. */
+  until?: number
+  id: number
+  name?: string
+  keyframes?: Keyframe[]
+  timing?: KeyframeAnimationOptions
+}
+
+/** Enough to draw the page as it was at any moment. */
+export type Film = { stills: Still[]; motions: Motion[] }
 
 /**
  * From a copy to the interface. `app` is the address of the user's own server, and `cookies` is how
@@ -44,13 +62,17 @@ export type Still = { at: number; html: string }
 export type RecorderMessage =
   | { source: 'firstlook'; type: 'start'; app: string; path: string; cookies: number }
   | { source: 'firstlook'; type: 'events'; events: PageEvent[] }
-  | { source: 'firstlook'; type: 'stills'; stills: Still[] }
+  | { source: 'firstlook'; type: 'stills'; film: Film }
 
 /** From the interface to a copy, once the page is finished. */
 export type StillsRequest = { source: 'firstlook'; type: 'send-stills' }
 
-/** From the interface to a still: show this, and outline these things. */
-export type DrawMessage = { source: 'firstlook'; type: 'draw'; html: string; ids: number[] }
+/** From the interface to a still. `still` is empty while the screen was blank. */
+export type DrawMessage = { source: 'firstlook' } & (
+  | { type: 'draw'; still?: Still; motions: Motion[] }
+  /** Go to this moment, and outline these things. `rate` is how fast time passes from there. */
+  | { type: 'seek'; time: number; rate: number; ids: number[] }
+)
 
 /** On an element in a still: the `id` of its `Thing`. */
 export const THING_ATTRIBUTE = 'data-firstlook'

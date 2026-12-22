@@ -63,7 +63,7 @@ No app at hand? Run `bun run demo` in another terminal and use port 4500. Its `/
 - If your app replaces the login token while a page loads, your own tab gets the new one too, so you stay logged in.
 - Logins kept in IndexedDB, as Firebase does, don't come along yet.
 - "Main content" is the largest text or image, as browsers measure it. A form made of many small fields may not count.
-- Moments are redrawn from the page's HTML. Canvas, video and CSS animations halfway through look different.
+- Moments are redrawn from the page's HTML, with its animations at the right point. Canvas and video look different.
 - Layout shifts are only reported in Chromium browsers.
 - Everything stays on your machine.
 

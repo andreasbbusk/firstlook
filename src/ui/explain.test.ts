@@ -45,8 +45,8 @@ test('finds what pushed something away', () => {
 test('shows a blank screen until the browser draws', () => {
   const recording = {
     stills: [
-      { at: 5, html: 'a' },
-      { at: 50, html: 'b' },
+      { at: 5, html: 'a', changes: [] },
+      { at: 50, html: 'b', changes: [] },
     ],
     firstAt: 20,
   }

@@ -1,5 +1,5 @@
 import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react'
-import type { CSSProperties, ReactNode } from 'react'
+import { type CSSProperties, type ReactNode, useMemo } from 'react'
 import { iconButton, signalButton, quietButton } from './buttons.ts'
 import { Filmstrip } from './filmstrip.tsx'
 import { KINDS } from './kinds.ts'
@@ -26,13 +26,17 @@ type TimelineProps = {
 
 /** Every row sits at its moment, so order reads downwards and time reads across. */
 export function Timeline({ recording, time, onPeek }: TimelineProps) {
-  const { rows, span, step, finished, heldBack, stills, firstAt } = recording
+  const { rows, span, step, finished, heldBack, firstAt } = recording
   const { view, normal, selected, time: chosen, goTo } = useFirstlook()
   const end = Math.max(0, ...rows.map((row) => row.end))
-  const playback = usePlayback(end, toPictures(recording))
+  const pictures = useMemo(() => toPictures(recording), [recording])
+  const playback = usePlayback(end, pictures)
   const { isPlaying, pause } = playback
   const lines = Array.from({ length: Math.round(span / step) }, (_, index) => index * step)
-  const normalFirst = normal.events.find(({ kind }) => kind === 'first')?.at ?? 0
+  const normalMoments = useMemo(
+    () => ({ ...normal, firstAt: normal.events.find(({ kind }) => kind === 'first')?.at ?? 0 }),
+    [normal],
+  )
   const isFull = view === 'page'
   // Rows can lie behind one another in time, so this is not always the last one.
   const latest = rows
@@ -101,15 +105,8 @@ export function Timeline({ recording, time, onPeek }: TimelineProps) {
       ) : (
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div className="relative grid shrink-0 gap-1">
-            {heldBack && (
-              <Filmstrip label="Normal" stills={normal.stills} firstAt={normalFirst} span={span} />
-            )}
-            <Filmstrip
-              label={heldBack && 'Held back'}
-              stills={stills}
-              firstAt={firstAt}
-              span={span}
-            />
+            {heldBack && <Filmstrip label="Normal" moments={normalMoments} span={span} />}
+            <Filmstrip label={heldBack && 'Held back'} moments={recording} span={span} />
             {scrubber}
           </div>
 

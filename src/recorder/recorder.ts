@@ -3,13 +3,12 @@ import {
   LOGIN_HEADER,
   type PageEvent,
   type RecorderMessage,
-  type Still,
   type StillsRequest,
-  THING_ATTRIBUTE,
   TIMING,
   type Thing,
   type VisitorState,
 } from '../events.ts'
+import { createFilm } from './film.ts'
 
 type LayoutShift = PerformanceEntry & {
   sources: { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[]
@@ -20,9 +19,6 @@ type LargestPaint = PerformanceEntry & { element: Element | null }
 const { ui: uiOrigin, app: appOrigin, cookies } = document.currentScript?.dataset ?? {}
 const IGNORED = 'script,style,template,link,meta,noscript,title'
 const TEXT_LIMIT = 80
-const STILL_LIMIT = 60
-/** Changes to attributes alone, such as a running animation, are kept this far apart. */
-const STILL_GAP = 100
 
 let thingCount = 0
 const ids = new WeakMap<Element, number>()
@@ -35,7 +31,7 @@ if (uiOrigin && window.parent !== window) {
     if (!events.length) return
     send({ source: 'firstlook', type: 'events', events })
     const seen = events.find(({ kind }) => kind !== 'request' && kind !== 'read')
-    if (seen) stills.schedule(seen.at)
+    if (seen) film.schedule(seen.at)
   }
 
   becomeVisitor()
@@ -47,7 +43,8 @@ if (uiOrigin && window.parent !== window) {
     path: location.pathname + location.search,
     cookies: Number(cookies),
   })
-  const stills = createStills()
+  const stop = new AbortController()
+  const film = createFilm({ getId: (element) => ids.get(element), toId, signal: stop.signal })
 
   const recordAdded = (records: MutationRecord[], isFromHtml: boolean) => {
     const at = performance.now()
@@ -76,9 +73,6 @@ if (uiOrigin && window.parent !== window) {
     once: true,
   })
   mutations.observe(document, { subtree: true, childList: true, characterData: true })
-
-  const looks = new MutationObserver(() => stills.scheduleLater(performance.now()))
-  looks.observe(document, { subtree: true, attributes: true })
 
   const requests = new PerformanceObserver((list) => {
     sendEvents(
@@ -156,10 +150,8 @@ if (uiOrigin && window.parent !== window) {
   }
 
   // A recording is about loading. What happens after the first click or scroll is the user's doing.
-  const stop = new AbortController()
   const stopRecording = () => {
-    for (const observer of [mutations, looks, requests, shifts, paints, largest])
-      observer.disconnect()
+    for (const observer of [mutations, requests, shifts, paints, largest]) observer.disconnect()
     stop.abort()
   }
   for (const type of ['pointerdown', 'keydown', 'wheel']) {
@@ -172,7 +164,7 @@ if (uiOrigin && window.parent !== window) {
 
   window.addEventListener('message', ({ origin, data }: MessageEvent<StillsRequest>) => {
     if (origin === uiOrigin && data?.source === 'firstlook' && data.type === 'send-stills') {
-      send({ source: 'firstlook', type: 'stills', stills: stills.read() })
+      send({ source: 'firstlook', type: 'stills', film: film.read() })
       // Another size is also the user's doing, but Chrome reports one of its own at the start.
       window.addEventListener('resize', stopRecording, { signal: stop.signal })
     }
@@ -259,70 +251,6 @@ function redirectBackendRequests() {
   // It only ever writes, so this makes sure it is blocked.
   const sendBeacon = navigator.sendBeacon.bind(navigator)
   navigator.sendBeacon = (address, data) => sendBeacon(redirect(address)?.path ?? address, data)
-}
-
-/** Collects what the page looks like. Copying is quick; turning it into text waits until asked. */
-function createStills() {
-  // Nothing in a document without a window loads, runs or plays.
-  const inert = document.implementation.createHTMLDocument('')
-  const copies: { at: number; root: HTMLElement; html?: string }[] = []
-  let frame = 0
-  let lastAt = -Infinity
-
-  function take(at: number) {
-    frame = 0
-    lastAt = at
-    const root = inert.importNode(document.documentElement, true)
-    const originals = document.documentElement.getElementsByTagName('*')
-    const copied = root.getElementsByTagName('*')
-    for (let index = 0; index < originals.length; index++) {
-      const id = ids.get(originals[index]!)
-      if (id !== undefined) copied[index]?.setAttribute(THING_ATTRIBUTE, String(id))
-    }
-    copies.push({ at, root })
-  }
-
-  return {
-    /** Takes one just before the browser draws, so all changes in the same frame are in it. */
-    schedule(at: number) {
-      if (!frame && copies.length < STILL_LIMIT) frame = requestAnimationFrame(() => take(at))
-    },
-    scheduleLater(at: number) {
-      if (at - lastAt > STILL_GAP) this.schedule(at)
-    },
-    read(): Still[] {
-      const styles = readScriptedStyles()
-      return copies.map((copy) => ({
-        at: copy.at,
-        html: (copy.html ??= toHtml(copy.root, styles)),
-      }))
-    },
-  }
-}
-
-function toHtml(root: HTMLElement, styles: string) {
-  const unwanted = 'script,noscript,meta[http-equiv],link:not([rel~="stylesheet"])'
-  for (const element of root.querySelectorAll(unwanted)) element.remove()
-  for (const element of root.querySelectorAll('[autoplay],[autofocus]')) {
-    element.removeAttribute('autoplay')
-    element.removeAttribute('autofocus')
-  }
-  if (styles) {
-    const style = root.ownerDocument.createElement('style')
-    style.textContent = styles
-    root.querySelector('head')?.append(style)
-  }
-  return root.outerHTML
-}
-
-/** Styles that only exist in memory, as many CSS-in-JS libraries make them. */
-function readScriptedStyles() {
-  const hidden = [...document.styleSheets].filter(
-    ({ ownerNode }) => ownerNode instanceof HTMLStyleElement && !ownerNode.textContent,
-  )
-  return [...hidden, ...document.adoptedStyleSheets]
-    .flatMap(({ cssRules }) => [...cssRules].map(({ cssText }) => cssText))
-    .join('\n')
 }
 
 function hasAddedAncestor(node: Node, added: Set<Node>) {

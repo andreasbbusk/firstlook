@@ -13,9 +13,10 @@ export function usePlayback(end: number, pictures: Picture[]) {
     if (!isPlaying) return
     let last: number | undefined
     let frame = requestAnimationFrame(function advance(now) {
-      const { finished, time, goTo } = useFirstlook.getState()
+      const { finished, time, selected, goTo } = useFirstlook.getState()
       const next = (time ?? 0) + (now - (last ?? now)) * speed
       last = now
+      if (selected !== null) return setIsPlaying(false)
       if (!finished || time === null || next >= end) {
         goTo(null)
         return setIsPlaying(false)
@@ -23,7 +24,11 @@ export function usePlayback(end: number, pictures: Picture[]) {
       goTo(next)
       frame = requestAnimationFrame(advance)
     })
-    return () => cancelAnimationFrame(frame)
+    useFirstlook.setState({ rate: speed })
+    return () => {
+      cancelAnimationFrame(frame)
+      useFirstlook.setState({ rate: 0 })
+    }
   }, [isPlaying, speed, end])
 
   const toggle = () => {

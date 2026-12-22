@@ -1,0 +1,164 @@
+import { type Film, type Motion, type Still, THING_ATTRIBUTE } from '../events.ts'
+
+const STILL_LIMIT = 60
+/** Enough for several seconds of a busy animation. A page that never rests must stop somewhere. */
+const CHANGE_LIMIT = 20_000
+const MOTION_LIMIT = 500
+
+type Copy = {
+  at: number
+  root: HTMLElement
+  /** Where each element of the page ended up in this copy. */
+  elements: WeakMap<Element, Element>
+  changes: Still['changes']
+  html?: string
+}
+
+type FilmOptions = {
+  /** The number of an element that already has one. */
+  getId: (element: Element) => number | undefined
+  toId: (element: Element) => number
+  /** Aborted when the recording ends. */
+  signal: AbortSignal
+}
+
+/**
+ * Records what the page looks like: a copy whenever something appears, and in between only what
+ * changes. That is cheap enough to follow every frame, so playback is as smooth as the page was.
+ */
+export function createFilm({ getId, toId, signal }: FilmOptions) {
+  // Nothing in a document without a window loads, runs or plays.
+  const inert = document.implementation.createHTMLDocument('')
+  const copies: Copy[] = []
+  const motions: Motion[] = []
+  let frame = 0
+  let changeCount = 0
+
+  function take(at: number) {
+    frame = 0
+    const root = inert.importNode(document.documentElement, true)
+    const originals = document.documentElement.getElementsByTagName('*')
+    const copied = root.getElementsByTagName('*')
+    const elements = new WeakMap<Element, Element>([[document.documentElement, root]])
+    for (let index = 0; index < originals.length; index++) {
+      const original = originals[index]!
+      const copy = copied[index]
+      if (!copy) break
+      elements.set(original, copy)
+      const id = getId(original)
+      if (id !== undefined) copy.setAttribute(THING_ATTRIBUTE, String(id))
+    }
+    copies.push({ at, root, elements, changes: [] })
+  }
+
+  /** Numbers an element, also in the copy that was made before anything happened to it. */
+  function mark(element: Element) {
+    const id = toId(element)
+    copies.at(-1)?.elements.get(element)?.setAttribute(THING_ATTRIBUTE, String(id))
+    return id
+  }
+
+  const looks = new MutationObserver((records) => {
+    const latest = copies.at(-1)
+    if (!latest) return
+    const at = performance.now()
+    for (const { target, attributeName: name } of records) {
+      if (changeCount >= CHANGE_LIMIT) return
+      if (!name || !(target instanceof Element) || !latest.elements.has(target)) continue
+      const id = mark(target)
+      const value = target.getAttribute(name)
+      const last = latest.changes.at(-1)
+      if (last?.id === id && last.name === name && last.at === at) last.value = value
+      else changeCount = latest.changes.push({ at, id, name, value }) && changeCount + 1
+    }
+  })
+  looks.observe(document, { subtree: true, attributes: true })
+  signal.addEventListener('abort', () => looks.disconnect())
+
+  function addMotion(animation: Animation | undefined) {
+    if (signal.aborted || motions.length >= MOTION_LIMIT) return
+    const { effect } = animation ?? {}
+    if (!(effect instanceof KeyframeEffect) || !effect.target) return
+    // Tied to scrolling instead of time, so it does not move while the page loads.
+    if (animation?.timeline !== document.timeline) return
+    const motion: Motion = {
+      at: performance.now(),
+      id: mark(effect.target),
+      keyframes: effect.getKeyframes(),
+      timing: { ...effect.getTiming(), pseudoElement: effect.pseudoElement },
+    }
+    motions.push(motion)
+    animation.addEventListener('cancel', () => (motion.until = performance.now()))
+  }
+
+  // oxlint-disable-next-line typescript/unbound-method -- it is called on the right element below
+  const { animate } = Element.prototype
+  Element.prototype.animate = function (...options) {
+    const animation = animate.apply(this, options)
+    addMotion(animation)
+    return animation
+  }
+  document.addEventListener(
+    'transitionrun',
+    ({ target, propertyName }) => {
+      if (!(target instanceof Element)) return
+      addMotion(
+        target
+          .getAnimations()
+          .find((one) => one instanceof CSSTransition && one.transitionProperty === propertyName),
+      )
+    },
+    { capture: true, signal },
+  )
+  // The page's own styles say how these move. Only when they started is missing.
+  document.addEventListener(
+    'animationstart',
+    ({ target, animationName: name, elapsedTime }) => {
+      if (!(target instanceof Element) || motions.length >= MOTION_LIMIT) return
+      motions.push({ at: performance.now() - elapsedTime * 1000, id: mark(target), name })
+    },
+    { capture: true, signal },
+  )
+
+  return {
+    /** Takes a copy just before the browser draws, so all changes in the same frame are in it. */
+    schedule(at: number) {
+      if (!frame && copies.length < STILL_LIMIT) frame = requestAnimationFrame(() => take(at))
+    },
+    /** Copying is quick; turning it into text waits until someone asks. */
+    read(): Film {
+      const styles = readScriptedStyles()
+      const stills = copies.map((copy) => ({
+        at: copy.at,
+        html: (copy.html ??= toHtml(copy.root, styles)),
+        changes: copy.changes,
+      }))
+      return { stills, motions }
+    },
+  }
+}
+
+function toHtml(root: HTMLElement, styles: string) {
+  const unwanted = 'script,noscript,meta[http-equiv],link:not([rel~="stylesheet"])'
+  for (const element of root.querySelectorAll(unwanted)) element.remove()
+  for (const element of root.querySelectorAll('[autoplay],[autofocus]')) {
+    element.removeAttribute('autoplay')
+    element.removeAttribute('autofocus')
+  }
+  if (styles) {
+    const style = root.ownerDocument.createElement('style')
+    style.textContent = styles
+    root.querySelector('head')?.append(style)
+  }
+  return root.outerHTML
+}
+
+/** Styles that only exist in memory, as many CSS-in-JS libraries make them. */
+function readScriptedStyles() {
+  const hidden = [...document.styleSheets].filter(
+    ({ ownerNode }) => ownerNode instanceof HTMLStyleElement && !ownerNode.textContent,
+  )
+  return [...hidden, ...document.adoptedStyleSheets]
+    .flatMap(({ cssRules }) => [...cssRules].map(({ cssText }) => cssText))
+    .join('\n')
+}

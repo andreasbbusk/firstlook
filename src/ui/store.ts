@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { BrowserStorage, OpenOptions, PageEvent, RecorderMessage, Still } from '../events.ts'
+import type { BrowserStorage, Film, OpenOptions, PageEvent, RecorderMessage } from '../events.ts'
 
 export const DELAY = 1000
 /** A load counts as finished when nothing has happened for this long. */
@@ -11,11 +11,11 @@ const QUIET = 1500
  */
 export type View = 'overview' | 'page' | 'pictures'
 
-export type Load = { events: PageEvent[]; stills: Still[] }
+export type Load = { events: PageEvent[] } & Film
 
-const NOTHING: Load = { events: [], stills: [] }
+const NOTHING: Load = { events: [], stills: [], motions: [] }
 
-type State = {
+export type State = {
   view: View
   /** The address of the user's own server. Known once the page has started. */
   app: string
@@ -41,6 +41,8 @@ type State = {
   delayed: ({ url: string } & Load) | null
   /** The moment on screen. `null` is the live page. */
   time: number | null
+  /** How fast the moment on screen moves. 0 while nothing plays. */
+  rate: number
   /** The row the user picked. */
   selected: number | null
 }
@@ -105,6 +107,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     normal: NOTHING,
     delayed: null,
     time: null,
+    rate: 0,
     selected: null,
 
     show: (view) => {
@@ -128,7 +131,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     goTo: (time, selected = null) => set({ time, selected }),
 
     receive: (message) => {
-      if (message.type === 'stills') return setLoad(() => ({ stills: message.stills }))
+      if (message.type === 'stills') return setLoad(() => message.film)
       if (message.type === 'events') {
         // Someone is looking at this load. A page that never rests must not take it away.
         if (get().finished && get().time !== null) return

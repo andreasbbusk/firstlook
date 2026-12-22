@@ -1,7 +1,6 @@
-import type { Still } from '../events.ts'
+import type { Film, Still } from '../events.ts'
 import type { Recording } from './recording.ts'
 import { describeRow, toMoment } from './rows.ts'
-import { NOTHING_YET } from './words.ts'
 
 /** The screen the page loads on, in pixels. */
 export const SCREEN = { width: 1280, height: 800 }
@@ -15,10 +14,11 @@ export function findStill(
   return stills.findLast(({ at }) => at <= time) ?? stills[0]
 }
 
+/** What a view needs to draw any moment. */
+export type Moments = Film & Pick<Recording, 'firstAt'>
+
 export type Picture = {
   at: number
-  /** Empty while the screen was still blank. */
-  html?: string
   /** How long it stayed that way. Not known for the last one. */
   duration?: number
   /** What was new since the picture before it. */
@@ -29,23 +29,29 @@ export type Picture = {
 const ONE_FRAME = 17
 
 /** The load as a series of pictures: one for each time something changed on screen. */
-export function toPictures({
-  rows,
-  stills,
-  firstAt,
-}: Pick<Recording, 'rows' | 'stills' | 'firstAt'>) {
+export function toPictures({ rows, ...moments }: Moments & Pick<Recording, 'rows'>) {
+  const { stills, motions, firstAt } = moments
   if (!stills.length) return []
+  const isDifferent = (before: number, after: number) => {
+    const still = findStill(moments, after)
+    const isBetween = ({ at }: { at: number }) => at > before && at <= after
+    return (
+      still?.html !== findStill(moments, before)?.html ||
+      still?.changes.some(isBetween) ||
+      motions.some(isBetween)
+    )
+  }
+
   const pictures: Picture[] = [{ at: 0, changes: ['A blank screen'] }]
   const seen = rows
-    .filter(({ kind, label }) => kind !== 'request' && label !== NOTHING_YET)
+    .filter(({ kind }) => kind !== 'request')
     .map((row) => ({ at: toMoment(row, firstAt), change: describeRow(row) }))
     .toSorted((a, b) => a.at - b.at)
   for (const { at, change } of seen) {
-    const html = findStill({ stills, firstAt }, at)?.html
     const last = pictures.at(-1)!
-    const isSame = html === last.html || at - last.at < ONE_FRAME
-    if (last.html !== undefined && isSame) Object.assign(last, { html }).changes.push(change)
-    else pictures.push({ at, html, changes: [change] })
+    const isNew = at - last.at >= ONE_FRAME && isDifferent(last.at, at)
+    if (pictures.length > 1 && !isNew) last.changes.push(change)
+    else pictures.push({ at, changes: [change] })
   }
   return pictures.map((picture, index) => {
     const next = pictures[index + 1]
