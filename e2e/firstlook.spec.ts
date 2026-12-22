@@ -40,7 +40,7 @@ test.afterAll(() => {
 test('shows what the page did, in order', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   const log = page.getByRole('region', { name: 'What happened' })
-  await expect(log).toContainText('Late banner')
+  await expect(log).toContainText('Pick a request', { timeout: 10_000 })
   await expect(log).toContainText('“Save” moved down 18 px')
 
   await expect(log).not.toContainText('getElementById')
@@ -53,8 +53,35 @@ test('shows what the page did, in order', async ({ page }) => {
   expect(order).toEqual(order.toSorted((a, b) => a - b))
 })
 
+test('shows what waits for a request', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByRole('button', { name: '/api/user took' }).click({ timeout: 10_000 })
+  const log = page.getByRole('region', { name: 'What happened' })
+  await expect(log).toContainText(
+    'When /api/user is 1.0 s late, so are “Ada”, “3 new messages” and /api/messages?user=Ada.',
+    { timeout: 10_000 },
+  )
+
+  await page.getByRole('button', { name: 'Load normally' }).click()
+  await expect(log).toContainText('Pick a request')
+  await expect(log).not.toContainText('later')
+})
+
+test('only opens pages in the app', async ({ request }) => {
+  const open = (path: string) =>
+    request.get(`http://127.0.0.1:${port}/__firstlook/open?path=${encodeURIComponent(path)}`, {
+      headers: { host: `a.localhost:${port}` },
+      maxRedirects: 0,
+    })
+  expect((await open('/a?b=c')).headers().location).toBe('/a?b=c')
+  for (const path of ['//evil.example', '/\\evil.example', 'https://evil.example']) {
+    expect((await open(path)).status()).toBe(403)
+  }
+})
+
 test('a copy cannot change data in the app', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
+  await expect(page.getByText('Pick a request')).toBeVisible({ timeout: 10_000 })
   const copy = page.frameLocator('iframe')
   await copy.getByRole('button', { name: 'Save' }).click()
   await expect(copy.getByRole('button', { name: '403' })).toBeVisible()

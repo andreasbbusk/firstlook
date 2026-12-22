@@ -14,12 +14,12 @@ if (uiOrigin && window.parent !== window) {
     if (events.length) send({ source: 'firstlook', type: 'events', events })
   }
 
-  send({ source: 'firstlook', type: 'start' })
+  send({ source: 'firstlook', type: 'start', path: location.pathname + location.search })
 
-  new MutationObserver((mutations) => {
+  const mutations = new MutationObserver((records) => {
     const at = performance.now()
     const added = new Set<Node>()
-    for (const { type, target, addedNodes } of mutations) {
+    for (const { type, target, addedNodes } of records) {
       if (type === 'characterData') added.add(target)
       else for (const node of addedNodes) added.add(node)
     }
@@ -33,9 +33,10 @@ if (uiOrigin && window.parent !== window) {
         return [{ kind: 'shown', at, thing: describe(element, node) }]
       }),
     )
-  }).observe(document, { subtree: true, childList: true, characterData: true })
+  })
+  mutations.observe(document, { subtree: true, childList: true, characterData: true })
 
-  new PerformanceObserver((list) => {
+  const requests = new PerformanceObserver((list) => {
     sendEvents(
       (list.getEntries() as PerformanceResourceTiming[])
         .filter(({ initiatorType }) => /^(fetch|xmlhttprequest)$/.test(initiatorType))
@@ -47,10 +48,11 @@ if (uiOrigin && window.parent !== window) {
           status: entry.responseStatus,
         })),
     )
-  }).observe({ type: 'resource', buffered: true })
+  })
+  requests.observe({ type: 'resource', buffered: true })
 
   // Only Chromium reports layout shifts; other browsers ignore the unknown type.
-  new PerformanceObserver((list) => {
+  const shifts = new PerformanceObserver((list) => {
     sendEvents(
       (list.getEntries() as LayoutShift[]).map((entry) => ({
         kind: 'shift',
@@ -66,7 +68,22 @@ if (uiOrigin && window.parent !== window) {
         }),
       })),
     )
-  }).observe({ type: 'layout-shift', buffered: true })
+  })
+  shifts.observe({ type: 'layout-shift', buffered: true })
+
+  // A recording is about loading. What happens after the first click or scroll is the user's doing.
+  const stop = new AbortController()
+  const stopRecording = () => {
+    for (const observer of [mutations, requests, shifts]) observer.disconnect()
+    stop.abort()
+  }
+  for (const type of ['pointerdown', 'keydown', 'wheel']) {
+    window.addEventListener(type, stopRecording, {
+      capture: true,
+      passive: true,
+      signal: stop.signal,
+    })
+  }
 }
 
 function hasAddedAncestor(node: Node, added: Set<Node>) {

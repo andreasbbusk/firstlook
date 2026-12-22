@@ -1,11 +1,15 @@
 import http from 'node:http'
 import { setTimeout as wait } from 'node:timers/promises'
 
-/** A page without a framework: one fast request, one slow one, and a late banner that moves the layout. */
+/** A page without a framework: a request that needs another one first, a slow one, and a late banner that moves the layout. */
 export const demo = http.createServer(async (request, response) => {
   if (request.url === '/api/user') {
     await wait(80)
     return response.setHeader('content-type', 'application/json').end('{"name":"Ada"}')
+  }
+  if (request.url === '/api/messages?user=Ada') {
+    await wait(60)
+    return response.setHeader('content-type', 'application/json').end('3')
   }
   if (request.url === '/api/list') {
     await wait(600)
@@ -20,12 +24,18 @@ export const demo = http.createServer(async (request, response) => {
   <body>
     <h1>Demo</h1>
     <p id="user">Loading user</p>
+    <p id="messages"></p>
     <ul id="list"><li>Loading list</li></ul>
     <button onclick="fetch('/api/save', { method: 'POST' }).then((r) => (this.textContent = r.status))">Save</button>
     <script>
       const user = document.getElementById('user')
       const list = document.getElementById('list')
-      fetch('/api/user').then((r) => r.json()).then(({ name }) => (user.textContent = name))
+      fetch('/api/user').then((r) => r.json()).then(({ name }) => {
+        user.textContent = name
+        fetch('/api/messages?user=' + name).then((r) => r.json()).then((count) => {
+          document.getElementById('messages').textContent = count + ' new messages'
+        })
+      })
       fetch('/api/list').then((r) => r.json()).then((items) => {
         list.replaceChildren(...items.map((text) => Object.assign(document.createElement('li'), { textContent: text })))
       })

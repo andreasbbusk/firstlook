@@ -8,7 +8,15 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 
 - `src/server` runs in Node. `localhost` serves the interface; each `<name>.localhost` proxies its own copy of the app and adds the recorder to its pages.
 - `src/recorder` runs inside the user's app, before anything else on the page.
-- `src/ui` is the React interface. It receives events with `postMessage` and keeps them in one Zustand store. Views derive what they show from those events; `cascade-rows.ts` holds that logic, `cascade.tsx` only draws. `words.ts` names elements, moves and times.
+- `src/ui` is the React interface. It receives events with `postMessage` and keeps them in one Zustand store. Views derive everything from those events, in small functions with tests:
+  - `compare.ts`: which things waited for a held request.
+  - `verdict.ts`: the answer in sentences. `words.ts`: names for elements, moves and times.
+  - `cascade-rows.ts`: rows for `cascade.tsx`, which only draws.
+
+## How it finds causes
+
+- **A request:** the server holds it back 1 s and the page loads again. What comes more than half a second later, and not before the answer, waited for it. Timing within one load is only a hint, so the interface tells the user to check.
+- **Dev servers build on the first visit.** The first load of each page is thrown away. Comparing with it once hid a real cause.
 
 ## Rules
 
