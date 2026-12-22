@@ -19,7 +19,8 @@ const READING = ['GET', 'HEAD', 'OPTIONS']
  * so copies do not share cookies or local storage.
  */
 export function createServer({ targetPort, assets, uiOrigin }: Options) {
-  const serveUi = sirv(fileURLToPath(new URL('ui', assets)), { single: true })
+  // `dev` reads files on request: during development the built interface does not exist.
+  const serveUi = sirv(fileURLToPath(new URL('ui', assets)), { single: true, dev: true })
   const serveRecorder = sirv(fileURLToPath(assets), { dev: true })
   const { forwardRequest, forwardUpgrade } = createProxy(
     targetPort,
