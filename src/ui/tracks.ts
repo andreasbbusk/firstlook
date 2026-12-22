@@ -7,14 +7,14 @@ export const TRACKS = [
   {
     value: 'network',
     name: 'Network',
-    text: 'Fetch and XHR: what waits for what?',
+    text: 'Scripts, fetch and XHR: what waits for what?',
     key: 'N',
     mark: `${KINDS.request.mark} w-3`,
   },
   {
     value: 'paint',
     name: 'Paint',
-    text: 'FCP, LCP and what enters: when, and from HTML or JavaScript?',
+    text: 'What came in the HTML, and what did JavaScript add?',
     key: 'P',
     mark: KINDS.shown.mark,
   },

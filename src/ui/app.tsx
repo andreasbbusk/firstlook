@@ -47,7 +47,7 @@ export function App() {
           <AddressBar />
         </div>
         <div className="flex items-center justify-end gap-2">
-          <Handoff recording={recording} />
+          <Handoff recording={recording} row={row} />
           <FullPageButton />
         </div>
       </header>

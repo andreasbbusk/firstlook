@@ -18,6 +18,7 @@ if (uiOrigin && window.parent !== window) {
     *, ::before, ::after { animation-play-state: paused !important; transition: none !important; }
     .firstlook-picking * { cursor: crosshair !important; }
     .firstlook-pointed { outline: 2px dashed #e0218a !important; outline-offset: -2px !important; }
+    .firstlook-tint { position: fixed; z-index: 2147483647; pointer-events: none; background: rgb(224 33 138 / 0.16); box-shadow: inset 0 0 0 2px rgb(224 33 138 / 0.6); }
     .firstlook-outline { outline: 4px solid #e0218a !important; outline-offset: -4px !important; }
   `)
   document.adoptedStyleSheets = [frozen]
@@ -111,7 +112,7 @@ function draw(still: Still | undefined, motions: Motion[]) {
   }
 
   let outlined: Element[] = []
-  return ({ time, rate, ids }: Extract<DrawMessage, { type: 'seek' }>) => {
+  return ({ time, rate, ids, tinted }: Extract<DrawMessage, { type: 'seek' }>) => {
     for (const { element, name, values } of tracks.values()) {
       setAttribute(element, name, values.findLast(({ at }) => at <= time)!.value)
     }
@@ -139,7 +140,37 @@ function draw(still: Still | undefined, motions: Motion[]) {
     for (const element of outlined) element.classList.add('firstlook-outline')
     window.scrollTo(0, 0)
     outlined[0]?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    tint(tinted.flatMap((id) => elements.get(id) ?? []))
   }
+}
+
+/** Colours what these take up, on top of the page, because their own background may be covered. */
+function tint(all: Element[]) {
+  const tints = [...document.querySelectorAll<HTMLElement>('.firstlook-tint')]
+  const outer = new Set(all)
+  const boxes = all
+    .filter((element) => {
+      // Two layers on the same spot would look like a third kind.
+      for (let one = element.parentElement; one; one = one.parentElement) {
+        if (outer.has(one)) return false
+      }
+      return true
+    })
+    .map((element) => element.getBoundingClientRect())
+    .filter(({ width, height }) => width && height)
+  for (const [index, { x, y, width, height }] of boxes.entries()) {
+    const box = tints[index] ?? document.createElement('div')
+    box.className = 'firstlook-tint'
+    Object.assign(box.style, {
+      left: `${x}px`,
+      top: `${y}px`,
+      width: `${width}px`,
+      height: `${height}px`,
+    })
+    // Next to the body, where a new still changes nothing.
+    if (!box.isConnected) document.documentElement.append(box)
+  }
+  for (const box of tints.slice(boxes.length)) box.remove()
 }
 
 /** How far the clock of a running animation may be off before it is set again, in milliseconds. */

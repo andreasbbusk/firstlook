@@ -23,6 +23,8 @@ export type PageEvent =
       /** The method, if firstlook stopped it because it could change data. */
       blocked?: string
     }
+  /** A script file. `size` is in bytes, as it was sent, and 0 when another server keeps it secret. */
+  | { kind: 'script'; at: number; url: string; duration: number; size: number }
   /** `isFromHtml` tells what the server sent from what JavaScript added. */
   | { kind: 'shown'; at: number; thing: Thing; isFromHtml: boolean }
   /**
@@ -34,7 +36,8 @@ export type PageEvent =
   | { kind: 'first'; at: number }
   /**
    * The largest text or image so far. `addedAt` is when it came into the page, seen or not, and
-   * `within` holds the numbers of the elements around it that have one.
+   * `within` holds the numbers of the elements around it that have one. `respondedAt` is when the
+   * first byte of the page came.
    */
   | {
       kind: 'main'
@@ -42,6 +45,7 @@ export type PageEvent =
       thing: Thing
       addedAt: number
       isFromHtml: boolean
+      respondedAt: number
       within?: number[]
     }
   /** The first time the page read this key from the browser's storage. */
@@ -111,8 +115,11 @@ export type StillsRequest = { source: 'firstlook'; type: 'send-stills' }
 /** From the interface to a still. `still` is empty while the screen was blank. */
 export type DrawMessage = { source: 'firstlook' } & (
   | { type: 'draw'; still?: Still; motions: Motion[] }
-  /** Go to this moment, and outline these things. `rate` is how fast time passes from there. */
-  | { type: 'seek'; time: number; rate: number; ids: number[] }
+  /**
+   * Go to this moment, outline the things in `ids` and colour those in `tinted`. `rate` is how fast
+   * time passes from there.
+   */
+  | { type: 'seek'; time: number; rate: number; ids: number[]; tinted: number[] }
   /** Whether the next click picks an element. */
   | { type: 'pick'; isPicking: boolean }
 )
@@ -145,6 +152,8 @@ export const BUILT_PATH = '/__firstlook/built'
 /** Tells the interface why the page it opened cannot be recorded. */
 export const MISSED_PATH = '/__firstlook/missed'
 export const REPORT_PATH = '/__firstlook/report'
+/** Where the interface hears that someone outside it wants a recording. */
+export const ORDERS_PATH = '/__firstlook/orders'
 export const STILL_PATH = '/__firstlook/still'
 
 /** Why there is no recorder in the page: the app's server never sent one it could go in. */
@@ -153,6 +162,15 @@ export type Missed =
   /** The app sent the visitor to another site. */
   | { reason: 'away'; site: string }
   | { reason: 'no-page'; status: number; type: string }
+
+/** A recording someone asked for from outside the interface. Without a path, of the same page. */
+export type Order = { id: number; path?: string }
+
+/** `order` is the last one this is an answer to. */
+export type Report =
+  | { order: number; markdown: string; json: string }
+  /** Nobody can see the page, so the browser does not draw it. */
+  | { order: number; isHidden: true }
 
 export type MissedAnswer = {
   /** The address of the user's own server. */

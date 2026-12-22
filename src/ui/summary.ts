@@ -58,14 +58,18 @@ function summarizePaint(rows: Row[], firstAt: number) {
   const steps = late
     .map(({ start }) => start)
     .filter((start, index, all) => !index || start - all[index - 1]! >= STEP)
+  const fromHtml = shown.filter(({ isFromHtml }) => isFromHtml).length
   return [
-    steps.length
-      ? `Content was added in ${steps.length} ${steps.length === 1 ? 'step' : 'steps'} after FCP.`
-      : 'Everything was in the DOM before FCP.',
-    ...(steps.length ? [`At ${list(steps.map(formatTime), 4)}.`] : []),
-    ...(shown.some(({ isFromHtml }) => isFromHtml)
-      ? []
-      : ['JavaScript added all of it, so nothing shows until it runs.']),
+    fromHtml === shown.length
+      ? 'Everything came in the HTML.'
+      : fromHtml
+        ? 'JavaScript added what is coloured.'
+        : 'JavaScript added everything.',
+    ...(steps.length
+      ? [
+          `Content came in ${steps.length} ${steps.length === 1 ? 'step' : 'steps'} after FCP: at ${list(steps.map(formatTime), 4)}.`,
+        ]
+      : []),
   ]
 }
 

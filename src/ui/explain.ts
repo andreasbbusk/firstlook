@@ -1,9 +1,10 @@
 import { describeMoves } from './moves.ts'
+import { describePart } from './lcp.ts'
 import type { Recording } from './recording.ts'
-import type { Row } from './rows.ts'
+import { type Row, toFileName } from './rows.ts'
 import { DELAY } from './store.ts'
 import { explainPush, explainWait, findSuspect, isPusher, TOGETHER } from './verdict.ts'
-import { canHoldBack, formatScore, formatTime, nameUrl } from './words.ts'
+import { canHoldBack, formatScore, formatSize, formatTime, nameUrl } from './words.ts'
 
 const TWIN =
   'The page had already sent this and was still waiting. Browsers often let the second one wait for the first. Some frameworks send it twice, but only in development.'
@@ -46,6 +47,20 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
         `firstlook blocked this ${row.blocked}, because it could change your data. Let it through if it only reads.`,
       ],
       facts: [],
+    }
+  }
+  if (row.files) {
+    const size = row.files.reduce((sum, file) => sum + file.size, 0)
+    const [largest] = row.files.toSorted((a, b) => b.size - a.size)
+    return {
+      notes: [],
+      facts: [
+        ['Loaded', formatTime(row.end)],
+        ...(size ? [['Size', formatSize(size)] as Fact] : []),
+        ...(row.files.length > 1 && largest?.size
+          ? [['Largest', `${toFileName(largest.url)}, ${formatSize(largest.size)}`] as Fact]
+          : []),
+      ],
     }
   }
   if (row.kind === 'request') {
@@ -108,7 +123,7 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
             rows.filter(({ kind }) => kind === 'motion'),
           )
         : [],
-    facts: main ? [['In the DOM', formatTime(main.addedAt)]] : [],
+    facts: (row.parts ?? []).map((part): Fact => [part.name, describePart(part)]),
     check: findSuspect(events),
   }
 }

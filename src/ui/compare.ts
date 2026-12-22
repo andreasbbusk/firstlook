@@ -46,7 +46,8 @@ export function compare(
 export function toTimeline(events: PageEvent[]) {
   const main = events.findLast(({ kind }) => kind === 'main')
   const wanted = events.filter(
-    (event) => event.kind !== 'read' && (event.kind !== 'main' || event === main),
+    (event) =>
+      event.kind !== 'read' && event.kind !== 'script' && (event.kind !== 'main' || event === main),
   )
   return joinShifts(wanted)
 }

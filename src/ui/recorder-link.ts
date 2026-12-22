@@ -4,8 +4,11 @@ import {
   MISSED_PATH,
   type MissedAnswer,
   OPEN_PATH,
+  type Order,
+  ORDERS_PATH,
   type OpenOptions,
   type RecorderMessage,
+  type Report,
   REPORT_PATH,
   STILL_PATH,
   type StillsRequest,
@@ -76,8 +79,26 @@ export async function settle(load: number, isLoading = false) {
   useFirstlook.getState().settle(load, answer)
 }
 
+/** The last recording that was asked for from outside. */
+let order = 0
+
+/** Lets a coding agent start a recording. The server tells when it does. */
+export function listenToOrders() {
+  new EventSource(serverOrigin + ORDERS_PATH).onmessage = ({ data }: MessageEvent<string>) => {
+    const { id, path } = JSON.parse(data) as Order
+    if (document.hidden) return send({ order: id, isHidden: true })
+    const { asked, open, reload } = useFirstlook.getState()
+    if (path && path !== asked) open(path)
+    else reload()
+    order = id
+  }
+}
+
 /** Puts the report at `/report.md` and `/report.json`. */
-export function publishReport(report: { markdown: string; json: string }) {
+export const publishReport = (report: { markdown: string; json: string }) =>
+  send({ ...report, order })
+
+function send(report: Report) {
   void fetch(serverOrigin + REPORT_PATH, {
     method: 'POST',
     mode: 'no-cors',

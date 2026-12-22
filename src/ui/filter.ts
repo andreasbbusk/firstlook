@@ -8,6 +8,7 @@ export type Focus = { ids: number[]; name: string }
 
 export const FILTERS: Record<Row['kind'], Filter> = {
   request: 'network',
+  script: 'network',
   shown: 'paint',
   first: 'paint',
   main: 'paint',

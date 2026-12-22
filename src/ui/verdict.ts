@@ -228,7 +228,7 @@ function explainQueue(events: PageEvent[], url?: string) {
 }
 
 /** The request that answered right before this one was sent. */
-const findAnswered = (
+export const findAnswered = (
   requests: Extract<PageEvent, { kind: 'request' }>[],
   { url, at }: { url: string; at: number },
 ) =>

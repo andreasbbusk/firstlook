@@ -80,7 +80,7 @@ test('explains why the main content came late, and points it out', async ({ page
   await expect(answer).toContainText('“onboarding-step”')
 
   await page.getByRole('button', { name: 'LCP “Step 1' }).click()
-  await expect(answer).toContainText('In the DOM')
+  await expect(answer).toContainText(/Server\d+ ms\s*JavaScript\d+ ms/)
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
   await expect(still.locator('h1')).toHaveCSS('outline-style', 'solid')
 
@@ -88,6 +88,7 @@ test('explains why the main content came late, and points it out', async ({ page
   const report = await page.evaluate(() => navigator.clipboard.readText())
   expect(report).toContain('/onboarding')
   expect(report).toContain('`h1`')
+  expect(report).toMatch(/LCP is Server \d+ ms; JavaScript \d+ ms/)
   const published = await page.request.get(`http://localhost:${port}/report.md`)
   expect(await published.text()).toBe(report)
 })
@@ -258,6 +259,21 @@ test('finishes a page that never rests, and still replays all of it', async ({ p
   await expect.poll(async () => Number(await clock.textContent())).toBeGreaterThan(10)
   await slider.fill('300')
   await expect.poll(async () => Number(await clock.textContent())).toBeLessThan(8)
+})
+
+test('colours what JavaScript added, once it is there', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/onboarding')
+  await page.getByLabel('Page to look at').press('Enter')
+  await expect(page.getByRole('button', { name: 'LCP “Step 1' })).toBeEnabled({ timeout: 10_000 })
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Paint' }).click()
+  const still = page.frameLocator('main iframe[title="A moment of your page"]')
+  const tints = still.locator('.firstlook-tint')
+  await expect(tints).toHaveCount(1)
+  // The server sent the shell, so that keeps its own colours.
+  await page.getByRole('slider', { name: 'Moment' }).fill('400')
+  await expect(still.locator('header')).toBeVisible()
+  await expect(tints).toHaveCount(0)
 })
 
 test('knows a slow server from slow JavaScript', async ({ page }) => {
@@ -629,6 +645,11 @@ test('never lends the login to another website', async ({ page, context }) => {
     `${copy}/graphql`,
   )
   expect(writes).toBe(0)
+  await evil.evaluate(
+    (url) => fetch(url, { mode: 'no-cors' }),
+    `http://localhost:${port}/record?path=/onboarding`,
+  )
+  await expect(page.getByLabel('Page to look at')).toHaveValue('/account')
   const viaBackend = `${copy}/__firstlook/to/localhost:${apiPort}/me`
   expect((await page.request.get(viaBackend)).status()).toBe(403)
   for (const address of [viaBackend, `${copy}/account`, `http://localhost:${port}/report.json`]) {
@@ -646,6 +667,34 @@ test('only opens pages in the app', async ({ request }) => {
   for (const path of ['//evil.example', '/\\evil.example', 'https://evil.example']) {
     expect((await open(path)).status()).toBe(403)
   }
+})
+
+test('records again when an agent asks for it, with the same row open', async ({
+  page,
+  request,
+}) => {
+  const record = `http://localhost:${port}/record`
+  expect((await request.get(record)).status()).toBe(409)
+
+  await page.goto(`http://localhost:${port}`)
+  const lcp = page.getByRole('button', { name: 'LCP “Demo' })
+  await expect(lcp).toBeEnabled({ timeout: 10_000 })
+  await lcp.click()
+  const again = await (await request.get(record)).text()
+  expect(again).toContain('# How / loads')
+  expect(again).toContain('The user has this open: LCP “Demo”')
+  await expect(lcp).toHaveAttribute('aria-pressed', 'true')
+
+  const other = await (await request.get(`${record}?path=/onboarding`)).text()
+  expect(other).toContain('# How /onboarding loads')
+  // It came long after the rest, and is in the report all the same.
+  expect(other).toContain('LCP “Step 1')
+  await expect(page.getByLabel('Page to look at')).toHaveValue('/onboarding')
+
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: true }))
+  const hidden = await request.get(record)
+  expect(hidden.status()).toBe(409)
+  expect(await hidden.text()).toContain('hidden')
 })
 
 test('keeps running when it is asked for nonsense', async ({ request }) => {

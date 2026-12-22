@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 import type { PageEvent } from '../events.ts'
-import { findSame, type Row, toRows, toScale } from './rows.ts'
+import { findSame, type Row, toRows, toScale, toScriptRows } from './rows.ts'
 
 const shown = (at: number, text: string): { event: PageEvent } => ({
   event: { kind: 'shown', at, isFromHtml: false, thing: { id: 0, tag: 'p', selector: 'p', text } },
@@ -34,4 +34,19 @@ test('finds a row again after the code changed', () => {
   expect(findSame([other, row('WAAPI', '“A”, “B” and 2 more')], kept)).toBe(1)
   expect(findSame([other, row('Transition', '“A”')], kept)).toBe(1)
   expect(findSame([other], kept)).toBe(-1)
+})
+
+test('shows script files that load together as one row', () => {
+  const file = (at: number, name: string): PageEvent => ({
+    kind: 'script',
+    at,
+    url: `/src/${name}?v=1`,
+    duration: 30,
+    size: 100,
+  })
+  const rows = toScriptRows([file(10, 'a.js'), file(60, 'b.js'), file(400, 'late.js')])
+  expect(rows.map(({ label, start, end }) => [label, start, end])).toEqual([
+    ['2 files', 10, 90],
+    ['late.js', 400, 430],
+  ])
 })

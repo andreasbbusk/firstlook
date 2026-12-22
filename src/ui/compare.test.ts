@@ -63,6 +63,7 @@ const main = (at: number, addedAt = 0, isFromHtml = false): PageEvent => ({
   at,
   addedAt,
   isFromHtml,
+  respondedAt: 10,
   thing: { id: 0, tag: 'h1', selector: 'h1', text: 'Step 1' },
 })
 const first: PageEvent = { kind: 'first', at: 100 }

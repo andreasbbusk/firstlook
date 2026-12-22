@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef } from 'react'
 import { isWanted } from './filter.ts'
 import { KINDS } from './kinds.ts'
+import { PART_MARKS } from './lcp.ts'
 import type { Recording } from './recording.ts'
 import { type Row, toMoment } from './rows.ts'
 import { usePick } from './store.ts'
@@ -71,7 +72,7 @@ type LaneProps = {
 }
 
 function Lane({ row, span, from, to, isHeld, isSelected, isDisabled, onSelect }: LaneProps) {
-  const { kind, term, label, outcome, start, end, moves } = row
+  const { kind, term, label, outcome, start, end, moves, parts } = row
   const button = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!isSelected) return
@@ -112,6 +113,13 @@ function Lane({ row, span, from, to, isHeld, isSelected, isDisabled, onSelect }:
               style={place(Math.max(0, start - moves.delay), start)}
             />
           )}
+          {parts?.map((part) => (
+            <span
+              key={part.name}
+              className={`absolute h-2 forced-color-adjust-none ${PART_MARKS[part.name]}`}
+              style={place(part.from, part.to)}
+            />
+          ))}
           <span
             className={`absolute forced-color-adjust-none ${KINDS[kind].mark} ${isBar ? 'h-2!' : '-translate-x-1/2'} ${isEndless ? 'rounded-r-none opacity-25' : ''}`}
             style={isBar ? place(start, isEndless ? span : end) : { left: place(start, end).left }}

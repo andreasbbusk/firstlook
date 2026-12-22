@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Logo } from './logo.tsx'
 import { isWanted } from './filter.ts'
 import { settle, toOpenUrl, toVisitorState } from './recorder-link.ts'
@@ -19,7 +19,21 @@ export function Stage({ recording, time, ids }: StageProps) {
   const isPicking = useFirstlook((state) => state.isPicking)
   const look = useFirstlook((state) => state.look)
   const goTo = useFirstlook((state) => state.goTo)
-  const isLive = time === null && !isPicking
+  // Paint asks what came in the HTML and what JavaScript added, and the page itself shows that best.
+  const isTinting = useFirstlook(
+    ({ filters, selected, finished }) =>
+      finished && selected === null && filters.length === 1 && filters[0] === 'paint',
+  )
+  const { events } = recording
+  const added = useMemo(
+    () =>
+      events.flatMap((event) =>
+        event.kind === 'shown' && !event.isFromHtml ? [event.thing.id] : [],
+      ),
+    [events],
+  )
+  const tinted = isTinting && added.length ? added : undefined
+  const isLive = time === null && !isPicking && !tinted
   const area = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState({ width: 0, height: 0 })
 
@@ -62,6 +76,7 @@ export function Stage({ recording, time, ids }: StageProps) {
                 time={time ?? recording.span}
                 rate={rate}
                 ids={ids}
+                tinted={tinted}
                 onPick={
                   isPicking
                     ? (focus) => {

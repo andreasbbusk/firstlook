@@ -16,20 +16,22 @@ It answers five questions, one for all tracks together and one for each:
 | Track        | Question                                                                     |
 | ------------ | ---------------------------------------------------------------------------- |
 | All          | What held LCP back: a request, JavaScript, the server or an animation?       |
-| Network      | Which fetch waited for which, and what did that cost?                        |
-| Paint        | What entered in how many steps, and did it come from HTML or JavaScript?     |
+| Network      | When did scripts load, and which fetch waited for which?                     |
+| Paint        | What came in the HTML, what did JavaScript add, and in how many steps?       |
 | Animation    | Do all transitions, keyframes, WAAPI and rAF animations use the same timing? |
 | Layout shift | What moved, how far, and what pushed it?                                     |
 
 - **Pinpoint one thing.** Pick a row for its spec sheet: duration, easing, delay, stagger, the values it animates, what it costs per frame and its selector. Loop it in slow motion, or copy it.
+- **Take LCP apart.** Its bar shows what it waited for, one after the other: server, JavaScript, fetches, image, animation, render. Together they are all of LCP.
 - **Filter for real.** A track hides the rest. Shift-click combines them, such as Network with Animation. Or inspect an element to see only what happened to it.
 - **Fix and look again.** Change your code and press `R`. The same row opens again with its new numbers.
+- **See what the server renders.** Paint colours what JavaScript added. A client-rendered page is all coloured, an app shell has a coloured hole, and a server-rendered page has none.
 - **Zoom in.** Pinch, or press `Z` on a row, to spread out what happens in a few milliseconds.
 - **Move through the load.** Drag along the time axis or press Play to see the page as it was at any moment, in slow motion if you like.
 - **Use the page at full size.** Full page gives your page the whole window, live or at any moment, with the player below it.
 - **Check a cause.** Delay a request by a second. Everything that waited for it says how much later it came.
 - **Choose who visits.** Use your own login, or see what a stranger sees.
-- **Hand it to an agent.** Copy the findings, or let a script or coding agent read `http://localhost:4400/report.md` or `/report.json`.
+- **Work with an agent.** Copy the findings, starting with the row you have open. Or let the agent do the loop itself, as below.
 
 ### Keyboard
 
@@ -48,6 +50,19 @@ It answers five questions, one for all tracks together and one for each:
 Reloading the browser records the same page again.
 
 The first time you open a page, firstlook loads it once behind a cover. That gives your dev server time to build it, so building does not count.
+
+## With a coding agent
+
+Keep firstlook visible next to your agent, open the row you want to change, and tell the agent to read the report. It then changes the code, records again and reads the new numbers, while you watch.
+
+| Address                                    | What it does                                  |
+| ------------------------------------------ | --------------------------------------------- |
+| `http://localhost:4400/report.md`          | What you see now, with the open row first     |
+| `http://localhost:4400/report.json`        | The same, with every event                    |
+| `http://localhost:4400/record`             | Records again and answers with the new report |
+| `http://localhost:4400/record?path=/about` | The same for another page                     |
+
+A browser draws nothing in a hidden tab, so firstlook says so instead of giving wrong numbers.
 
 ## Pages behind a login
 
