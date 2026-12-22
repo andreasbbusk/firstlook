@@ -25,13 +25,13 @@ export function compare(
   const answeredAt = held?.kind === 'request' ? held.at + held.duration : 0
 
   const unpaired = new Map<string, PageEvent[]>()
-  for (const event of normal) {
+  for (const event of toTimeline(normal)) {
     const same = unpaired.get(identify(event))
     if (same) same.push(event)
     else unpaired.set(identify(event), [event])
   }
 
-  const events = delayed.map((event): Compared => {
+  const events = toTimeline(delayed).map((event): Compared => {
     const before = unpaired.get(identify(event))?.shift()
     if (!before) return { event, effect: 'new' }
     // Two loads never take exactly the same time. Half the delay is far beyond that noise.
@@ -42,8 +42,18 @@ export function compare(
   return { events, missing: [...unpaired.values()].flat() }
 }
 
+/** What belongs on the timeline: the page can have several candidates for its main content. */
+export function toTimeline(events: PageEvent[]) {
+  const main = events.findLast(({ kind }) => kind === 'main')
+  return events.filter(
+    (event) => event.kind !== 'read' && (event.kind !== 'main' || event === main),
+  )
+}
+
 function identify(event: PageEvent) {
   if (event.kind === 'request') return `request ${event.url}`
   if (event.kind === 'shown') return `shown ${event.thing.text || event.thing.selector}`
-  return `shift ${event.moved.map(({ selector }) => selector).join()}`
+  if (event.kind === 'shift') return `shift ${event.moved.map(({ selector }) => selector).join()}`
+  if (event.kind === 'main') return `main ${event.thing.text || event.thing.selector}`
+  return event.kind
 }

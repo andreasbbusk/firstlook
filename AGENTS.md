@@ -16,6 +16,7 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 ## How it finds causes
 
 - **A request:** the server holds it back 1 s and the page loads again. What comes more than half a second later, and not before the answer, waited for it. Timing within one load is only a hint, so the interface tells the user to check.
+- **Not a request:** the recorder marks what JavaScript added after the HTML, when it became visible, and what was read from browser storage before that. These are clues, so word them as clues.
 - **Dev servers build on the first visit.** The first load of each page is thrown away. Comparing with it once hid a real cause.
 
 ## Rules

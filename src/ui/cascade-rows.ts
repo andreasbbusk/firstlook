@@ -2,7 +2,7 @@ import type { Compared, Effect } from './compare.ts'
 import { describeMove, formatTime, list, nameThing } from './words.ts'
 
 export type Row = {
-  kind: 'request' | 'shown' | 'shift'
+  kind: 'request' | 'shown' | 'shift' | 'visible'
   start: number
   end: number
   label: string
@@ -21,7 +21,13 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
 
   for (const { event, effect, normalAt } of events) {
     const base = { start: event.at, end: event.at, effect, normalStart: normalAt }
-    if (event.kind === 'request') {
+    if (event.kind === 'first') {
+      rows.push({ ...base, kind: 'visible', label: 'First thing to see', detail: '' })
+    } else if (event.kind === 'main') {
+      const { selector } = event.thing
+      const label = `Main content: ${nameThing(event.thing)}`
+      rows.push({ ...base, kind: 'visible', label, detail: selector })
+    } else if (event.kind === 'request') {
       const outcome = event.status >= 400 ? `failed with ${event.status} after` : 'took'
       rows.push({
         ...base,
@@ -34,7 +40,7 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
     } else if (event.kind === 'shift') {
       const detail = event.moved.map(({ selector }) => selector).join(', ')
       rows.push({ ...base, kind: 'shift', label: describeMove(event), detail })
-    } else {
+    } else if (event.kind === 'shown') {
       const key = `${event.at} ${effect}`
       let group = groups.get(key)
       if (!group) {

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { type Row, toLabelSide, toRows, toScale } from './cascade-rows.ts'
-import { compare } from './compare.ts'
+import { compare, toTimeline } from './compare.ts'
 import { DELAY, useFirstlook } from './store.ts'
 import { describeDelay, describeNormal } from './verdict.ts'
 import { formatTime } from './words.ts'
@@ -12,6 +12,7 @@ const KINDS = {
     mark: 'h-2 min-w-1 rounded-xs bg-request',
   },
   shown: { name: 'Appeared', text: 'text-shown', mark: 'size-2 rounded-full bg-shown' },
+  visible: { name: 'Visible', text: 'text-visible', mark: 'size-2 bg-visible' },
   shift: { name: 'Moved', text: 'text-shift', mark: 'size-2 rotate-45 bg-shift' },
 } satisfies Record<Row['kind'], { name: string; text: string; mark: string }>
 
@@ -19,7 +20,7 @@ const KINDS = {
 export function Cascade() {
   const { normal, delayed, finished, isWarmUp, delay } = useFirstlook()
   const comparison = delayed && compare(normal, delayed.events, delayed.url, DELAY)
-  const rows = toRows(comparison?.events ?? normal.map((event) => ({ event })))
+  const rows = toRows(comparison?.events ?? toTimeline(normal).map((event) => ({ event })))
   const { span, step } = toScale(rows)
   const lines = Array.from({ length: span / step }, (_, index) => index * step)
 

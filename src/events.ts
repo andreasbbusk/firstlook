@@ -11,6 +11,12 @@ export type PageEvent =
   | { kind: 'shown'; at: number; thing: Thing }
   /** `x` and `y` are how far each thing moved, in pixels. Both are 0 when that is unknown. */
   | { kind: 'shift'; at: number; moved: (Thing & { x: number; y: number })[] }
+  /** The first moment there was anything to see. */
+  | { kind: 'first'; at: number }
+  /** The largest text or image so far. `addedAt` is when JavaScript added it, if it did. */
+  | { kind: 'main'; at: number; thing: Thing; addedAt?: number }
+  /** The first time the page read this key from the browser's storage. */
+  | { kind: 'read'; at: number; storage: 'session' | 'local'; key: string }
 
 export type RecorderMessage =
   | { source: 'firstlook'; type: 'start'; path: string }
