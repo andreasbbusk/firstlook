@@ -1,7 +1,8 @@
 import { BACKEND_PATH, LOGIN_HEADER, TIMING } from '../events.ts'
 import http from 'node:http'
 import net from 'node:net'
-import type { Duplex } from 'node:stream'
+import { type Duplex, pipeline } from 'node:stream'
+import { createBrotliDecompress, createUnzip } from 'node:zlib'
 import { type Jar, keepCookies, type Session, toCookieHeader } from './cookies.ts'
 import { injectScript } from './inject.ts'
 
@@ -13,6 +14,13 @@ const DROPPED_HEADERS = [
   'keep-alive',
   'transfer-encoding',
 ]
+
+/** Some servers compress a page although firstlook asks them not to. */
+const DECOMPRESS: Record<string, typeof createUnzip | typeof createBrotliDecompress | undefined> = {
+  gzip: createUnzip,
+  deflate: createUnzip,
+  br: createBrotliDecompress,
+}
 
 /** Another server on this machine that the app's pages talk to. */
 export type Backend = { hostname: string; port: number; path: string }
@@ -72,8 +80,15 @@ export function createProxy(targetPort: number, uiOrigin: string) {
 
   /** Keeps a redirect inside the copy when it stays on this machine. */
   function toCopyLocation(location: string, host: string | undefined, backend?: Backend) {
-    if (!backend) return location.replace(appOrigin, `http://${host}`)
-    const url = new URL(location, `http://${backend.hostname}:${backend.port}${backend.path}`)
+    if (!backend) {
+      // A relative address already stays in the copy.
+      const page = URL.parse(location)
+      return page?.origin === appOrigin
+        ? `http://${host}${page.pathname}${page.search}${page.hash}`
+        : location
+    }
+    const url = URL.parse(location, `http://${backend.hostname}:${backend.port}${backend.path}`)
+    if (!url) return location
     if (url.origin === appOrigin) return url.pathname + url.search
     return isLocal(url) ? BACKEND_PATH + url.host + url.pathname + url.search : url.href
   }
@@ -114,17 +129,21 @@ export function createProxy(targetPort: number, uiOrigin: string) {
           headers.location = toCopyLocation(headers.location, request.headers.host, backend)
         }
 
-        // shortcut: a page the app compresses anyway is shown but not recorded; decompress if one turns up
+        const encoding = reply.headers['content-encoding']
+        const decompress = encoding ? DECOMPRESS[encoding] : undefined
         const record =
           !backend &&
           reply.headers['content-type']?.includes('text/html') &&
-          !reply.headers['content-encoding']
-        if (record) delete headers['content-length']
+          (!encoding || decompress !== undefined)
+        if (record) {
+          delete headers['content-length']
+          delete headers['content-encoding']
+        }
 
         response.writeHead(reply.statusCode ?? 502, headers)
-        reply.on('error', () => response.destroy())
-        if (record) reply.pipe(injectScript(script)).pipe(response)
-        else reply.pipe(response)
+        const steps = record ? [...(decompress ? [decompress()] : []), injectScript(script)] : []
+        // A page that breaks off halfway only ends this answer.
+        pipeline([reply, ...steps, response], () => undefined)
       },
     )
     upstream.on('error', () => {

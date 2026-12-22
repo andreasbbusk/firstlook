@@ -1,5 +1,5 @@
 import { createServer as createHttpServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { type AddressInfo, connect } from 'node:net'
 import { expect, test } from '@playwright/test'
 import { demo, demoApi } from '../demo/server.ts'
 import { createServer } from '../src/server/server.ts'
@@ -433,6 +433,31 @@ test('only opens pages in the app', async ({ request }) => {
   for (const path of ['//evil.example', '/\\evil.example', 'https://evil.example']) {
     expect((await open(path)).status()).toBe(403)
   }
+})
+
+test('keeps running when it is asked for nonsense', async ({ request }) => {
+  const ask = (host: string, path: string) =>
+    new Promise<string>((resolve, reject) => {
+      const socket = connect(port, '127.0.0.1', () =>
+        socket.write(`GET ${path} HTTP/1.1\r\nhost: ${host}\r\nconnection: close\r\n\r\n`),
+      )
+      socket.once('data', (answer) => resolve(answer.toString().split('\r\n')[0]!))
+      socket.on('error', reject)
+    })
+  expect(await ask(`localhost:${port}`, '//')).toContain('403')
+  expect(await ask(`a.localhost:${port}`, '//')).toContain('403')
+  expect(await ask('localhost:99999999', '/')).toContain('403')
+  expect(await ask(`localhost:${port}`, '/__firstlook/open?path=http://[')).toContain('403')
+  expect((await request.get(`http://localhost:${port}/`)).status()).toBe(200)
+})
+
+test('records a page that the app always compresses', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/compressed')
+  await page.getByLabel('Page to look at').press('Enter')
+  await expect(page.getByRole('button', { name: 'Main content: “Compressed”' })).toBeEnabled({
+    timeout: 10_000,
+  })
 })
 
 test('a copy cannot change data in the app', async ({ page }) => {

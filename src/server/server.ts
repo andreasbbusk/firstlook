@@ -73,8 +73,8 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
     response: http.ServerResponse,
   ) {
     const host = `a.${request.headers.host}`
-    const page = new URL(params.get('path') ?? '/', `http://${host}`)
-    if (page.host !== host) return refuse(response, 'Only pages in your app can be opened')
+    const page = URL.parse(params.get('path') ?? '/', `http://${host}`)
+    if (page?.host !== host) return refuse(response, 'Only pages in your app can be opened')
     const url = params.get('delay')
     const ms = Number(params.get('ms'))
     const jar = toJar(params.get('visitor') === 'me' ? request.headers.cookie : '')
@@ -188,7 +188,10 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       if (name !== 'localhost' && !name.endsWith('.localhost')) {
         return refuse(response, 'Unknown host')
       }
-      const { pathname, searchParams } = new URL(request.url ?? '/', `http://${host}`)
+      // Any website can send anything here. Not every request has an address that can be read.
+      const address = URL.parse(request.url ?? '/', `http://${host}`)
+      if (!address) return refuse(response, 'Unknown address')
+      const { pathname, searchParams } = address
       if (name === 'localhost') {
         if (pathname === OPEN_PATH) return open(request, searchParams, response)
         if (pathname === REPORT_PATH) return void saveReport(request, response)
@@ -210,7 +213,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       if (pathname === STILL_PATH) return sendStillPage(host, response)
       const visit = visits.get(host)
       if (!visit) return refuse(response, 'Open this page from firstlook')
-      void forwardForCopy(request, response, visit)
+      forwardForCopy(request, response, visit).catch(() => response.destroy())
     })
     .on('upgrade', (request, socket, head) => {
       const isOwnPage =

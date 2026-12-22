@@ -1,6 +1,7 @@
 import http from 'node:http'
 import { text } from 'node:stream/consumers'
 import { setTimeout as wait } from 'node:timers/promises'
+import { gzipSync } from 'node:zlib'
 
 /** Its data comes from `demoApi`, a server of its own on another port. */
 const dashboard = `<!doctype html>
@@ -121,6 +122,11 @@ export const demo = http.createServer(async (request, response) => {
   }
   if (request.url === '/moving') {
     return response.setHeader('content-type', 'text/html; charset=utf-8').end(moving)
+  }
+  if (request.url === '/compressed') {
+    return response
+      .writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })
+      .end(gzipSync('<!doctype html><h1>Compressed</h1>'))
   }
   if (request.url === '/posting') {
     return response.setHeader('content-type', 'text/html; charset=utf-8').end(posting)

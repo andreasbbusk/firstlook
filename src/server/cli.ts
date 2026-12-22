@@ -3,7 +3,8 @@ import open from 'open'
 import { PORT } from '../config.ts'
 import { createServer } from './server.ts'
 
-const targetPort = Number(process.argv[2])
+// People also type or paste the address of their app.
+const targetPort = Number(process.argv[2]?.replace(/^(http:\/\/)?localhost:(\d+)\/?$/, '$2'))
 
 if (!Number.isInteger(targetPort) || targetPort < 1 || targetPort > 65535) {
   console.error('Usage: firstlook <port your app runs on>\nExample: firstlook 3000')
