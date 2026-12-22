@@ -1,6 +1,6 @@
 import { createServer as createHttpServer, type Server } from 'node:http'
 import { type AddressInfo, connect } from 'node:net'
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 import { demo, demoApi } from '../demo/server.ts'
 import { createServer } from '../src/server/server.ts'
 
@@ -39,9 +39,6 @@ test.afterAll(() => {
     server.closeAllConnections()
   }
 })
-
-const chooseView = (page: Page, name: string) =>
-  page.getByRole('group', { name: 'View' }).locator('label', { hasText: name })
 
 test('shows what the page did per track, in order', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
@@ -87,8 +84,7 @@ test('explains why the main content came late, and points it out', async ({ page
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
   await expect(still.locator('h1')).toHaveCSS('outline-style', 'solid')
 
-  await page.getByRole('button', { name: 'Share' }).click()
-  await page.getByRole('button', { name: 'Copy text' }).click()
+  await page.getByRole('button', { name: 'Copy for agent' }).click()
   const report = await page.evaluate(() => navigator.clipboard.readText())
   expect(report).toContain('/onboarding')
   expect(report).toContain('`h1`')
@@ -281,7 +277,7 @@ test('gives the page the whole window without loading it again', async ({ page }
   })
   const live = page.frameLocator('iframe[title="Your page"]')
   await live.locator('body').evaluate((body) => (body.dataset.same = 'yes'))
-  await chooseView(page, 'Full page').click()
+  await page.getByRole('button', { name: 'Full page' }).click()
   await expect(page.getByRole('complementary')).toBeHidden()
   await expect.poll(() => live.locator('body').evaluate(() => innerWidth)).toBe(1280)
   await expect.poll(() => live.locator('body').evaluate(() => innerHeight)).toBeLessThan(700)
@@ -290,17 +286,15 @@ test('gives the page the whole window without loading it again', async ({ page }
   await expect(page.getByRole('complementary')).toBeVisible()
 })
 
-test('shows every picture and opens one, then steps to the next', async ({ page }) => {
+test('steps through what changed with the arrow keys', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({
     timeout: 10_000,
   })
-  await page.keyboard.press('3')
-  const pictures = page.getByRole('region', { name: 'Pictures' })
-  await expect(pictures.getByRole('button').first()).toContainText('A blank screen')
-  await pictures.getByRole('button', { name: '“First”' }).click()
-  await expect(pictures).toBeHidden()
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
+  await page.keyboard.press('ArrowLeft')
+  await expect(still.locator('body')).toContainText('Late banner')
+  await page.keyboard.press('ArrowLeft')
   await expect(still.locator('body')).toContainText('Second')
   await expect(still.locator('body')).not.toContainText('Late banner')
   await page.keyboard.press('ArrowRight')
@@ -333,11 +327,14 @@ test('leaves alone what is not meant for it', async ({ page }) => {
     `localhost:${targetPort}`,
   )
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled()
-  // In a field 3 is a number, and with Alt an arrow belongs to the browser.
-  await address.press('3')
+  // In a field F is a letter, and with Alt an arrow belongs to the browser.
+  await address.press('f')
   await address.blur()
   await page.keyboard.press('Alt+ArrowLeft')
-  await expect(page.getByRole('radio', { name: 'Overview' })).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Full page' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
   await expect(page.getByRole('button', { name: 'Back to live' })).toBeHidden()
 })
 
@@ -345,11 +342,17 @@ test('records the same page again when the browser reloads', async ({ page }) =>
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/onboarding')
   await page.getByLabel('Page to look at').press('Enter')
-  await chooseView(page, 'Full page').click()
-  await expect(page.getByRole('radio', { name: 'Full page' })).toBeChecked()
+  await page.getByRole('button', { name: 'Full page' }).click()
+  await expect(page.getByRole('button', { name: 'Full page' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   await page.reload()
   await expect(page.getByLabel('Page to look at')).toHaveValue('/onboarding')
-  await expect(page.getByRole('radio', { name: 'Full page' })).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Full page' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   const live = page.frameLocator('iframe[title="Your page"]')
   await expect(live.getByRole('heading', { name: 'Step 1' })).toBeVisible()
 })
@@ -376,14 +379,6 @@ test('has the same gap on every side of what lies in a bar', async ({ page }) =>
   const right = bar.x + bar.width - visitor.x - visitor.width
   const below = bar.y + bar.height - visitor.y - visitor.height
   expect([visitor.y - bar.y, below]).toEqual([right, right])
-
-  const views = page.getByRole('group', { name: 'View' })
-  const track = await box(views)
-  const thumb = await box(views.locator('> span'))
-  expect([thumb.y - track.y, track.height - thumb.height]).toEqual([
-    thumb.x - track.x,
-    2 * (thumb.x - track.x),
-  ])
 })
 
 test('stays still while the page loads again', async ({ page }) => {
@@ -445,8 +440,8 @@ test('explains a control and its key, without getting in the way of either', asy
   await page.keyboard.press('Space')
   await expect(tooltip).toBeHidden()
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
-  await chooseView(page, 'Pictures').hover()
-  await expect(tooltip).toHaveText('Pictures: every moment side by side3')
+  await page.getByRole('button', { name: 'Full page' }).hover()
+  await expect(tooltip).toHaveText('Give the page the whole windowF')
   // Into the user's page, which this document can't see.
   await page.mouse.move(300, 200)
   await expect(tooltip).toBeHidden()

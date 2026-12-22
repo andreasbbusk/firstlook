@@ -177,7 +177,7 @@ test('starts over when the page changes size halfway through a load', () => {
   start('/')
   record(request(10))
   const { load, show } = useFirstlook.getState()
-  show('pictures')
+  show('overview')
   expect(useFirstlook.getState().load).toBe(load)
   show('page')
   expect(useFirstlook.getState().load).toBe(load + 1)

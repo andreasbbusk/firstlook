@@ -21,10 +21,9 @@ const WARM_UP_QUIET = 600
 const PATIENCE = 2000
 
 /**
- * `overview` explains the load, `page` gives the page the whole window, and `pictures` shows every
- * moment side by side.
+ * `overview` explains the load, and `page` gives the page the whole window.
  */
-export type View = 'overview' | 'page' | 'pictures'
+export type View = 'overview' | 'page'
 
 export type Load = { events: PageEvent[] } & Film
 
@@ -217,11 +216,11 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       set({ ...change, selected: null, isReturning: false, playing: false, part: null }),
     zoomTo: (zoom) => set({ zoom }),
     show: (view) => {
-      const { view: before, finished, holding } = get()
-      if (view === before) return
-      set({ view, ...(view === 'pictures' && { time: null, selected: null, playing: false }) })
+      const { finished, holding } = get()
+      if (view === get().view) return
+      set({ view })
       // The page gets another size here, which ends its recording. Half a load says nothing.
-      if (!finished && (view === 'page' || before === 'page')) startLoad({ holding })
+      if (!finished) startLoad({ holding })
     },
     reload: () => startLoad({ zoom: get().zoom, isReturning: get().selected !== null }),
     open: (path) => startLoad({ asked: path, path, normal: NOTHING }),

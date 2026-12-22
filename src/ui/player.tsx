@@ -3,7 +3,7 @@ import { Controls } from './controls.tsx'
 import { COLUMNS, Lanes } from './lanes.tsx'
 import type { Recording } from './recording.ts'
 import { toMoment, toStep } from './rows.ts'
-import { toPictures } from './stills.ts'
+import { toSteps } from './stills.ts'
 import { useFirstlook, usePick } from './store.ts'
 import { usePlayback } from './use-playback.ts'
 import { formatTime } from './words.ts'
@@ -26,9 +26,9 @@ export function Player({ recording, time }: PlayerProps) {
     'zoomTo',
   )
   const end = Math.max(0, ...rows.map((row) => row.end))
-  const pictures = useMemo(() => toPictures(recording), [recording])
+  const steps = useMemo(() => toSteps(recording), [recording])
   const canPlay = finished && !isEmpty
-  const playback = usePlayback(recording, canPlay, end, pictures)
+  const playback = usePlayback(recording, canPlay, end, steps)
   /** Only moves what is already drawn, because it happens on every frame of the playback. */
   const { from, to } = zoom ?? { from: 0, to: span }
   const place = (Math.min(span, time ?? end) - from) / (to - from)
@@ -54,11 +54,7 @@ export function Player({ recording, time }: PlayerProps) {
   const columns = isFull ? 'px-4' : COLUMNS
 
   return (
-    <section
-      aria-label="Player"
-      hidden={view === 'pictures'}
-      className="relative z-20 rounded-t-2xl bg-sheet"
-    >
+    <section aria-label="Player" className="relative z-20 rounded-t-2xl bg-sheet">
       <Controls playback={playback} status={recording.status} onZoom={onZoom} />
       <div ref={area} className="relative">
         <div className={`${columns} h-8 border-y border-line`}>

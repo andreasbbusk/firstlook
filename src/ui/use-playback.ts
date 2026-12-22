@@ -4,7 +4,6 @@ import { toGroups } from './tracks.ts'
 import { useKeys } from './hotkeys.ts'
 import type { Recording } from './recording.ts'
 import { toMoment } from './rows.ts'
-import type { Picture } from './stills.ts'
 import { useFirstlook } from './store.ts'
 
 /** How long the end of a part stays before it starts over, in milliseconds. */
@@ -15,7 +14,7 @@ export function usePlayback(
   { rows, firstAt }: Pick<Recording, 'rows' | 'firstAt'>,
   canPlay: boolean,
   end: number,
-  pictures: Picture[],
+  steps: number[],
 ) {
   const isPlaying = useFirstlook((state) => state.playing)
   const [speed, setSpeed] = useState(0.25)
@@ -47,15 +46,15 @@ export function usePlayback(
     useFirstlook.setState({ playing: !playing, time: time ?? 0 })
   }
 
-  /** To the picture before or after this one. After the last one comes the live page. */
+  /** To the change before or after this one. After the last one comes the live page. */
   const step = (direction: -1 | 1) => {
     const { time, goTo } = useFirstlook.getState()
     const now = time ?? Infinity
     const next =
       direction === 1
-        ? pictures.find(({ at }) => at > now)
-        : (pictures.findLast(({ at }) => at < now) ?? pictures[0])
-    goTo(next?.at ?? null)
+        ? steps.find((at) => at > now)
+        : (steps.findLast((at) => at < now) ?? steps[0])
+    goTo(next ?? null)
   }
 
   /** To the row before or after the open one, out of those someone wants to see. */
@@ -90,7 +89,7 @@ export function usePlayback(
     else if (filters.length) look({ filters: [] })
   }
 
-  const isOff = useFirstlook((state) => !canPlay || state.view === 'pictures')
+  const isOff = !canPlay
   const hasRows = useFirstlook(({ view }) => view === 'overview')
   useKeys([
     { hotkey: 'Escape', callback: goBack },

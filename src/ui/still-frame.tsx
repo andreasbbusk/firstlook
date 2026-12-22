@@ -14,21 +14,12 @@ type StillFrameProps = {
   rate?: number
   /** What to outline. Pass the same array while nothing changes. */
   ids?: number[]
-  /** Waits until it is almost in view. For long lists of moments. */
-  isLazy?: boolean
   /** Lets someone pick an element in it. */
   onPick?: (focus: Focus) => void
 }
 
 /** A moment of the page, drawn by the browser from its own HTML. It fills its parent. */
-export function StillFrame({
-  moments,
-  time,
-  rate = 0,
-  ids = NONE,
-  isLazy,
-  onPick,
-}: StillFrameProps) {
+export function StillFrame({ moments, time, rate = 0, ids = NONE, onPick }: StillFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [isReady, setIsReady] = useState(false)
   const still = findStill(moments, time)
@@ -67,7 +58,6 @@ export function StillFrame({
       title="A moment of your page"
       src={stillUrl}
       tabIndex={-1}
-      loading={isLazy ? 'lazy' : undefined}
       className={`${isPicking ? '' : 'pointer-events-none'} size-full bg-white transition-opacity duration-200 ease-out ${isReady ? '' : 'opacity-0'}`}
     />
   )

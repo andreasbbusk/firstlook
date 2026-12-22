@@ -1,16 +1,15 @@
 import { useLayoutEffect, useState } from 'react'
 import { AddressBar } from './address-bar.tsx'
 import { Details } from './details.tsx'
+import { FullPageButton } from './full-page-button.tsx'
+import { Handoff } from './handoff.tsx'
 import { Logo } from './logo.tsx'
-import { Pictures } from './pictures.tsx'
 import { Player } from './player.tsx'
 import { useRecording } from './recording.ts'
 import { findSame, type Row, toMoment } from './rows.ts'
-import { Share } from './share.tsx'
 import { Stage } from './stage.tsx'
 import { usePick } from './store.ts'
 import { Tooltip } from './tooltip.tsx'
-import { Views } from './views.tsx'
 
 export function App() {
   const recording = useRecording()
@@ -48,8 +47,8 @@ export function App() {
           <AddressBar />
         </div>
         <div className="flex items-center justify-end gap-2">
-          <Views />
-          <Share recording={recording} />
+          <Handoff recording={recording} />
+          <FullPageButton />
         </div>
       </header>
       <main
@@ -62,7 +61,6 @@ export function App() {
             row={row ?? (isReturning && !finished ? kept : undefined)}
           />
         )}
-        {view === 'pictures' && <Pictures recording={recording} />}
       </main>
       <Player recording={recording} time={time} />
       <Tooltip />

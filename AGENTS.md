@@ -15,7 +15,7 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
   - `explain.ts`: the spec sheet of one row, and the request to delay. `summary.ts`: the answer to each filter's question. `metrics.ts`: FCP, LCP and CLS.
   - `moves.ts`: what people see as one movement, out of dozens of animations.
   - `filter.ts`: which rows someone wants to see. The timeline drops the others. Fading them was tried: people still saw them. Shift-click combines tracks for when one thing is late because of another.
-  - `rows.ts`: rows for `lanes.tsx` and `moment.tsx`. `tracks.ts` puts them in groups. `stills.ts`: what was on screen at a moment, and the pictures worth showing.
+  - `rows.ts`: rows for `lanes.tsx` and `moment.tsx`. `tracks.ts` puts them in groups. `stills.ts`: what was on screen at a moment, and the moments worth stepping to.
   - `recording.ts` puts these together once for all views. `report.ts` turns that into Markdown and JSON.
 
 ## The login
@@ -61,7 +61,7 @@ Diagnosing everything a page paints: what moves and what enters, set against the
 - The logo is one disc with one cut, in one colour. In the app the cut is the playhead. Change `logo.tsx`, `docs/logo*.svg` and `public/favicon.svg` together.
 - The live page is one frame that never remounts: changing the view must not load it again. The views only move and cover it. Never hide it with `display: none`, or it stops drawing.
 - Four colours, one for each filter: network, paint, animation, layout shift. They live in `tracks.ts`. Never add a colour without a filter.
-- One place for each thing: the page, next to it the answer or the picked row (`details.tsx`), and below it one timeline (`lanes.tsx`). A filmstrip, a small strip of marks, a second list of rows, counts and an open-and-close panel were all tried and removed: they showed the same facts again and made it hard to read (2026-12-22). Before adding something, find what it replaces.
+- One place for each thing: the page, next to it the answer or the picked row (`details.tsx`), and below it one timeline (`lanes.tsx`). A filmstrip, a view with every moment side by side, a small strip of marks, a second list of rows, counts and an open-and-close panel were all tried and removed: they showed the same facts again and made it hard to read (2026-12-22). Before adding something, find what it replaces.
 - Check what a row says against the code that made it. A group with different durations was shown as if they were all as fast as the first, and an animation was linked to whichever request happened to end before it (Quibble, 2026-12-22). When several values differ, say so; when a cause is a guess, leave it out.
 - The timeline has columns for names, bars and sizes. Never write text over the bars, and never fade what is in it.
 - The interface stays quiet so the page and the rows stand out: one neutral field, one white sheet, `signal` only for Play and what is picked. Colours live in `styles.css`.

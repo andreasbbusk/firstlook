@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test'
 import type { Row } from './rows.ts'
-import { toPictures } from './stills.ts'
+import { toSteps } from './stills.ts'
 
 const row = (kind: Row['kind'], start: number, label: string): Row => ({
   kind,
@@ -17,7 +17,7 @@ const stills = [
   { at: 910, html: 'done', changes: [] },
 ]
 
-test('makes one picture for each time the screen changed', () => {
+test('steps to each time the screen changed', () => {
   const rows = [
     row('shown', 50, '“Menu”'),
     row('request', 60, '/api/list'),
@@ -27,18 +27,9 @@ test('makes one picture for each time the screen changed', () => {
     row('shown', 900, '“Ada”'),
     row('shift', 910, '“Save”'),
   ]
-  expect(toPictures({ rows, stills, motions: [], firstAt: 100 })).toEqual([
-    { at: 0, duration: 100, changes: ['A blank screen'] },
-    {
-      at: 100,
-      duration: 420,
-      changes: ['JS “Menu”', 'JS First', 'JS Nothing you can see'],
-    },
-    { at: 520, duration: 380, changes: ['JS Main content'] },
-    { at: 900, changes: ['JS “Ada”', 'JS “Save”'] },
-  ])
+  expect(toSteps({ rows, stills, motions: [], firstAt: 100 })).toEqual([0, 100, 520, 900])
 })
 
-test('has no pictures before the page is recorded', () => {
-  expect(toPictures({ rows: [], stills: [], motions: [], firstAt: 0 })).toEqual([])
+test('has no steps before the page is recorded', () => {
+  expect(toSteps({ rows: [], stills: [], motions: [], firstAt: 0 })).toEqual([])
 })

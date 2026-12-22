@@ -27,10 +27,9 @@ It answers five questions, one for all tracks together and one for each:
 - **Zoom in.** Pinch, or press `Z` on a row, to spread out what happens in a few milliseconds.
 - **Move through the load.** Drag along the time axis or press Play to see the page as it was at any moment, in slow motion if you like.
 - **Use the page at full size.** Full page gives your page the whole window, live or at any moment, with the player below it.
-- **Look at the pictures.** Pictures shows every moment the page looked different, and how long it stayed that way. Pick one to open it at full size.
 - **Check a cause.** Delay a request by a second. Everything that waited for it says how much later it came.
 - **Choose who visits.** Use your own login, or see what a stranger sees.
-- **Take it with you.** Copy the findings as text, download them as JSON, or let a script or coding agent read `http://localhost:4400/report.md`.
+- **Hand it to an agent.** Copy the findings, or let a script or coding agent read `http://localhost:4400/report.md` or `/report.json`.
 
 ### Keyboard
 
@@ -39,12 +38,12 @@ It answers five questions, one for all tracks together and one for each:
 | `N` `P` `A` `L` | Only network, paint, animation or layout shift      |
 | `↑` `↓`         | The row before or after this one                    |
 | `Space`         | Loop the open animation, or play and pause the page |
-| `←` `→`         | The picture before or after this one                |
+| `←` `→`         | The change before or after this one                 |
 | `Z`             | Zoom in on the open row, and out again              |
 | `R`             | Record again, with the same row open                |
 | `I`             | Inspect an element                                  |
 | `Esc`           | One step back, until everything is shown again      |
-| `1` `2` `3`     | Overview, full page, pictures                       |
+| `F`             | Full page, and back                                 |
 
 Reloading the browser records the same page again.
 
