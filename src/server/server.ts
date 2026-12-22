@@ -1,9 +1,18 @@
 import http from 'node:http'
-import { text } from 'node:stream/consumers'
+import { buffer, text } from 'node:stream/consumers'
+import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import sirv from 'sirv'
-import { BACKEND_PATH, LOGIN_HEADER, OPEN_PATH, REPORT_PATH, STILL_PATH } from '../events.ts'
+import {
+  BACKEND_PATH,
+  LOGIN_HEADER,
+  OPEN_PATH,
+  REPORT_PATH,
+  STILL_PATH,
+  TIMING,
+} from '../events.ts'
 import { type Jar, toJar } from './cookies.ts'
+import { readQueryName } from './graphql.ts'
 import { createProxy, parseBackend } from './proxy.ts'
 
 type Options = {
@@ -21,6 +30,7 @@ const SCRIPTS: Record<string, string> = {
   [STILL_SCRIPT_PATH]: '/still.js',
 }
 const MAX_DELAY = 10_000
+const MAX_QUERY = 1024 * 1024
 const READING = ['GET', 'HEAD', 'OPTIONS']
 
 /**
@@ -36,7 +46,12 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
   /** How each copy loads, by host. */
   const visits = new Map<
     string,
-    { jar: Jar; script: string; delay?: { url: string; ms: number } }
+    {
+      jar: Jar
+      script: string
+      delay?: { url: string; ms: number }
+      allowed: Set<string>
+    }
   >()
   /** What the interface found last, for anything that can read a web address. */
   let report: { markdown: string; json: string } | undefined
@@ -58,6 +73,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
     const jar = toJar(params.get('visitor') === 'me' ? request.headers.cookie : '')
     visits.set(host, {
       jar,
+      allowed: new Set(params.getAll('allow')),
       script: `<script src="${RECORDER_PATH}" data-ui="${uiOrigin}" data-app="http://localhost:${targetPort}" data-cookies="${jar.size}"></script>`,
       delay: url && ms > 0 && ms <= MAX_DELAY ? { url, ms } : undefined,
     })
@@ -93,6 +109,46 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       .end(`<!doctype html><script src="${STILL_SCRIPT_PATH}" data-ui="${uiOrigin}"></script>`)
   }
 
+  async function forwardForCopy(
+    request: http.IncomingMessage,
+    response: http.ServerResponse,
+    { jar, script, delay, allowed }: NonNullable<ReturnType<typeof visits.get>>,
+  ) {
+    const isOwn = isOwnRequest(request, uiOrigin)
+    const visit: Parameters<typeof forwardRequest>[2] = {
+      script,
+      jar: isOwn ? jar : undefined,
+    }
+    let url = request.url ?? '/'
+    if (url.startsWith(BACKEND_PATH)) {
+      url = url.slice(BACKEND_PATH.length)
+      const backend = parseBackend(url)
+      if (!isOwn || !backend) return refuse(response, 'Only the page itself can use its backend')
+      visit.backend = backend
+      // Cookies ignore ports, but not host names.
+      if (!(LOGIN_HEADER in request.headers) || backend.hostname !== 'localhost') {
+        delete visit.jar
+      }
+    }
+
+    const { method = 'GET' } = request
+    if (!READING.includes(method)) {
+      // Another website could send this too, so what the user allowed is only for the page itself.
+      if (!isOwn) return refuse(response, 'Only the page itself can send this')
+      if (!allowed.has(url.split('?')[0]!)) {
+        const query = await readQuery(request)
+        if (!query) {
+          response.setHeader('server-timing', `${TIMING.blocked};desc="${method}"`)
+          return refuse(response, 'firstlook blocks requests that could change data')
+        }
+        Object.assign(visit, query)
+        url += ` (${query.name})`
+      }
+    }
+    if (delay?.url === url) await wait(delay.ms)
+    if (!response.destroyed) forwardRequest(request, response, visit)
+  }
+
   return http
     .createServer((request, response) => {
       const name = hostname(request)
@@ -120,32 +176,9 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
         return serveScript(request, response)
       }
       if (pathname === STILL_PATH) return sendStillPage(host, response)
-      if (!READING.includes(request.method ?? '')) {
-        return refuse(response, 'firstlook blocks requests that could change data')
-      }
       const visit = visits.get(host)
       if (!visit) return refuse(response, 'Open this page from firstlook')
-      const isOwn = isOwnRequest(request, uiOrigin)
-      const allowed: Parameters<typeof forwardRequest>[2] = {
-        script: visit.script,
-        jar: isOwn ? visit.jar : undefined,
-      }
-      let url = request.url
-      if (pathname.startsWith(BACKEND_PATH)) {
-        url = request.url?.slice(BACKEND_PATH.length) ?? ''
-        const backend = parseBackend(url)
-        if (!isOwn || !backend) return refuse(response, 'Only the page itself can use its backend')
-        allowed.backend = backend
-        // Cookies ignore ports, but not host names.
-        if (!(LOGIN_HEADER in request.headers) || backend.hostname !== 'localhost') {
-          delete allowed.jar
-        }
-      }
-      const { delay } = visit
-      if (delay?.url !== url || !delay) return forwardRequest(request, response, allowed)
-      setTimeout(() => {
-        if (!response.destroyed) forwardRequest(request, response, allowed)
-      }, delay.ms)
+      void forwardForCopy(request, response, visit)
     })
     .on('upgrade', (request, socket, head) => {
       const isOwnPage =
@@ -155,6 +188,20 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
         forwardUpgrade(request, socket, head, visits.get(request.headers.host ?? '')?.jar)
       } else socket.destroy()
     })
+}
+
+/** GraphQL sends reads the same way as changes, so only what it says can tell them apart. */
+async function readQuery(request: http.IncomingMessage) {
+  const { 'content-type': type = '', 'content-length': length } = request.headers
+  if (request.method !== 'POST' || !/^application\/(graphql\+)?json\b/.test(type)) return undefined
+  if (!length || Number(length) > MAX_QUERY) return undefined
+  try {
+    const body = await buffer(request)
+    const name = readQueryName(body.toString())
+    return name && { body, name }
+  } catch {
+    return undefined
+  }
 }
 
 /** Other websites can send requests here too, but those must not use the visitor's login. */

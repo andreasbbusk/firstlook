@@ -1,4 +1,4 @@
-import { requestButton } from './buttons.ts'
+import { quietButton, requestButton } from './buttons.ts'
 import { explain } from './explain.ts'
 import { KINDS } from './kinds.ts'
 import type { Recording } from './recording.ts'
@@ -56,6 +56,7 @@ function Moment({ recording, row }: { recording: Recording; row: Row }) {
         </p>
       ))}
       {check && check !== recording.heldBack && <HoldBack url={check} />}
+      {row.url && <LetThrough url={row.url} isBlocked={row.blocked !== undefined} />}
       {(term ?? row.detail) && (
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-line pt-3 text-quiet">
           {term && (
@@ -81,6 +82,22 @@ function HoldBack({ url }: { url: string }) {
   return (
     <button type="button" className={`${requestButton} mt-4`} onClick={() => delay(url)}>
       Hold {nameUrl(url)} back for {formatTime(DELAY)}
+    </button>
+  )
+}
+
+/** Only the user knows whether a request that could change data does. */
+function LetThrough({ url, isBlocked }: { url: string; isBlocked: boolean }) {
+  const { allowed, toggleAllowed } = useFirstlook()
+  const address = url.split('?')[0]!
+  if (!isBlocked && !allowed.includes(address)) return null
+  return (
+    <button
+      type="button"
+      className={`${isBlocked ? requestButton : quietButton} mt-4 text-left wrap-anywhere`}
+      onClick={() => toggleAllowed(address)}
+    >
+      {isBlocked ? `Let ${nameUrl(address)} through` : `Block ${nameUrl(address)} again`}
     </button>
   )
 }

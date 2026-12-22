@@ -26,6 +26,12 @@ export function explain(row: Row, recording: Recording): Explanation {
 function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanation {
   const cause = findAnswerBefore(row, rows)
 
+  if (row.blocked) {
+    return {
+      meaning: `firstlook stopped this ${row.blocked}, because it could change your data. Whatever needs the answer is missing or shows an error.`,
+      clues: ['Let it through if it only reads. It then runs for real on every load here.'],
+    }
+  }
   if (row.kind === 'request') {
     const isOwn = row.url !== undefined && canHoldBack(row.url)
     const next = rows.find(

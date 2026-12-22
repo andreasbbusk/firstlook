@@ -65,9 +65,10 @@ export const canHoldBack = (url: string) => !/^\w+:\/\//.test(url)
 
 /** An address as short as it can be while a developer still recognises it. */
 export function nameUrl(url: string) {
-  const [path = '', query] = url.split('?')
+  const [, address = '', operation = ''] = /^(.*?)( \([\w ]+\))?$/.exec(url) ?? []
+  const [path = '', query] = address.split('?')
   const shortQuery = query && query.length > 24 ? '…' : query
-  return path.split('/').map(nameSegment).join('/') + (query ? `?${shortQuery}` : '')
+  return path.split('/').map(nameSegment).join('/') + (query ? `?${shortQuery}` : '') + operation
 }
 
 function nameSegment(segment: string) {

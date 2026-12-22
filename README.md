@@ -21,7 +21,8 @@ What keeps this safe:
 
 - firstlook only answers on your own machine, and keeps cookies and storage in memory only.
 - Only firstlook's own page can use your login. Requests from other websites go through without it, and they can't show the copy in a frame.
-- The copy can only read. Requests that change data are blocked, both to your app and to a backend on your machine. That includes reads sent as POST, as GraphQL does.
+- The copy can only read. Requests that change data are blocked, both to your app and to a backend on your machine. GraphQL queries go through, because they say themselves that they only read.
+- A blocked request is shown in the timeline. If you know it only reads, you can let that one address through.
 - Reports name storage keys, never their values. They do contain text from your page.
 
 ## Try it

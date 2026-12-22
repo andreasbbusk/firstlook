@@ -17,8 +17,9 @@ const copyOrigin = `http://a.localhost:${port}`
 export const serverOrigin = `http://localhost:${port}`
 export const stillUrl = copyOrigin + STILL_PATH
 
-export function toOpenUrl({ path, visitor, delay }: OpenOptions) {
+export function toOpenUrl({ path, visitor, delay, allowed }: OpenOptions) {
   const params = new URLSearchParams({ path, visitor })
+  for (const url of allowed) params.append('allow', url)
   if (delay) {
     params.set('delay', delay.url)
     params.set('ms', String(delay.ms))

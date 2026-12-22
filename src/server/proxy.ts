@@ -1,4 +1,4 @@
-import { BACKEND_PATH, LOGIN_HEADER } from '../events.ts'
+import { BACKEND_PATH, LOGIN_HEADER, TIMING } from '../events.ts'
 import http from 'node:http'
 import net from 'node:net'
 import type { Duplex } from 'node:stream'
@@ -24,6 +24,10 @@ type Visit = {
   script: string
   /** Where the request goes, if not to the app itself. */
   backend?: Backend
+  /** What the request says, if that has been read already. */
+  body?: Buffer
+  /** Tells a request apart from others to the same address. */
+  name?: string
 }
 
 /** Forwards a copy's traffic to the app. Only pages from `uiOrigin` may show the copy. */
@@ -77,7 +81,7 @@ export function createProxy(targetPort: number, uiOrigin: string) {
   function forwardRequest(
     request: http.IncomingMessage,
     response: http.ServerResponse,
-    { jar, script, backend }: Visit,
+    { jar, script, backend, body, name }: Visit,
   ) {
     const upstream = http.request(
       {
@@ -104,6 +108,7 @@ export function createProxy(targetPort: number, uiOrigin: string) {
         if (jar && headers['set-cookie']) {
           headers['set-cookie'] = keepCookies(jar, headers['set-cookie'])
         }
+        if (name) headers['server-timing'] = `${TIMING.name};desc="${name}"`
         if (headers.location) {
           headers.location = toCopyLocation(headers.location, request.headers.host, backend)
         }
@@ -129,7 +134,8 @@ export function createProxy(targetPort: number, uiOrigin: string) {
         .end(`Nothing is answering on http://${targetHost}. Start your app, then reload.`)
     })
     response.on('close', () => upstream.destroy())
-    request.pipe(upstream)
+    if (body) upstream.end(body)
+    else request.pipe(upstream)
   }
 
   /** Dev servers need their websocket: without it, Next.js pages never become interactive. */

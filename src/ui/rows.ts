@@ -12,6 +12,8 @@ export type Row = {
   ids: number[]
   /** Only for requests: the address to delay. */
   url?: string
+  /** Only for requests: the method, if firstlook stopped it. */
+  blocked?: string
   /** Only for what appeared: whether the server sent it. */
   isFromHtml?: boolean
   effect?: Effect
@@ -37,9 +39,12 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
         ...base,
         kind: 'request',
         end: event.at + event.duration,
-        label: `${nameUrl(event.url)} ${outcome} ${formatTime(event.duration)}`,
+        label: event.blocked
+          ? `${nameUrl(event.url)} was blocked`
+          : `${nameUrl(event.url)} ${outcome} ${formatTime(event.duration)}`,
         detail: event.url,
         url: event.url,
+        blocked: event.blocked,
       })
     } else if (event.kind === 'shift') {
       const detail = event.moved.map(({ selector }) => selector).join(', ')
