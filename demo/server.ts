@@ -67,6 +67,9 @@ const posting = `<!doctype html>
   </body>
 </html>`
 
+/** Like many logins, each one works once: using it gives a new one. */
+let renewals = 0
+
 /** A page without a framework: a request that needs another one first, a slow one, and a late banner that moves the layout. */
 export const demo = http.createServer(async (request, response) => {
   if (request.url === '/api/user') {
@@ -86,6 +89,17 @@ export const demo = http.createServer(async (request, response) => {
   }
   if (request.url === '/graphql' || request.url === '/api/savings') {
     return response.end(`Answer to ${await text(request)}`)
+  }
+  if (request.url === '/renewing') {
+    const login = /\brenew=(-?\d+)/.exec(request.headers.cookie ?? '')?.[1]
+    if (login === String(renewals)) renewals++
+    else if (login) renewals = -1
+    const title = renewals < 0 ? 'Logged out' : `Renewed ${renewals} times`
+    return response
+      .setHeader('content-type', 'text/html; charset=utf-8')
+
+      .setHeader('set-cookie', `renew=${renewals}; HttpOnly; SameSite=Lax; Path=/`)
+      .end(`<!doctype html><h1>${title}</h1>`)
   }
   if (request.url === '/login') {
     // Any POST will do: this only shows how firstlook uses a login from the app's own tab.

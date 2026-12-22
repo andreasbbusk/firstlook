@@ -62,6 +62,8 @@ export function publishReport(report: { markdown: string; json: string }) {
   void fetch(serverOrigin + REPORT_PATH, {
     method: 'POST',
     mode: 'no-cors',
+    // The answer can carry a login the app renewed, which belongs in this browser.
+    credentials: 'include',
     body: JSON.stringify(report),
   })
 }
