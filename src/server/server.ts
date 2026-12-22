@@ -11,7 +11,7 @@ import {
   STILL_PATH,
   TIMING,
 } from '../events.ts'
-import { type Jar, toJar } from './cookies.ts'
+import { type Session, toJar } from './cookies.ts'
 import { readQueryName } from './graphql.ts'
 import { createProxy, parseBackend } from './proxy.ts'
 
@@ -47,12 +47,14 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
   const visits = new Map<
     string,
     {
-      jar: Jar
+      session: Session
       script: string
       delay?: { url: string; ms: number }
       allowed: Set<string>
     }
   >()
+  /** Logins the app renewed for a copy, until the user's own browser has them too. */
+  const renewed: Session['renewed'] = new Map()
   /** What the interface found last, for anything that can read a web address. */
   let report: { markdown: string; json: string } | undefined
 
@@ -71,19 +73,31 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
     const url = params.get('delay')
     const ms = Number(params.get('ms'))
     const jar = toJar(params.get('visitor') === 'me' ? request.headers.cookie : '')
+    // The browser may still have sent the old value of a login that was just renewed.
+    for (const [name, cookie] of renewed) {
+      if (jar.has(name)) jar.set(name, toJar(cookie.split(';')[0]).get(name) ?? '')
+    }
     visits.set(host, {
-      jar,
+      session: { jar, borrowed: new Set(jar.keys()), renewed },
       allowed: new Set(params.getAll('allow')),
       script: `<script src="${RECORDER_PATH}" data-ui="${uiOrigin}" data-app="http://localhost:${targetPort}" data-cookies="${jar.size}"></script>`,
       delay: url && ms > 0 && ms <= MAX_DELAY ? { url, ms } : undefined,
     })
+    returnRenewed(response)
     response.writeHead(302, { location: page.href, 'cache-control': 'no-store' }).end()
+  }
+
+  /** Gives renewed logins to the browser, as if the user's own tab had asked for the page. */
+  function returnRenewed(response: http.ServerResponse) {
+    if (renewed.size) response.setHeader('set-cookie', [...renewed.values()])
+    renewed.clear()
   }
 
   async function saveReport(request: http.IncomingMessage, response: http.ServerResponse) {
     if (request.headers.origin !== uiOrigin) return refuse(response, 'Only firstlook can report')
     try {
       report = JSON.parse(await text(request)) as typeof report
+      returnRenewed(response)
       response.writeHead(204).end()
     } catch {
       response.writeHead(400).end()
@@ -112,12 +126,12 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
   async function forwardForCopy(
     request: http.IncomingMessage,
     response: http.ServerResponse,
-    { jar, script, delay, allowed }: NonNullable<ReturnType<typeof visits.get>>,
+    { session, script, delay, allowed }: NonNullable<ReturnType<typeof visits.get>>,
   ) {
     const isOwn = isOwnRequest(request, uiOrigin)
     const visit: Parameters<typeof forwardRequest>[2] = {
       script,
-      jar: isOwn ? jar : undefined,
+      session: isOwn ? session : undefined,
     }
     let url = request.url ?? '/'
     if (url.startsWith(BACKEND_PATH)) {
@@ -127,7 +141,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
       visit.backend = backend
       // Cookies ignore ports, but not host names.
       if (!(LOGIN_HEADER in request.headers) || backend.hostname !== 'localhost') {
-        delete visit.jar
+        delete visit.session
       }
     }
 
@@ -185,7 +199,7 @@ export function createServer({ targetPort, assets, uiOrigin }: Options) {
         hostname(request).endsWith('.localhost') &&
         request.headers.origin === `http://${request.headers.host}`
       if (isOwnPage) {
-        forwardUpgrade(request, socket, head, visits.get(request.headers.host ?? '')?.jar)
+        forwardUpgrade(request, socket, head, visits.get(request.headers.host ?? '')?.session.jar)
       } else socket.destroy()
     })
 }

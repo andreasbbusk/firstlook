@@ -4,18 +4,20 @@ import { quietButton } from './buttons.ts'
 import { Popover } from './popover.tsx'
 import { publishReport, serverOrigin } from './recorder-link.ts'
 import type { Recording } from './recording.ts'
+import { useFirstlook } from './store.ts'
 import { toJson, toMarkdown } from './report.ts'
 
 /** The same findings for a person, a program or an agent. None of them needs firstlook itself. */
 export function Share({ recording }: { recording: Recording }) {
   const { finished } = recording
+  const load = useFirstlook((state) => state.load)
   const markdown = finished ? toMarkdown(recording) : ''
   const json = finished ? toJson(recording) : ''
   const address = `${serverOrigin}/report.md`
 
   useEffect(() => {
     if (markdown) publishReport({ markdown, json })
-  }, [markdown, json])
+  }, [markdown, json, load])
 
   return (
     <Popover label="Share" title="Take the findings with you" disabled={!finished}>

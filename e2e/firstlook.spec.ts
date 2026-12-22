@@ -212,6 +212,22 @@ test('lets reads through and blocks changes, unless the user says otherwise', as
   })
 })
 
+test('keeps the user logged in when the app renews the login', async ({ page, context }) => {
+  const own = await context.newPage()
+  await own.goto(`http://localhost:${targetPort}/renewing`)
+  await own.reload()
+  await expect(own.getByRole('heading')).toHaveText('Renewed 1 times')
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/renewing')
+  await page.getByLabel('Page to look at').press('Enter')
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
+  await expect(page.frameLocator('iframe[title="Your page"]').getByRole('heading')).toHaveText(
+    'Renewed 3 times',
+  )
+  await own.reload()
+  await expect(own.getByRole('heading')).toHaveText('Renewed 4 times')
+})
+
 test('starts with the storage the user brings, on every load', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/onboarding')

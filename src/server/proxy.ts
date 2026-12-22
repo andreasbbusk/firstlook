@@ -2,7 +2,7 @@ import { BACKEND_PATH, LOGIN_HEADER, TIMING } from '../events.ts'
 import http from 'node:http'
 import net from 'node:net'
 import type { Duplex } from 'node:stream'
-import { type Jar, keepCookies, toCookieHeader } from './cookies.ts'
+import { type Jar, keepCookies, type Session, toCookieHeader } from './cookies.ts'
 import { injectScript } from './inject.ts'
 
 const DROPPED_HEADERS = [
@@ -19,7 +19,7 @@ export type Backend = { hostname: string; port: number; path: string }
 
 type Visit = {
   /** Missing when the request may not use the visitor's login. */
-  jar?: Jar
+  session?: Session
   /** Added to every page. */
   script: string
   /** Where the request goes, if not to the app itself. */
@@ -81,8 +81,9 @@ export function createProxy(targetPort: number, uiOrigin: string) {
   function forwardRequest(
     request: http.IncomingMessage,
     response: http.ServerResponse,
-    { jar, script, backend, body, name }: Visit,
+    { session, script, backend, body, name }: Visit,
   ) {
+    const jar = session?.jar
     const upstream = http.request(
       {
         host: backend?.hostname ?? 'localhost',
@@ -105,8 +106,8 @@ export function createProxy(targetPort: number, uiOrigin: string) {
         headers['cache-control'] = 'no-store'
         // The app's own protection is gone, and the copy may be logged in.
         headers['content-security-policy'] = `frame-ancestors ${uiOrigin}`
-        if (jar && headers['set-cookie']) {
-          headers['set-cookie'] = keepCookies(jar, headers['set-cookie'])
+        if (session && headers['set-cookie']) {
+          headers['set-cookie'] = keepCookies(session, headers['set-cookie'])
         }
         if (name) headers['server-timing'] = `${TIMING.name};desc="${name}"`
         if (headers.location) {

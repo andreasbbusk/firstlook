@@ -42,7 +42,7 @@ No app at hand? Run `bun run demo` in another terminal and use port 4500. Its `/
 - A backend on another port of `localhost` works like in your own tab: same login, same rules about who may ask. Its requests can be held back too.
 - A backend on another server does not pass through firstlook. It can't be held back, its writes aren't blocked, and it may refuse the copy.
 - WebSockets, server-sent events and images from a backend are left alone, so they go without your login.
-- An app that replaces your login token on every visit may log you out of its own tab, because the copy gets the new one.
+- If your app replaces the login token while a page loads, your own tab gets the new one too, so you stay logged in.
 - Logins kept in IndexedDB, as Firebase does, don't come along yet.
 - "Main content" is the largest text or image, as browsers measure it. A form made of many small fields may not count.
 - Moments are redrawn from the page's HTML. Canvas, video and CSS animations halfway through look different.
