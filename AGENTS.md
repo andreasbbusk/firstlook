@@ -13,7 +13,7 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
   - `compare.ts`: which things waited for a held request.
   - `verdict.ts`: the answer in sentences. `words.ts`: names for elements, moves and times.
   - `explain.ts`: what one row means, and the request to check.
-  - `rows.ts`: rows for `timeline.tsx`. `stills.ts`: what was on screen at a moment.
+  - `rows.ts`: rows for `timeline.tsx`. `stills.ts`: what was on screen at a moment, and the pictures worth showing.
   - `recording.ts` puts these together once for all views. `report.ts` turns that into Markdown and JSON.
 
 ## The login
@@ -41,7 +41,9 @@ Folders follow where the code runs. They only share `src/events.ts` (what a reco
 - Recording must stay cheap: copying the page took at most 0.4 ms per moment for 260 elements (2026-12-22). Turning copies into text waits until the load is over.
 - Copies must not change data in the user's app. Only GET, HEAD and OPTIONS pass, plus GraphQL documents that hold nothing but queries (`graphql.ts`) and addresses the user let through. When unsure, block and say so in the timeline.
 - The logo is one disc with one cut, in one colour. In the app the cut is the playhead. Change `logo.tsx`, `docs/logo*.svg` and `public/favicon.svg` together.
+- The live page is one frame that never remounts: changing the view must not load it again. The views only move and cover it. Never hide it with `display: none`, or it stops drawing.
 - The interface stays quiet so the page and the rows stand out: one neutral field, one white sheet, `signal` only for Play and what is picked. Colours live in `styles.css`.
+- Never animate the page or the views. Scaling a page with heavy effects dropped to 13-80 frames a second, and view transitions froze for half a second (Quibble, 2026-12-22). Small controls may move, with only `transform` and `opacity`.
 - Listen on loopback only, and send recordings only to the interface's own origin.
 - Only trust a copy that is on screen. In Chromium, an off-screen copy reported no layout shifts and times 34-97 ms late (measured in three runs, 2026-12-22). Measure copies in view, one at a time.
 

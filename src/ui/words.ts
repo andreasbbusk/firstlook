@@ -20,9 +20,11 @@ const NAMES: Record<string, string> = {
   table: 'A table',
 }
 
+export const NOTHING_YET = 'An empty page'
+
 /** Names something the way a person would point at it: by the words on it, or by what it is. */
 export function nameThing({ tag, text }: Pick<Thing, 'tag' | 'text'>) {
-  if (tag === 'body' || tag === 'html') return text ? 'The whole page' : 'An empty page'
+  if (tag === 'body' || tag === 'html') return text ? 'The whole page' : NOTHING_YET
   if (!text) return NAMES[tag] ?? 'An empty box'
   if (text.length <= TEXT_LIMIT) return `“${text}”`
   const cut = text.slice(0, TEXT_LIMIT)

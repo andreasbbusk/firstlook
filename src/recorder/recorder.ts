@@ -173,6 +173,8 @@ if (uiOrigin && window.parent !== window) {
   window.addEventListener('message', ({ origin, data }: MessageEvent<StillsRequest>) => {
     if (origin === uiOrigin && data?.source === 'firstlook' && data.type === 'send-stills') {
       send({ source: 'firstlook', type: 'stills', stills: stills.read() })
+      // Another size is also the user's doing, but Chrome reports one of its own at the start.
+      window.addEventListener('resize', stopRecording, { signal: stop.signal })
     }
   })
 }
