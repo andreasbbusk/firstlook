@@ -14,7 +14,7 @@ export const TRACKS = [
   {
     value: 'paint',
     name: 'Paint',
-    text: 'FCP, LCP and what enters: when, and from HTML or JavaScript?',
+    text: 'What came in the HTML, and what did JavaScript add?',
     key: 'P',
     mark: KINDS.shown.mark,
   },

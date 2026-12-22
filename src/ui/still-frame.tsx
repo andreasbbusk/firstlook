@@ -14,12 +14,21 @@ type StillFrameProps = {
   rate?: number
   /** What to outline. Pass the same array while nothing changes. */
   ids?: number[]
+  /** What to colour. Pass the same array while nothing changes. */
+  tinted?: number[]
   /** Lets someone pick an element in it. */
   onPick?: (focus: Focus) => void
 }
 
 /** A moment of the page, drawn by the browser from its own HTML. It fills its parent. */
-export function StillFrame({ moments, time, rate = 0, ids = NONE, onPick }: StillFrameProps) {
+export function StillFrame({
+  moments,
+  time,
+  rate = 0,
+  ids = NONE,
+  tinted = NONE,
+  onPick,
+}: StillFrameProps) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [isReady, setIsReady] = useState(false)
   const still = findStill(moments, time)
@@ -44,8 +53,8 @@ export function StillFrame({ moments, time, rate = 0, ids = NONE, onPick }: Stil
 
   // Runs after the one above, because a new still starts at its beginning.
   useEffect(() => {
-    if (isReady) post(frame.current, { source: 'firstlook', type: 'seek', time, rate, ids })
-  }, [isReady, still, motions, time, rate, ids])
+    if (isReady) post(frame.current, { source: 'firstlook', type: 'seek', time, rate, ids, tinted })
+  }, [isReady, still, motions, time, rate, ids, tinted])
 
   const isPicking = onPick !== undefined
   useEffect(() => {

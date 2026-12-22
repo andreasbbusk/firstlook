@@ -260,6 +260,21 @@ test('finishes a page that never rests, and still replays all of it', async ({ p
   await expect.poll(async () => Number(await clock.textContent())).toBeLessThan(8)
 })
 
+test('colours what JavaScript added, once it is there', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/onboarding')
+  await page.getByLabel('Page to look at').press('Enter')
+  await expect(page.getByRole('button', { name: 'LCP “Step 1' })).toBeEnabled({ timeout: 10_000 })
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Paint' }).click()
+  const still = page.frameLocator('main iframe[title="A moment of your page"]')
+  const tints = still.locator('.firstlook-tint')
+  await expect(tints).toHaveCount(1)
+  // The server sent the shell, so that keeps its own colours.
+  await page.getByRole('slider', { name: 'Moment' }).fill('400')
+  await expect(still.locator('header')).toBeVisible()
+  await expect(tints).toHaveCount(0)
+})
+
 test('knows a slow server from slow JavaScript', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/streaming')

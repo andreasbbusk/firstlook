@@ -49,9 +49,9 @@ test('names the request that cost another one its time, but only when it is wort
 test('says in how many steps content came', () => {
   const events = [shown(50, 'A', true), shown(400, 'B'), shown(420, 'C'), shown(900, 'D')]
   expect(ask('paint', ...events)).toBe(
-    'Content was added in 2 steps after FCP. At 400 ms and 900 ms.',
+    'JavaScript added what is coloured. Content came in 2 steps after FCP: at 400 ms and 900 ms.',
   )
-  expect(ask('paint', shown(50, 'A'))).toContain('nothing shows until it runs')
+  expect(ask('paint', shown(50, 'A'))).toBe('JavaScript added everything.')
 })
 
 test('counts CLS as browsers do: the worst group, not the sum', () => {

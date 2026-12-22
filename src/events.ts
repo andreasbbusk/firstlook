@@ -111,8 +111,11 @@ export type StillsRequest = { source: 'firstlook'; type: 'send-stills' }
 /** From the interface to a still. `still` is empty while the screen was blank. */
 export type DrawMessage = { source: 'firstlook' } & (
   | { type: 'draw'; still?: Still; motions: Motion[] }
-  /** Go to this moment, and outline these things. `rate` is how fast time passes from there. */
-  | { type: 'seek'; time: number; rate: number; ids: number[] }
+  /**
+   * Go to this moment, outline the things in `ids` and colour those in `tinted`. `rate` is how fast
+   * time passes from there.
+   */
+  | { type: 'seek'; time: number; rate: number; ids: number[]; tinted: number[] }
   /** Whether the next click picks an element. */
   | { type: 'pick'; isPicking: boolean }
 )
