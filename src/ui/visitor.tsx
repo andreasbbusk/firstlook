@@ -21,7 +21,8 @@ export function Visitor() {
       label={
         <>
           <Icon aria-hidden className="size-3.5" />
-          <span className="max-sm:sr-only">
+          {/* You are who people expect. A stranger is worth a word. */}
+          <span className={visitor === 'me' ? 'sr-only' : 'max-sm:sr-only'}>
             {visitor === 'me' ? 'Visit as you' : 'Visit as a stranger'}
           </span>
         </>

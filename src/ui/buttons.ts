@@ -7,9 +7,13 @@ const base =
 const text = `${base} after:inset-x-0 after:-inset-y-1 min-h-9 px-4 py-1.5 text-sm`
 
 export const inkButton = `${text} bg-ink text-sheet hover:bg-ink/85`
+/** The one action that is always there, so it is small and round. */
+export const playButton = `${base} after:-inset-1 size-9 shrink-0 justify-center bg-signal hover:bg-signal/80`
 /** The one action to start with. */
 export const signalButton = `${text} bg-signal hover:bg-signal/80`
 export const quietButton = `${text} bg-ink/7 hover:bg-ink/14`
+/** Next to a bar, for an action whose sign everyone knows. */
+export const roundButton = `${base} after:-inset-1 size-9 shrink-0 justify-center bg-ink/7 hover:bg-ink/14`
 /** For what tests a cause: the one thing on screen that changes how the page loads. */
 export const requestButton = `${text} bg-request text-left wrap-anywhere text-white hover:bg-request/85`
 /** Lies inside a bar. It has its own size, because a class added to `quietButton` can lose from the one in it. */

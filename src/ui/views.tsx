@@ -35,11 +35,11 @@ export const Views = memo(function Views() {
       options={VIEWS.map(({ value, name, text, key, Icon }) => ({
         value,
         name,
-        hint: tip(text, key),
+        hint: tip(`${name}: ${text.charAt(0).toLowerCase()}${text.slice(1)}`, key),
         label: (
           <>
             <Icon aria-hidden className="size-3.5" />
-            <span className="max-lg:sr-only">{name}</span>
+            <span className="sr-only">{name}</span>
           </>
         ),
       }))}

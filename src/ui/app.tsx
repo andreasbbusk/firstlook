@@ -14,12 +14,13 @@ import { Views } from './views.tsx'
 
 export function App() {
   const recording = useRecording()
-  const { view, finished, time, selected, playing } = usePick(
+  const { view, finished, time, selected, playing, isOpen } = usePick(
     'view',
     'finished',
     'time',
     'selected',
     'playing',
+    'isOpen',
   )
   /** The row under the pointer or keyboard focus. It wins until the user moves on. */
   const [peeked, setPeeked] = useState<number | null>(null)
@@ -29,6 +30,9 @@ export function App() {
   const peek = canPoint ? recording.rows[peeked ?? -1] : undefined
   const row = peek ?? (canPoint ? recording.rows[selected ?? -1] : undefined)
   const moment = peek ? toMoment(peek, recording.firstAt) : time
+
+  // Without a page to show, what went wrong is all there is.
+  const hasFindings = view === 'overview' && (isOpen || (finished && recording.isEmpty))
 
   return (
     <div className="flex h-dvh flex-col bg-field text-sm text-ink">
@@ -46,10 +50,10 @@ export function App() {
         </div>
       </header>
       <main
-        className={`relative flex min-h-0 flex-1 ${view === 'page' ? '' : 'gap-6 px-4 pt-1 pb-3 max-md:flex-col max-md:gap-4'}`}
+        className={`relative flex min-h-0 flex-1 ${view === 'page' ? '' : 'gap-8 px-4 pt-1 pb-3 max-md:flex-col max-md:gap-4'}`}
       >
-        <Stage recording={recording} time={moment} ids={row?.ids} />
-        {view === 'overview' && (
+        <Stage recording={recording} time={moment} ids={row?.ids} isAlone={!hasFindings} />
+        {hasFindings && (
           <Details
             recording={recording}
             current={time === null ? -1 : findCurrent(recording.rows, recording.firstAt, time)}

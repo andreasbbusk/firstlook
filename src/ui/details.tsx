@@ -5,6 +5,7 @@ import { Moment } from './moment.tsx'
 import type { Recording } from './recording.ts'
 import { toMoment } from './rows.ts'
 import { useFirstlook, usePick } from './store.ts'
+import { Tracks } from './track-list.tsx'
 
 /** A pointer passing over rows on its way does not ask for them. In milliseconds. */
 const REST = 60
@@ -16,7 +17,7 @@ type DetailsProps = {
   onPeek: (index: number | null) => void
 }
 
-/** The answer, then everything that happened, like the transcript next to a video. */
+/** One level at a time: the answer and four tracks, then the rows of one, then the details of a row. */
 export const Details = memo(function Details({ recording, current, onPeek }: DetailsProps) {
   const { rows, firstAt, finished, heldBack } = recording
   const { selected, goTo, filters, focus, isTall } = usePick(
@@ -35,23 +36,26 @@ export const Details = memo(function Details({ recording, current, onPeek }: Det
     if (wait) resting.current = setTimeout(onPeek, wait, index)
     else onPeek(index)
   }
+  const isRoot = !filters.length && !focus && !heldBack && !(isTall && selected !== null)
   return (
     <aside
       aria-label="Explanation"
-      className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 leading-normal text-pretty"
+      onClickCapture={({ screenX, screenY }) => (pointer.current = `${screenX} ${screenY}`)}
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-6 pt-1 leading-normal text-pretty"
     >
       <Answer recording={recording} />
+      {isRoot && !recording.isEmpty && <Tracks rows={rows} isDisabled={!finished} />}
       <section
         aria-label="What happened"
         aria-busy={!finished}
+        hidden={isRoot}
         className="-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 [scrollbar-gutter:stable]"
       >
-        {recording.isEmpty && !finished && <Placeholder />}
         {finished && !hasRows && focus && (
-          <p className="px-2 pt-1.5 text-quiet">Nothing recorded for this element.</p>
+          <p className="px-2 text-quiet">Nothing recorded for this element.</p>
         )}
         {isTall && finished && hasRows && selected === null && (
-          <p className="px-2 pt-1.5 text-quiet">Pick a line below for its details.</p>
+          <p className="px-2 text-quiet">Pick a line below for its details.</p>
         )}
         <ol
           className={`transition-opacity duration-200 ${finished ? '' : 'opacity-45'}`}
@@ -71,13 +75,12 @@ export const Details = memo(function Details({ recording, current, onPeek }: Det
                   isDisabled={!finished}
                   onPeek={(isOver) => peek(isOver ? index : null)}
                   onHover={({ screenX, screenY }) => {
-                    // Rows also slide under a pointer that stands still, when another one closes.
+                    // Rows also appear under a pointer that stands still, when something else was clicked.
                     const place = `${screenX} ${screenY}`
                     if (place !== pointer.current) peek(index, REST)
                     pointer.current = place
                   }}
-                  onSelect={({ screenX, screenY }) => {
-                    pointer.current = `${screenX} ${screenY}`
+                  onSelect={() => {
                     peek(null)
                     if (index === selected) goTo(null)
                     else goTo(toMoment(row, firstAt), index)
@@ -90,17 +93,3 @@ export const Details = memo(function Details({ recording, current, onPeek }: Det
     </aside>
   )
 })
-
-/** Where the rows will be, so the first load has a shape instead of a gap. */
-function Placeholder() {
-  return (
-    <div aria-hidden className="space-y-4 px-2 pt-2">
-      {['w-3/4', 'w-3/5', 'w-4/5', 'w-1/2', 'w-2/3'].map((width) => (
-        <div key={width} className="flex gap-4">
-          <span className="h-3 w-11 rounded-full bg-ink/6" />
-          <span className={`h-3 rounded-full bg-ink/6 ${width}`} />
-        </div>
-      ))}
-    </div>
-  )
-}

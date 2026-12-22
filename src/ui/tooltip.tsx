@@ -68,13 +68,14 @@ export function Tooltip() {
     })
     listen('focusout', close)
     // Whoever presses it knows what it does, and it may do something else afterwards.
-    listen('pointerdown', () => {
+    const press = () => {
       const pressed = owner
       close()
       closedAt = -Infinity
       owner = pressed
-    })
-    listen('keydown', close)
+    }
+    listen('pointerdown', press)
+    listen('keydown', press)
     listen('wheel', close)
     // The pointer went into the user's page, or out of the window.
     listen('pointerout', ({ relatedTarget }) => {

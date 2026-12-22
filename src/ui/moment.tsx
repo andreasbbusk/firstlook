@@ -23,7 +23,7 @@ type MomentProps = {
   isDisabled: boolean
   onPeek: (isOver: boolean) => void
   onHover: (event: MouseEvent) => void
-  onSelect: (event: MouseEvent) => void
+  onSelect: () => void
 }
 
 export function Moment({
@@ -62,7 +62,7 @@ export function Moment({
         type="button"
         disabled={isDisabled}
         aria-expanded={isSelected}
-        className="grid w-full grid-cols-[3.25rem_4.25rem_1fr_auto] items-baseline gap-x-2 rounded-lg px-2 py-1.5 text-left enabled:cursor-pointer focus-visible:-outline-offset-2"
+        className="grid w-full grid-cols-[3.25rem_4.25rem_1fr_auto] items-baseline gap-x-2 rounded-lg px-2 py-2 text-left enabled:cursor-pointer focus-visible:-outline-offset-2"
         onMouseEnter={onHover}
         onFocus={() => onPeek(true)}
         onBlur={() => onPeek(false)}
@@ -117,9 +117,9 @@ function Explanation({ recording, row }: { recording: Recording; row: Row }) {
   const news = notes.filter((note) => !answer.includes(note))
   const text = [describeRow(row), ...facts.map((fact) => fact.join(': ')), ...notes].join('\n')
   return (
-    <div className="px-2 pt-0.5 pb-2.5 wrap-anywhere">
+    <div className="px-2 pt-1 pb-3 wrap-anywhere">
       {news.length > 0 && <p className="pb-2">{news.join(' ')}</p>}
-      <dl className="grid grid-cols-[3.25rem_4.25rem_1fr] gap-x-2 gap-y-0.5 text-xs leading-5">
+      <dl className="grid grid-cols-[3.25rem_4.25rem_1fr] gap-x-2 gap-y-1 text-xs leading-5">
         {facts.map(([name, value]) => (
           // Under the name of the row, so the eye goes straight down.
           <div key={name} className="col-span-full grid grid-cols-subgrid">
@@ -128,7 +128,7 @@ function Explanation({ recording, row }: { recording: Recording; row: Row }) {
           </div>
         ))}
       </dl>
-      <div className="mt-2.5 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         {row.moves && row.end > row.start && (
           <RepeatButton
             row={row}

@@ -60,7 +60,8 @@ Diagnosing everything a page paints: what moves and what enters, set against the
 - Copies must not change data in the user's app. Only GET, HEAD and OPTIONS pass, plus GraphQL documents that hold nothing but queries (`graphql.ts`) and addresses the user let through. When unsure, block and say so in the timeline.
 - The logo is one disc with one cut, in one colour. In the app the cut is the playhead. Change `logo.tsx`, `docs/logo*.svg` and `public/favicon.svg` together.
 - The live page is one frame that never remounts: changing the view must not load it again. The views only move and cover it. Never hide it with `display: none`, or it stops drawing.
-- Four colours, one for each filter: network, paint, animation, layout shift. Never add a colour without a filter.
+- Four colours, one for each filter: network, paint, animation, layout shift. They live in `tracks.ts`. Never add a colour without a filter.
+- firstlook is a wrapper: at rest the user's page is the interface, with one line and one strip under it. The findings open next to it on request, one level at a time: the answer and the tracks (`track-list.tsx`), the rows of one, the details of a row. Escape goes back the same way. Before adding something to the bar, find the level it belongs to. Only a page that could not be recorded opens them by itself.
 - The interface stays quiet so the page and the rows stand out: one neutral field, one white sheet, `signal` only for Play and what is picked. Colours live in `styles.css`.
 - The interface stands still while a page loads. `store.ts` collects a load out of sight and shows it all at once; until then the last results stay, faded. Shown piece by piece, one reload moved the interface 8 times (2026-12-22).
 - Give everything around the page a fixed size, also when it is empty. The page takes the space that is left, so anything that grows resizes it.

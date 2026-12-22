@@ -9,19 +9,21 @@ See what your page shows while it loads, in which order, and why.
 
 firstlook runs next to your dev server and opens your page. It works with any framework, because it only looks at the page itself.
 
-It answers five questions, one for each filter:
+Your page has the room. Under it is one line with the finding and one strip with everything that happened. The rest is a click away: open the findings, then a track, then a row.
 
-| Filter       | Question                                                                     |
+It answers five questions, one for the finding and one for each track:
+
+| Track        | Question                                                                     |
 | ------------ | ---------------------------------------------------------------------------- |
-| All          | What held LCP back: a request, JavaScript, the server or an animation?       |
+| The finding  | What held LCP back: a request, JavaScript, the server or an animation?       |
 | Network      | Which fetch waited for which, and what did that cost?                        |
 | Paint        | What entered in how many steps, and did it come from HTML or JavaScript?     |
 | Animation    | Do all transitions, keyframes, WAAPI and rAF animations use the same timing? |
 | Layout shift | What moved, how far, and what pushed it?                                     |
 
 - **Pinpoint one thing.** Open a row for its spec sheet: duration, easing, delay, stagger, the values it animates, what it costs per frame and its selector. Loop it in slow motion, or copy it.
-- **Filter for real.** A filter hides the rest, also in the timeline. Shift-click combines them, such as Network with Animation. Or inspect an element to see only what happened to it.
-- **Move through the load.** Drag over the filmstrip or press Play to see the page as it was at any moment, in slow motion if you like.
+- **Filter for real.** An open track hides the rest, also in the timeline. The large timeline has all tracks as filters; shift-click combines them, such as Network with Animation. Or inspect an element to see only what happened to it.
+- **Move through the load.** Drag over the strip or press Play to see the page as it was at any moment, in slow motion if you like.
 - **Use the page at full size.** Full page gives your page the whole window, live or at any moment, with the player below it.
 - **Look at the pictures.** Pictures shows every moment the page looked different, and how long it stayed that way. Pick one to open it at full size.
 - **Check a cause.** Delay a request by a second. The delayed load appears under the normal one, and everything that waited for it is late too.
@@ -32,13 +34,14 @@ It answers five questions, one for each filter:
 
 | Key             | What it does                                        |
 | --------------- | --------------------------------------------------- |
+| `F`             | Open or close the findings                          |
 | `N` `P` `A` `L` | Only network, paint, animation or layout shift      |
 | `↑` `↓`         | The row before or after this one                    |
 | `Space`         | Loop the open animation, or play and pause the page |
 | `←` `→`         | The picture before or after this one                |
 | `I`             | Inspect an element                                  |
 | `E`             | A larger timeline with a line for everything        |
-| `Esc`           | One step back, until everything is shown again      |
+| `Esc`           | One step back, until only your page is left         |
 | `1` `2` `3`     | Overview, full page, pictures                       |
 
 Reloading the browser records the same page again.

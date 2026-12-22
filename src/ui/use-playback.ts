@@ -11,7 +11,7 @@ const REST = 500
 
 /** Moves through the load at a fraction of its real speed and ends on the live page. */
 export function usePlayback(
-  { rows, firstAt }: Pick<Recording, 'rows' | 'firstAt'>,
+  { rows, firstAt, heldBack }: Pick<Recording, 'rows' | 'firstAt' | 'heldBack'>,
   canPlay: boolean,
   end: number,
   pictures: Picture[],
@@ -86,25 +86,33 @@ export function usePlayback(
 
   /** One step back each time: from what was opened last to what was there first. */
   const goBack = () => {
-    const { time, focus, filters, isPicking, goTo, look, show } = useFirstlook.getState()
+    const { time, focus, filters, view, isPicking, isOpen, goTo, look, show } =
+      useFirstlook.getState()
     if (isPicking) look({ isPicking: false })
     else if (time !== null) goTo(null)
+    else if (view !== 'overview') show('overview')
     else if (focus) look({ focus: null })
     else if (filters.length) look({ filters: [] })
-    else show('overview')
+    else if (isOpen) look({ isOpen: false })
   }
 
-  const view = useFirstlook((state) => state.view)
-  const isTall = useFirstlook((state) => state.isTall)
-  const isOff = !canPlay || view === 'pictures'
-  const hasNoRows = isOff || (view === 'page' && !isTall)
+  const isOff = useFirstlook((state) => !canPlay || state.view === 'pictures')
+  const hasRows = useFirstlook(
+    ({ view, isTall, isOpen, filters, focus }) =>
+      isTall || (view === 'overview' && isOpen && Boolean(filters.length || focus || heldBack)),
+  )
   useKeys([
     { hotkey: 'Escape', callback: goBack },
     { hotkey: 'Space', callback: toggleOpen, isOff },
     { hotkey: 'ArrowLeft', callback: () => step(-1), isOff, isRepeating: true },
     { hotkey: 'ArrowRight', callback: () => step(1), isOff, isRepeating: true },
-    { hotkey: 'ArrowUp', callback: () => stepRow(-1), isOff: hasNoRows, isRepeating: true },
-    { hotkey: 'ArrowDown', callback: () => stepRow(1), isOff: hasNoRows, isRepeating: true },
+    { hotkey: 'ArrowUp', callback: () => stepRow(-1), isOff: isOff || !hasRows, isRepeating: true },
+    {
+      hotkey: 'ArrowDown',
+      callback: () => stepRow(1),
+      isOff: isOff || !hasRows,
+      isRepeating: true,
+    },
   ])
 
   return {

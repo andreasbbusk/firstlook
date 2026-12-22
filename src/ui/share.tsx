@@ -1,7 +1,7 @@
 import { Download, Share as ShareIcon } from 'lucide-react'
 import { memo, useEffect } from 'react'
 import { CopyButton } from './copy-button.tsx'
-import { inkButton, quietButton } from './buttons.ts'
+import { inkButton, quietButton, roundButton } from './buttons.ts'
 import { Popover } from './popover.tsx'
 import { publishReport, serverOrigin } from './recorder-link.ts'
 import type { Recording } from './recording.ts'
@@ -25,11 +25,11 @@ export const Share = memo(function Share({ recording }: { recording: Recording }
       label={
         <>
           <ShareIcon aria-hidden className="size-3.5" />
-          <span className="max-sm:sr-only">Share</span>
+          <span className="sr-only">Share</span>
         </>
       }
       title="Take the findings with you"
-      className={quietButton}
+      className={roundButton}
       disabled={recording.isEmpty}
     >
       <pre

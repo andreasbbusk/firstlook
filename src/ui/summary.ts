@@ -16,7 +16,7 @@ type Source = Pick<Recording, 'answer' | 'rows' | 'events' | 'firstAt' | 'isEmpt
 export function summarize(recording: Source, filters: Filter[], focus: Focus | null): string[] {
   const { answer, rows, events, firstAt, isEmpty, heldBack } = recording
   if (isEmpty || heldBack) return answer
-  if (focus) return [focus.name]
+  if (focus) return []
   const [filter, ...others] = filters
   if (!filter || others.length) return answer
   switch (filter) {
