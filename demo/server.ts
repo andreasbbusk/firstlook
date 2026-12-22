@@ -1,0 +1,44 @@
+import http from 'node:http'
+import { setTimeout as wait } from 'node:timers/promises'
+
+/** A page without a framework: one fast request, one slow one, and a late banner that moves the layout. */
+export const demo = http.createServer(async (request, response) => {
+  if (request.url === '/api/user') {
+    await wait(80)
+    return response.setHeader('content-type', 'application/json').end('{"name":"Ada"}')
+  }
+  if (request.url === '/api/list') {
+    await wait(600)
+    return response.setHeader('content-type', 'application/json').end('["First","Second"]')
+  }
+  if (request.url !== '/') return response.writeHead(404).end()
+  response.setHeader('content-type', 'text/html; charset=utf-8')
+  response.setHeader('x-frame-options', 'DENY')
+  response.end(`<!doctype html>
+<html lang="en">
+  <head><title>Demo</title></head>
+  <body>
+    <h1>Demo</h1>
+    <p id="user">Loading user</p>
+    <ul id="list"><li>Loading list</li></ul>
+    <button onclick="fetch('/api/save', { method: 'POST' }).then((r) => (this.textContent = r.status))">Save</button>
+    <script>
+      const user = document.getElementById('user')
+      const list = document.getElementById('list')
+      fetch('/api/user').then((r) => r.json()).then(({ name }) => (user.textContent = name))
+      fetch('/api/list').then((r) => r.json()).then((items) => {
+        list.replaceChildren(...items.map((text) => Object.assign(document.createElement('li'), { textContent: text })))
+      })
+      setTimeout(() => {
+        const banner = Object.assign(document.createElement('div'), { id: 'banner', textContent: 'Late banner' })
+        banner.style.height = '120px'
+        document.body.prepend(banner)
+      }, 900)
+    </script>
+  </body>
+</html>`)
+})
+
+if (import.meta.main) {
+  demo.listen(4500, '127.0.0.1', () => console.log('Demo app on http://localhost:4500'))
+}

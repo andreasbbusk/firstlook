@@ -1,0 +1,66 @@
+import { createServer as createHttpServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { expect, test } from '@playwright/test'
+import { demo } from '../demo/server.ts'
+import { createServer } from '../src/server/server.ts'
+
+const listen = (server: Server, port = 0) =>
+  new Promise<number>((resolve) =>
+    server.listen(port, '127.0.0.1', () => resolve((server.address() as AddressInfo).port)),
+  )
+
+const freePort = async () => {
+  const probe = createHttpServer()
+  const port = await listen(probe)
+  await new Promise((resolve) => probe.close(resolve))
+  return port
+}
+
+let port: number
+let firstlook: Server
+
+test.beforeAll(async () => {
+  const targetPort = await listen(demo)
+  port = await freePort()
+  firstlook = createServer({
+    targetPort,
+    assets: new URL('../dist/', import.meta.url),
+    uiOrigin: `http://localhost:${port}`,
+  })
+  await listen(firstlook, port)
+})
+
+test.afterAll(() => {
+  for (const server of [firstlook, demo]) {
+    server.close()
+    server.closeAllConnections()
+  }
+})
+
+test('shows what the page did, in order', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  const log = page.getByRole('region', { name: 'What happened' })
+  await expect(log).toContainText('Late banner')
+  await expect(log).toContainText('moved')
+
+  await expect(log).not.toContainText('getElementById')
+
+  const text = await log.innerText()
+  const order = ['Loading user', 'Ada', 'First', 'Late banner'].map((part) => text.indexOf(part))
+  expect(order).not.toContain(-1)
+  expect(order).toEqual(order.toSorted((a, b) => a - b))
+})
+
+test('a copy cannot change data in the app', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  const copy = page.frameLocator('iframe')
+  await copy.getByRole('button', { name: 'Save' }).click()
+  await expect(copy.getByRole('button', { name: '403' })).toBeVisible()
+})
+
+test('refuses hosts that only pretend to be local', async ({ request }) => {
+  const response = await request.get(`http://127.0.0.1:${port}/`, {
+    headers: { host: 'evil.example' },
+  })
+  expect(response.status()).toBe(403)
+})

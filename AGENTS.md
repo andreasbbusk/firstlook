@@ -1,0 +1,24 @@
+# firstlook
+
+A local tool that shows what a web page displays while it loads, in which order, and why. Run `firstlook 3000` next to a dev server on port 3000.
+
+## How it fits together
+
+Folders follow where the code runs. They only share `src/events.ts` (what a recording contains) and `src/config.ts`.
+
+- `src/server` runs in Node. `localhost` serves the interface; each `<name>.localhost` proxies its own copy of the app and adds the recorder to its pages.
+- `src/recorder` runs inside the user's app, before anything else on the page.
+- `src/ui` is the React interface. It receives events with `postMessage` and keeps them in one Zustand store. Views derive what they show from those events; `cascade-rows.ts` holds that logic, `cascade.tsx` only draws.
+
+## Rules
+
+- Never depend on the user's framework. Everything must work from HTML, requests and DOM changes.
+- Keep the recorder free of dependencies and of layout reads such as `getBoundingClientRect`: it must not change what it measures.
+- Copies must not change data in the user's app.
+- Listen on loopback only, and send recordings only to the interface's own origin.
+- Only trust a copy that is on screen. In Chromium, an off-screen copy reported no layout shifts and times 34-97 ms late (measured in three runs, 2026-12-22). Measure copies in view, one at a time.
+
+## Commands
+
+- `bun run demo`, then `bun run dev`: work on the interface against the demo page. Set `FIRSTLOOK_TARGET` to use another port. Restart after changing the server or recorder.
+- `bun run check`, `bun run test`, `bun run test:e2e`

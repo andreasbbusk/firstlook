@@ -1,0 +1,31 @@
+import { expect, test } from 'vite-plus/test'
+import { toLabelSide, toRows, toScale } from './cascade-rows.ts'
+
+const shown = (at: number, text: string) => ({ kind: 'shown', at, target: 'p', text }) as const
+
+test('groups what appeared in the same instant', () => {
+  const rows = toRows([shown(20, 'A'), shown(20, 'B'), shown(20, 'C'), shown(50, 'D')])
+  expect(rows.map(({ label }) => label)).toEqual(['A, B and 1 more', 'D'])
+})
+
+test('says when a request failed', () => {
+  const [row] = toRows([{ kind: 'request', at: 10, url: '/api/list', duration: 40.4, status: 500 }])
+  expect(row).toMatchObject({
+    start: 10,
+    end: 50.4,
+    label: '/api/list failed with 500 after 40 ms',
+  })
+})
+
+test('rounds the time span up to a full step', () => {
+  expect(toScale(toRows([shown(903, 'A')]))).toEqual({ step: 200, span: 1000 })
+  expect(toScale([])).toEqual({ step: 20, span: 100 })
+})
+
+test('puts a label where there is room', () => {
+  const side = (start: number, end: number) =>
+    toLabelSide({ kind: 'request', start, end, label: '' }, 1000)
+  expect(side(35, 640)).toBe('after')
+  expect(side(900, 900)).toBe('before')
+  expect(side(20, 980)).toBe('over')
+})

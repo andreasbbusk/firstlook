@@ -1,0 +1,53 @@
+{
+  "name": "firstlook",
+  "version": "0.0.0",
+  "description": "See what a page shows while it loads, in which order, and why.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andreasbbusk/firstlook.git"
+  },
+  "bin": {
+    "firstlook": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "scripts": {
+    "demo": "node demo/server.ts",
+    "dev": "vp pack && (FIRSTLOOK_UI=http://localhost:5173 node dist/cli.js ${FIRSTLOOK_TARGET:-4500} & vp dev --port 5173 --strictPort --open)",
+    "build": "vp pack && vp build",
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "test": "vp test run",
+    "test:e2e": "bun run build && playwright test"
+  },
+  "dependencies": {
+    "open": "11.0.4",
+    "sirv": "3.0.2"
+  },
+  "devDependencies": {
+    "@fontsource-variable/schibsted-grotesk": "5.3.1",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
+    "vite-plus": "1.11.0",
+    "zustand": "5.1.1"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "bun@1.4.3"
+}
