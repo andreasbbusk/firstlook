@@ -17,7 +17,7 @@ type LayoutShift = PerformanceEntry & {
 type LargestPaint = PerformanceEntry & { element: Element | null }
 
 const { ui: uiOrigin, app: appOrigin, cookies } = document.currentScript?.dataset ?? {}
-const IGNORED = 'script,style,template,link,meta,noscript,title'
+const IGNORED = 'script,style,template,link,meta,noscript,title,[hidden]'
 const TEXT_LIMIT = 80
 /** How long nothing may happen before a page counts as quiet, in milliseconds. */
 const QUIET = 600
@@ -28,8 +28,9 @@ const HABIT = 3
 
 let thingCount = 0
 const ids = new WeakMap<Element, number>()
-/** When JavaScript added an element. Elements from the HTML are not in here. */
-const addedAt = new WeakMap<Element, number>()
+/** When something came into the page, and whether the server sent it. */
+type Origin = { at: number; isFromHtml: boolean }
+const origins = new WeakMap<Element, Origin>()
 /** How often each text changed. */
 const rewrites = new WeakMap<Element, number>()
 /** How often each address was asked. */
@@ -49,11 +50,13 @@ if (uiOrigin && window.parent !== window) {
 
   becomeVisitor()
   redirectBackendRequests()
+  const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
   send({
     source: 'firstlook',
     type: 'start',
     app: appOrigin ?? '',
     path: location.pathname + location.search,
+    status: navigation?.responseStatus ?? 0,
     cookies: Number(cookies),
   })
   const stop = new AbortController()
@@ -85,14 +88,17 @@ if (uiOrigin && window.parent !== window) {
     sendEvents(
       [...added].flatMap((node): PageEvent[] => {
         const element = node instanceof Element ? node : node.parentElement
-        if (element && !isFromHtml) addedAt.set(element, at)
+        // Streamed HTML arrives out of sight, and a script moves it to where it belongs.
+        const isMoved = element === node && origins.get(element)?.isFromHtml === true
+        const origin = { at, isFromHtml: isFromHtml || isMoved }
+        if (element) origins.set(element, origin)
         if (!element || !document.body?.contains(element) || element.closest(IGNORED)) return []
         if (!(node instanceof Element) && (node.nodeType !== Node.TEXT_NODE || !readText(node)))
           return []
         if (hasAddedAncestor(node, added)) return []
         // The film still follows these, so a counter counts during playback.
         if (!(node instanceof Element) && isHabit(rewrites, element)) return []
-        return [{ kind: 'shown', at, thing: describe(element, node), isFromHtml }]
+        return [{ kind: 'shown', thing: describe(element, node), ...origin }]
       }),
     )
   }
@@ -161,9 +167,7 @@ if (uiOrigin && window.parent !== window) {
   const largest = new PerformanceObserver((list) => {
     sendEvents(
       (list.getEntries() as LargestPaint[]).flatMap(({ element, startTime }): PageEvent[] =>
-        element
-          ? [{ kind: 'main', at: startTime, thing: describe(element), addedAt: findAdded(element) }]
-          : [],
+        element ? [toMain(element, startTime)] : [],
       ),
     )
   })
@@ -222,12 +226,12 @@ function isHabit<Key>(
   return count > HABIT
 }
 
-function findAdded(element: Element) {
-  for (let current: Element | null = element; current; current = current.parentElement) {
-    const at = addedAt.get(current)
-    if (at !== undefined) return at
-  }
-  return undefined
+function toMain(element: Element, at: number): PageEvent {
+  let current: Element | null = element
+  while (current && !origins.has(current)) current = current.parentElement
+  const origin = current && origins.get(current)
+  const { at: addedAt, isFromHtml } = origin ?? { at: 0, isFromHtml: true }
+  return { kind: 'main', at, thing: describe(element), addedAt, isFromHtml }
 }
 
 function toId(element: Element) {

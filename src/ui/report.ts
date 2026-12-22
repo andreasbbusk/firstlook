@@ -1,14 +1,15 @@
 import type { PageEvent } from '../events.ts'
 import type { Recording } from './recording.ts'
+import { describeRow } from './rows.ts'
 import { formatTime } from './words.ts'
 
 /** The recording as Markdown, to paste into an issue or hand to a coding agent. */
 export function toMarkdown({ path, answer, rows, events }: Recording) {
-  const timeline = rows.map(({ kind, start, label, detail, url, effect, normalStart }) => {
+  const timeline = rows.map((row) => {
+    const { start, detail, url, effect, normalStart } = row
     const where = detail && !url ? ` (\`${detail}\`)` : ''
     const change = effect === 'late' ? `, normally at ${formatTime(normalStart ?? 0)}` : ''
-    const verb = kind === 'shown' ? 'Appeared: ' : ''
-    return `- ${formatTime(start)}: ${verb}${label}${where}${change}`
+    return `- ${formatTime(start)}: ${describeRow(row)}${where}${change}`
   })
   const reads = events
     .filter((event) => event.kind === 'read')

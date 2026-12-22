@@ -24,7 +24,7 @@ export const NOTHING_YET = 'An empty page'
 
 /** Names something the way a person would point at it: by the words on it, or by what it is. */
 export function nameThing({ tag, text }: Pick<Thing, 'tag' | 'text'>) {
-  if (tag === 'body' || tag === 'html') return text ? 'The whole page' : NOTHING_YET
+  if (tag === 'body' || tag === 'html') return text ? 'The page' : NOTHING_YET
   if (!text) return NAMES[tag] ?? 'An empty box'
   if (text.length <= TEXT_LIMIT) return `“${text}”`
   const cut = text.slice(0, TEXT_LIMIT)
@@ -33,7 +33,7 @@ export function nameThing({ tag, text }: Pick<Thing, 'tag' | 'text'>) {
 }
 
 export function describeMove({ moved }: Extract<PageEvent, { kind: 'shift' }>) {
-  // Something with words on it is the easiest to recognise, and "the whole page" says too little.
+  // Something with words on it is the easiest to recognise, and "the page" says too little.
   const isClear = ({ tag, text }: Thing) => text !== '' && tag !== 'body' && tag !== 'html'
   const thing =
     moved.find((one) => isClear(one) && (one.x || one.y)) ?? moved.find(isClear) ?? moved[0]

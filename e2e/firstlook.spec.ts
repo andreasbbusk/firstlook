@@ -51,7 +51,7 @@ test('shows what the page did, in order', async ({ page }) => {
   await expect(log).not.toContainText('getElementById')
 
   const text = await log.innerText()
-  const order = ['The whole page', '“Ada”', '“First”', '“Late banner”'].map((part) =>
+  const order = ['The page arrived', '“Ada”', '“First”', '“Late banner”'].map((part) =>
     text.indexOf(part),
   )
   expect(order).not.toContain(-1)
@@ -145,6 +145,16 @@ test('finishes a page that never rests, and still replays all of it', async ({ p
   await expect.poll(async () => Number(await clock.textContent())).toBeGreaterThan(10)
   await slider.fill('300')
   await expect.poll(async () => Number(await clock.textContent())).toBeLessThan(8)
+})
+
+test('knows a slow server from slow JavaScript', async ({ page }) => {
+  await page.goto(`http://localhost:${port}`)
+  await page.getByLabel('Page to look at').fill('/streaming')
+  await page.getByLabel('Page to look at').press('Enter')
+  await expect(page.getByRole('complementary')).toContainText(
+    'Your server sent “Everything we sell, from the server” later than the rest.',
+    { timeout: 10_000 },
+  )
 })
 
 test('gives the page the whole window without loading it again', async ({ page }) => {

@@ -10,7 +10,7 @@ test('names things by their words, or by what they are', () => {
   )
   expect(nameThing(thing('img'))).toBe('An image')
   expect(nameThing(thing('span'))).toBe('An empty box')
-  expect(nameThing(thing('body', 'Everything'))).toBe('The whole page')
+  expect(nameThing(thing('body', 'Everything'))).toBe('The page')
 })
 
 test('says how far something moved', () => {
@@ -24,7 +24,7 @@ test('says how far something moved', () => {
 
 test('does not trust how far the page itself moved', () => {
   const moved = [{ ...thing('body', 'Everything'), x: 0, y: -13 }]
-  expect(describeMove({ kind: 'shift', at: 0, moved })).toBe('The whole page moved')
+  expect(describeMove({ kind: 'shift', at: 0, moved })).toBe('The page moved')
 })
 
 test('lists names', () => {

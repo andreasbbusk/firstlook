@@ -147,6 +147,17 @@ export const demo = http.createServer(async (request, response) => {
       .writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })
       .end(gzipSync('<!doctype html><h1>Compressed</h1>'))
   }
+  if (request.url === '/streaming') {
+    response.setHeader('content-type', 'text/html; charset=utf-8')
+    response.write(
+      '<!doctype html><title>Streaming</title><h1>Shop</h1><div id="slot">Loading</div>',
+    )
+    await wait(600)
+    // As React does it: the late part comes hidden, and a script puts it in its place.
+    return response.end(
+      '<div hidden id="late"><p>Everything we sell, from the server</p></div><script>slot.replaceChildren(...late.childNodes)</script>',
+    )
+  }
   if (request.url === '/restless') {
     return response.setHeader('content-type', 'text/html; charset=utf-8').end(restless)
   }

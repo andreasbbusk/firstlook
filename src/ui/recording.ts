@@ -5,7 +5,7 @@ import { compare, toTimeline } from './compare.ts'
 import { type Row, toRows, toScale } from './rows.ts'
 import { DELAY, type State, useFirstlook } from './store.ts'
 import { nameUrl } from './words.ts'
-import { describeDelay, describeMissed, describeNormal } from './verdict.ts'
+import { describeDelay, describeMissed, describeNormal, describeStatus } from './verdict.ts'
 
 /** Everything the views show about the load on screen, worked out once. */
 export type Recording = Film & {
@@ -29,14 +29,23 @@ export type Recording = Film & {
 
 type Source = Pick<
   State,
-  'app' | 'asked' | 'path' | 'normal' | 'delayed' | 'holding' | 'finished' | 'isWarmUp' | 'missed'
+  | 'app'
+  | 'asked'
+  | 'path'
+  | 'normal'
+  | 'delayed'
+  | 'holding'
+  | 'finished'
+  | 'isWarmUp'
+  | 'missed'
+  | 'status'
 >
 
 export function useRecording(): Recording {
   // Playback changes the time on every frame, and none of this depends on it.
   const source = useFirstlook(
     useShallow(
-      ({ app, asked, path, normal, delayed, holding, finished, isWarmUp, missed }): Source => ({
+      ({
         app,
         asked,
         path,
@@ -46,6 +55,18 @@ export function useRecording(): Recording {
         finished,
         isWarmUp,
         missed,
+        status,
+      }): Source => ({
+        app,
+        asked,
+        path,
+        normal,
+        delayed,
+        holding,
+        finished,
+        isWarmUp,
+        missed,
+        status,
       }),
     ),
   )
@@ -65,7 +86,11 @@ function toRecording(source: Source): Recording {
     if (holding) status = `Recording with ${nameUrl(holding)} held back…`
   }
   const isEmpty = !events.length
-  let answer = [...describeRedirect(asked, path), ...describeNormal(events)]
+  let answer = [
+    ...describeRedirect(asked, path),
+    ...describeStatus(source.status, path),
+    ...describeNormal(events),
+  ]
   if (isEmpty) answer = describeMissed(missed, app)
   if (comparison && holding) answer = describeDelay(holding, DELAY, comparison)
   if (isEmpty && status) answer = [status]

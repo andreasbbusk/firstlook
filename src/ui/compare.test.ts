@@ -53,15 +53,16 @@ test('pairs repeated things in order', () => {
 })
 
 test('sums up a normal load', () => {
-  expect(describeNormal([request(10, '/api', 1200)]).join(' ')).toBe(
+  expect(describeNormal([shown(5, 'A'), request(10, '/api', 1200)]).join(' ')).toBe(
     'The page was done after 1.2 s. Your browser didn’t say which part was the main content. Pick a request to see what waits for it.',
   )
 })
 
-const main = (at: number, addedAt?: number): PageEvent => ({
+const main = (at: number, addedAt = 0, isFromHtml = false): PageEvent => ({
   kind: 'main',
   at,
   addedAt,
+  isFromHtml,
   thing: { id: 0, tag: 'h1', selector: 'h1', text: 'Step 1' },
 })
 const first: PageEvent = { kind: 'first', at: 100 }
@@ -87,9 +88,36 @@ test('points to the request to check when one answered just before', () => {
   expect(
     describeNormal([first, request(110, '/api/list', 600), main(730, 715)]).join(' '),
   ).toContain('“Step 1” came right after /api/list answered. Hold that back')
-  expect(describeNormal([first, main(900)]).join(' ')).toContain('there from the start, but hidden')
+  expect(describeNormal([first, main(900, 5, true)]).join(' ')).toContain(
+    'there from the start, but hidden',
+  )
   expect(describeNormal([first, main(900, 90)]).join(' ')).toContain(
     'there after 90 ms, but hidden',
+  )
+})
+
+test('does not blame the page for what the server sent late', () => {
+  const answer = describeNormal([first, request(110, '/api', 600), main(730, 715, true)]).join(' ')
+  expect(answer).toContain('Your server sent “Step 1” later than the rest')
+  expect(answer).not.toContain('Hold that back')
+})
+
+test('says when something on the page failed', () => {
+  const failed = { ...request(10, '/api/user'), status: 500 } as PageEvent
+  expect(describeNormal([shown(5, 'A'), failed]).join(' ')).toContain('/api/user failed')
+})
+
+test('says what kept the screen blank', () => {
+  const html = (at: number): PageEvent => ({ ...shown(at, 'Shop'), isFromHtml: true }) as PageEvent
+  const drawn = (at: number, ...events: PageEvent[]) =>
+    describeNormal([...events, { kind: 'first', at }, main(at, at)]).join(' ')
+  expect(drawn(900, shown(890, 'Shop'))).toContain('until your JavaScript had built the page')
+  expect(drawn(900, html(850))).toContain('Your server took 850 ms to answer')
+  expect(drawn(900, html(50))).toContain('styles or scripts that have to load first')
+  expect(drawn(100, html(50))).toBe('Your page was ready after 100 ms.')
+  const empty = { id: 0, tag: 'body', selector: 'body', text: '' }
+  expect(describeNormal([{ ...html(5), thing: empty } as PageEvent])[0]).toBe(
+    'Your page stayed blank.',
   )
 })
 
