@@ -45,7 +45,7 @@ export function Visitor() {
         </Choice>
       </fieldset>
 
-      <details className="group mt-5">
+      <details className="unfold group mt-5">
         <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md font-medium">
           <ChevronRight
             aria-hidden

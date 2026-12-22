@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 
 type SegmentsProps<Value> = {
   label: string
@@ -15,13 +15,19 @@ export function Segments<Value extends string | number>({
   onChange,
 }: SegmentsProps<Value>) {
   const name = useId()
+  /** The thumb only slides for a pointer. With a key it would lag behind. */
+  const [isPointed, setIsPointed] = useState(false)
   const index = options.findIndex((option) => option.value === value)
   return (
-    <fieldset className="relative grid shrink-0 auto-cols-fr grid-flow-col rounded-full bg-ink/7 p-0.5">
+    <fieldset
+      onPointerDown={() => setIsPointed(true)}
+      className="relative grid shrink-0 auto-cols-fr grid-flow-col rounded-full bg-ink/7 p-0.5"
+    >
       <legend className="sr-only">{label}</legend>
       <span
         aria-hidden
-        className="absolute inset-y-0.5 left-0.5 rounded-full bg-sheet shadow-[0_1px_2px_rgb(23_21_15/0.16)] transition-transform duration-200 ease-in-out motion-reduce:transition-none"
+        className={`absolute inset-y-0.5 left-0.5 rounded-full bg-sheet shadow-[0_1px_2px_rgb(23_21_15/0.16)] ease-out motion-reduce:transition-none ${isPointed ? 'transition-transform duration-200' : ''}`}
+        onTransitionEnd={() => setIsPointed(false)}
         style={{
           width: `calc((100% - 0.25rem) / ${options.length})`,
           transform: `translateX(${index * 100}%)`,
@@ -31,7 +37,7 @@ export function Segments<Value extends string | number>({
         <label
           key={option.value}
           title={option.title}
-          className={`relative flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 font-medium transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink ${option.value === value ? '' : 'text-ink/65 hover:text-ink'}`}
+          className={`relative flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 font-medium whitespace-nowrap max-sm:px-2 transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink ${option.value === value ? '' : 'text-ink/65 hover:text-ink'}`}
         >
           <input
             type="radio"

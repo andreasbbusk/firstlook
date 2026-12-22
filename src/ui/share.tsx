@@ -35,7 +35,7 @@ export function Share({ recording }: { recording: Recording }) {
       <pre
         tabIndex={0}
         aria-label="The findings as text"
-        className="mt-4 max-h-64 overflow-auto rounded-xl bg-ink/5 p-4 font-sans text-xs whitespace-pre-wrap"
+        className="mt-4 max-h-64 overflow-auto overscroll-contain rounded-xl bg-ink/5 p-4 font-sans text-xs whitespace-pre-wrap"
       >
         {markdown}
       </pre>

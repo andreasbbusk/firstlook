@@ -36,6 +36,8 @@ export function Player({ recording, time }: PlayerProps) {
   )
   const current = time === null ? undefined : rows[findCurrent(rows, firstAt, time)]
   const position = Math.min(100, ((time ?? end) / span) * 100)
+  /** Only moves what is already drawn, because it happens on every frame of the playback. */
+  const moveTo = (x: string) => ({ transform: `translateX(${x})` })
   const isFull = view === 'page'
 
   return (
@@ -50,7 +52,7 @@ export function Player({ recording, time }: PlayerProps) {
         )}
       </Controls>
 
-      <div className="relative">
+      <div className="@container relative">
         <div className="overflow-hidden rounded-lg ring-1 ring-line">
           {/* Hidden instead of removed, because drawing ten pages again takes most of a second. */}
           <div className={`grid gap-px bg-line ${isFull ? 'hidden' : ''}`}>
@@ -62,19 +64,20 @@ export function Player({ recording, time }: PlayerProps) {
         {time !== null && (
           <div
             aria-hidden
-            className="absolute inset-y-0 right-0 rounded-r-lg bg-sheet/65"
-            style={{ left: `${position}%` }}
-          />
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
+          >
+            <div className="size-full bg-sheet/65" style={moveTo(`${position}%`)} />
+          </div>
         )}
         {finished && (
           <div aria-hidden className="pointer-events-none">
             <div
-              className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-ink"
-              style={{ left: `${position}%` }}
+              className="absolute -inset-y-1 -left-px w-0.5 rounded-full bg-ink"
+              style={moveTo(`${position}cqw`)}
             />
             <p
-              className="absolute -top-1 w-15 -translate-x-1/2 -translate-y-full rounded-full bg-ink py-0.5 text-center text-xs font-semibold text-sheet"
-              style={{ left: `clamp(1.875rem, ${position}%, 100% - 1.875rem)` }}
+              className="absolute -top-6 left-0 w-15 rounded-full bg-ink py-0.5 text-center text-xs font-semibold text-sheet"
+              style={moveTo(`clamp(0px, ${position}cqw - 1.875rem, 100cqw - 3.75rem)`)}
             >
               {time === null ? 'Live' : formatTime(time)}
             </p>
@@ -187,7 +190,7 @@ function Controls({ playback, children }: ControlsProps) {
       {time !== null && (
         <button
           type="button"
-          className={`${quietButton} mx-2 whitespace-nowrap max-sm:hidden`}
+          className={`${quietButton} appear mx-2 whitespace-nowrap max-sm:hidden`}
           title="Back to the live page (Escape)"
           onClick={() => {
             pause()

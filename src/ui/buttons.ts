@@ -1,5 +1,5 @@
 const base =
-  'inline-flex items-center gap-2 rounded-full font-medium transition-[transform,background-color,color] duration-150 ease-out active:scale-97 disabled:pointer-events-none disabled:opacity-35'
+  'inline-flex items-center gap-2 rounded-full font-medium transition-[scale,background-color,color,opacity] duration-150 ease-out active:scale-97 motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-35'
 
 const text = `${base} min-h-8 px-3.5 py-1 text-sm`
 
