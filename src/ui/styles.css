@@ -89,6 +89,15 @@
   transition-duration: 200ms;
 }
 
+/* Something that opens in place. It only fades, so nothing around it seems to move twice. */
+.appear {
+  transition: opacity 160ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .popover,
   .popover:popover-open {

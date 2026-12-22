@@ -82,7 +82,7 @@ test('explains why the main content came late, and points it out', async ({ page
   await expect(answer).toContainText('had to wait for your JavaScript', { timeout: 10_000 })
   await expect(answer).toContainText('“onboarding-step”')
 
-  await page.getByRole('button', { name: 'Main content: “Step 1' }).hover()
+  await page.getByRole('button', { name: 'Main content: “Step 1' }).click()
   await expect(answer).toContainText('Largest Contentful Paint')
   const still = page.frameLocator('main iframe[title="A moment of your page"]')
   await expect(still.locator('h1')).toHaveCSS('outline-style', 'solid')
@@ -225,6 +225,8 @@ test('works with a backend on another port', async ({ page, context }) => {
   })
   await expect(page.getByRole('complementary')).toContainText('“Hello Ada”')
 
+  // The pointer is still over the list, which shows a moment instead of the live page.
+  await page.mouse.move(0, 0)
   await live.getByRole('button', { name: 'Save' }).click()
   await expect(live.getByRole('button', { name: '403' })).toBeVisible()
   expect(writes).toEqual([])

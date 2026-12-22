@@ -87,10 +87,24 @@ export function toScale(rows: Row[]) {
   return { step, span: Math.ceil(last / step) * step }
 }
 
-/** Where a row's label has most room. A bar that fills the width carries its label on top. */
-export function toLabelSide({ start, end, normalStart = start }: Row, span: number) {
-  const before = Math.min(start, normalStart)
-  const after = span - end
-  if (Math.max(before, after) < span / 4) return 'over'
-  return before > after ? 'before' : 'after'
+/** Which of three lines a request goes on, so requests at the same time stay apart. */
+export function toLines(rows: Row[]) {
+  const ends = [0, 0, 0]
+  return rows.map(({ kind, start, end }) => {
+    if (kind !== 'request') return 0
+    const free = ends.findIndex((busyUntil) => busyUntil <= start)
+    const line = free < 0 ? ends.indexOf(Math.min(...ends)) : free
+    ends[line] = end
+    return line
+  })
+}
+
+/** The last thing people could see happen at this moment, or -1. */
+export function findCurrent(rows: Row[], firstAt: number, time: number) {
+  let current = -1
+  rows.forEach((row, index) => {
+    const isBefore = row.kind !== 'request' && toMoment(row, firstAt) <= time
+    if (isBefore && row.start >= (rows[current]?.start ?? 0)) current = index
+  })
+  return current
 }

@@ -31,7 +31,7 @@ export function Segments<Value extends string | number>({
         <label
           key={option.value}
           title={option.title}
-          className={`relative flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 font-medium transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:outline-request ${option.value === value ? '' : 'text-ink/65 hover:text-ink'}`}
+          className={`relative flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 font-medium transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ink ${option.value === value ? '' : 'text-ink/65 hover:text-ink'}`}
         >
           <input
             type="radio"

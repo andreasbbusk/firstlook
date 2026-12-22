@@ -28,8 +28,8 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
 
   if (row.blocked) {
     return {
-      meaning: `firstlook stopped this ${row.blocked}, because it could change your data. Whatever needs the answer is missing or shows an error.`,
-      clues: ['Let it through if it only reads. It then runs for real on every load here.'],
+      meaning: `firstlook stopped this ${row.blocked}, because it could change your data.`,
+      clues: ['Let it through if it only reads.'],
     }
   }
   if (row.kind === 'request') {
@@ -38,13 +38,12 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
       ({ kind, start }) => kind === 'shown' && start >= row.end && start - row.end < TOGETHER,
     )
     return {
-      meaning: 'The page asked for data and had to wait for the answer.',
+      meaning: next
+        ? `${next.label} appeared right after the answer.`
+        : 'Nothing new appeared right after the answer.',
       clues: [
-        ...(cause
-          ? [`It started right after ${nameUrl(cause)} answered, so one may wait for the other.`]
-          : []),
-        ...(next ? [`${next.label} appeared right after the answer.`] : []),
-        ...(isOwn ? [] : ['It goes to another server, so it can’t be held back from here.']),
+        ...(cause ? [`It started right after ${nameUrl(cause)} answered.`] : []),
+        ...(isOwn ? [] : ['It goes to another server, so it can’t be held back.']),
       ],
       check: isOwn ? row.url : undefined,
     }
@@ -52,21 +51,17 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
   if (row.kind === 'shown') {
     return {
       meaning: row.isFromHtml
-        ? 'It was in the HTML from your server, so it can show before any JavaScript runs.'
-        : 'JavaScript added it, so it could only come after your code had loaded and run.',
-      clues: [
-        ...(cause ? [`${nameUrl(cause)} answered right before.`] : []),
-        ...(row.start < firstAt
-          ? [`The browser drew nothing until ${formatTime(firstAt)}, so nobody saw it before that.`]
-          : []),
-      ],
+        ? 'It was in the HTML from your server.'
+        : `JavaScript added it${cause ? `, right after ${nameUrl(cause)} answered` : ''}.`,
+      clues:
+        row.start < firstAt ? [`The screen was still blank until ${formatTime(firstAt)}.`] : [],
       check: cause,
     }
   }
   if (row.kind === 'shift') {
     if (row.start < firstAt) {
       return {
-        meaning: 'It moved before the browser had drawn anything, so nobody saw it happen.',
+        meaning: 'Nobody saw it: the screen was still blank.',
         clues: [],
       }
     }
@@ -75,27 +70,23 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
         kind === 'shown' && start > firstAt && start <= row.start && row.start - start < TOGETHER,
     )
     return {
-      meaning:
-        'Something people could already see jumped. It makes them lose their place or click the wrong thing.',
-      clues: pusher
-        ? [
-            `${pusher.label} appeared at the same moment and probably pushed it. Keep a space ready for it.`,
-          ]
-        : [],
-      term: 'Layout shift, counted in CLS',
+      meaning: pusher
+        ? `${pusher.label} probably pushed it. Keep a space ready for it.`
+        : 'People can lose their place or click the wrong thing.',
+      clues: [],
+      term: 'Layout shift (CLS)',
     }
   }
   if (row.kind === 'first') {
     return {
-      meaning: 'Until this moment the screen was blank.',
+      meaning: 'The screen was blank until now.',
       clues: [],
       term: 'First Contentful Paint (FCP)',
     }
   }
   const main = events.findLast((event) => event.kind === 'main')
   return {
-    meaning:
-      'The largest text or image on the first screen. When it is there, the page feels loaded.',
+    meaning: 'The largest text or image on the first screen.',
     clues: main && row.start > firstAt ? explainWait(events, main) : [],
     check: findSuspect(events),
     term: 'Largest Contentful Paint (LCP)',
@@ -104,14 +95,14 @@ function explainKind(row: Row, { rows, events, firstAt }: Recording): Explanatio
 
 function explainEffect({ effect, normalStart = 0, url }: Row, { heldBack }: Recording) {
   if (!heldBack) return []
-  if (url === heldBack) return [`This is the one held back for ${formatTime(DELAY)}.`]
+  if (url === heldBack) return [`Held back for ${formatTime(DELAY)}.`]
   if (effect === 'late') {
     return [
-      `It waited for ${nameUrl(heldBack)}. Normally it comes after ${formatTime(normalStart)}.`,
+      `It waits for ${nameUrl(heldBack)}. Normally it comes after ${formatTime(normalStart)}.`,
     ]
   }
-  if (effect === 'new') return [`It did not happen in the normal load.`]
-  return [`It did not wait for ${nameUrl(heldBack)}.`]
+  if (effect === 'new') return ['It only happened this time.']
+  return [`It does not wait for ${nameUrl(heldBack)}.`]
 }
 
 function findAnswerBefore(row: Row, rows: Row[]) {

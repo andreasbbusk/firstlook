@@ -1,0 +1,206 @@
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react'
+import { type ReactNode, useMemo } from 'react'
+import { iconButton, quietButton, signalButton } from './buttons.ts'
+import { Filmstrip } from './filmstrip.tsx'
+import { KINDS } from './kinds.ts'
+import type { Recording } from './recording.ts'
+import { describeRow, findCurrent, toLines } from './rows.ts'
+import { Segments } from './segments.tsx'
+import { toPictures } from './stills.ts'
+import { useFirstlook } from './store.ts'
+import { usePlayback } from './use-playback.ts'
+import { formatTime } from './words.ts'
+
+const SPEEDS = [
+  { value: 1, label: 'Real time', name: 'Real time', title: 'As fast as it really was' },
+  { value: 0.25, label: 'Slow', name: 'Slow', title: '4 times slower' },
+  { value: 0.1, label: 'Very slow', name: 'Very slow', title: '10 times slower' },
+]
+
+type PlayerProps = {
+  recording: Recording
+  /** The moment on screen, also while the user only points at a row. */
+  time: number | null
+}
+
+/** Plays the load like a video, with the page itself as the time axis. */
+export function Player({ recording, time }: PlayerProps) {
+  const { rows, span, finished, heldBack, firstAt } = recording
+  const { view, normal, goTo } = useFirstlook()
+  const end = Math.max(0, ...rows.map((row) => row.end))
+  const pictures = useMemo(() => toPictures(recording), [recording])
+  const playback = usePlayback(end, pictures)
+  const normalMoments = useMemo(
+    () => ({ ...normal, firstAt: normal.events.find(({ kind }) => kind === 'first')?.at ?? 0 }),
+    [normal],
+  )
+  const current = time === null ? undefined : rows[findCurrent(rows, firstAt, time)]
+  const position = Math.min(100, ((time ?? end) / span) * 100)
+  const isFull = view === 'page'
+
+  return (
+    <section
+      aria-label="Player"
+      hidden={view === 'pictures'}
+      className="relative z-20 rounded-t-2xl bg-sheet px-4 pb-2.5"
+    >
+      <Controls playback={playback}>
+        {isFull && current && (
+          <p className="min-w-0 truncate max-sm:hidden">{describeRow(current)}</p>
+        )}
+      </Controls>
+
+      <div className="relative">
+        <div className="overflow-hidden rounded-lg ring-1 ring-line">
+          {/* Hidden instead of removed, because drawing ten pages again takes most of a second. */}
+          <div className={`grid gap-px bg-line ${isFull ? 'hidden' : ''}`}>
+            {heldBack && <Filmstrip label="Normal" moments={normalMoments} span={span} />}
+            <Filmstrip label={heldBack && 'Held back'} moments={recording} span={span} />
+          </div>
+          <Marks recording={recording} />
+        </div>
+        {time !== null && (
+          <div
+            aria-hidden
+            className="absolute inset-y-0 right-0 rounded-r-lg bg-sheet/65"
+            style={{ left: `${position}%` }}
+          />
+        )}
+        {finished && (
+          <div aria-hidden className="pointer-events-none">
+            <div
+              className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-ink"
+              style={{ left: `${position}%` }}
+            />
+            <p
+              className="absolute -top-1 w-15 -translate-x-1/2 -translate-y-full rounded-full bg-ink py-0.5 text-center text-xs font-semibold text-sheet"
+              style={{ left: `clamp(1.875rem, ${position}%, 100% - 1.875rem)` }}
+            >
+              {time === null ? 'Live' : formatTime(time)}
+            </p>
+          </div>
+        )}
+        <input
+          type="range"
+          aria-label="Moment"
+          aria-valuetext={time === null ? 'Live page' : formatTime(time)}
+          title="Drag to move through the load"
+          disabled={!finished}
+          min={0}
+          max={span}
+          step={1}
+          value={time ?? end}
+          className="scrubber absolute inset-0 size-full cursor-ew-resize touch-none rounded-lg disabled:cursor-default"
+          onChange={(event) => {
+            playback.pause()
+            goTo(Number(event.target.value))
+          }}
+        />
+      </div>
+      <Ticks span={span} step={recording.step} />
+    </section>
+  )
+}
+
+/** What people could see on the first line, and the requests below it. */
+function Marks({ recording: { rows, span } }: { recording: Recording }) {
+  const lines = toLines(rows)
+  const requestLines = Math.max(
+    0,
+    ...rows.map(({ kind }, i) => (kind === 'request' ? lines[i]! + 1 : 0)),
+  )
+  return (
+    <div aria-hidden className="relative bg-sheet" style={{ height: 18 + requestLines * 7 }}>
+      {rows.map(({ kind, start, end }, index) => {
+        const isRequest = kind === 'request'
+        return (
+          <span
+            key={index}
+            className={`absolute ${KINDS[kind].mark} ${isRequest ? '' : '-translate-x-1/2'}`}
+            style={{
+              left: `${(start / span) * 100}%`,
+              top: isRequest ? 17 + lines[index]! * 7 : 5,
+              height: isRequest ? 5 : undefined,
+              width: isRequest ? `${((end - start) / span) * 100}%` : undefined,
+            }}
+          />
+        )
+      })}
+    </div>
+  )
+}
+
+function Ticks({ span, step }: { span: number; step: number }) {
+  return (
+    <div aria-hidden className="relative mt-1.5 h-4 text-xs text-quiet">
+      {Array.from({ length: Math.round(span / step) }, (_, index) => (
+        <span
+          key={index}
+          className="absolute max-sm:even:hidden"
+          style={{ left: `${((index * step) / span) * 100}%` }}
+        >
+          {formatTime(index * step)}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+type ControlsProps = { playback: ReturnType<typeof usePlayback>; children: ReactNode }
+
+function Controls({ playback, children }: ControlsProps) {
+  const { isPlaying, speed, setSpeed, canPlay, toggle, step, pause } = playback
+  const { time, goTo } = useFirstlook()
+  const PlayIcon = isPlaying ? Pause : Play
+  return (
+    <div className="flex items-center gap-1 pt-2.5 pb-8">
+      <button
+        type="button"
+        aria-label="Previous picture"
+        title="Previous picture (left arrow)"
+        disabled={!canPlay}
+        className={`${iconButton} max-sm:hidden`}
+        onClick={() => step(-1)}
+      >
+        <SkipBack aria-hidden className="size-3.5 fill-current" />
+      </button>
+      <button
+        type="button"
+        disabled={!canPlay}
+        className={`${signalButton} w-22 justify-center`}
+        title={`${isPlaying ? 'Pause' : 'Play'} (space)`}
+        onClick={toggle}
+      >
+        <PlayIcon aria-hidden className="size-3.5 fill-current" />
+        {isPlaying ? 'Pause' : 'Play'}
+      </button>
+      <button
+        type="button"
+        aria-label="Next picture"
+        title="Next picture (right arrow)"
+        disabled={!canPlay || time === null}
+        className={`${iconButton} max-sm:hidden`}
+        onClick={() => step(1)}
+      >
+        <SkipForward aria-hidden className="size-3.5 fill-current" />
+      </button>
+      {time !== null && (
+        <button
+          type="button"
+          className={`${quietButton} mx-2 whitespace-nowrap max-sm:hidden`}
+          title="Back to the live page (Escape)"
+          onClick={() => {
+            pause()
+            goTo(null)
+          }}
+        >
+          Back to live
+        </button>
+      )}
+      {children}
+      <div className="ml-auto pl-2">
+        <Segments label="Playback speed" value={speed} options={SPEEDS} onChange={setSpeed} />
+      </div>
+    </div>
+  )
+}
