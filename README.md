@@ -9,7 +9,7 @@ See what your page shows while it loads, in which order, and why.
 
 firstlook runs next to your dev server and opens your page. It works with any framework, because it only looks at the page itself.
 
-- **Read the answer.** "Your page looked half finished for 784 ms", followed by what the main content waited for: a request, your JavaScript, browser storage or an animation.
+- **Read the answer.** "Your page looked half finished for 784 ms", and what the main content waited for: a request, your JavaScript, browser storage or an animation.
 - **Move through the load.** Drag over the filmstrip or press Play to see the page as it was at any moment, in slow motion if you like.
 - **Use the page at full size.** Full page gives your page the whole window, live or at any moment, with the player below it.
 - **Look at the pictures.** Pictures shows every moment the page looked different, and how long it stayed that way. Pick one to open it at full size.
