@@ -1,4 +1,9 @@
-# firstlook
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo.svg" alt="firstlook" height="48">
+  </picture>
+</h1>
 
 See what your page shows while it loads, in which order, and why.
 
