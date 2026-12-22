@@ -4,6 +4,8 @@ import type { BrowserStorage, Film, OpenOptions, PageEvent, RecorderMessage } fr
 export const DELAY = 1000
 /** A page that does not say it is quiet counts as finished when nothing happened for this long. */
 const QUIET = 1500
+/** A warm-up only has to ask for every file, so it does not wait for what moves. */
+const WARM_UP_QUIET = 600
 /** How long the page gets to hand over its film. */
 const PATIENCE = 2000
 
@@ -38,12 +40,14 @@ export type State = {
   visit: number
   /** Whether the results are about the load on screen. Before that, they are from the last one. */
   finished: boolean
-  /** The page is quiet and has to hand over what it looked like. */
+  /** The page is quiet. Now it hands over what it looked like, or the server finishes building. */
   isDeveloping: boolean
   /** The request that is held back in the load on screen. */
   holding: string | null
   /** A dev server builds a page on its first visit. That load says nothing about the page. */
   isWarmUp: boolean
+  /** The pages that were built already, as `toVisit` names them. */
+  built: string[]
   /** The page as it normally loads. */
   normal: Load
   /** The same page with one request held back. */
@@ -66,7 +70,14 @@ type Actions = {
   toggleAllowed: (address: string) => void
   goTo: (time: number | null, selected?: number | null) => void
   receive: (message: RecorderMessage) => void
+  /** The server has nothing left to build for this load. */
+  endWarmUp: (load: number) => void
+  /** The frame has loaded something, which can also be an error without a recorder in it. */
+  settle: () => void
 }
+
+/** A page can be another one for another visitor, so each of them builds their own. */
+const toVisit = (path: string, visitor: State['visitor']) => `${visitor} ${path.split('?')[0]}`
 
 /**
  * What a load brings is collected out of sight and shown all at once. Showing it piece by piece made
@@ -79,16 +90,17 @@ export const useFirstlook = create<State & Actions>((set, get) => {
 
   function waitUntilQuiet() {
     clearTimeout(timer)
-    const wait = QUIET + (get().holding ? DELAY : 0)
+    const { isWarmUp, holding } = get()
+    const wait = isWarmUp ? WARM_UP_QUIET : QUIET + (holding ? DELAY : 0)
     timer = setTimeout(endLoad, wait)
   }
 
   function endLoad() {
     clearTimeout(timer)
     timer = undefined
-    if (get().isWarmUp) return startLoad({ isWarmUp: false, visit: get().visit })
     if (!hasStarted) return showResult({ stills: [], motions: [] })
     set({ isDeveloping: true })
+    if (get().isWarmUp) return
     timer = setTimeout(() => showResult({ stills: [], motions: [] }), PATIENCE)
   }
 
@@ -105,15 +117,20 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     })
   }
 
+  const isBuilt = (path: string, visitor: State['visitor']) =>
+    get().built.includes(toVisit(path, visitor))
+
   function startLoad(change: Partial<State>) {
+    clearTimeout(timer)
+    timer = undefined
     events = []
     hasStarted = false
+    const { asked, visitor } = { ...get(), ...change }
     set(({ load, visit }) => ({
       visit: visit + 1,
       holding: null,
       delayed: null,
-      // Another page or visitor makes the last results wrong instead of old.
-      ...(change.isWarmUp && { normal: NOTHING }),
+      isWarmUp: !isBuilt(asked, visitor),
       ...change,
       load: load + 1,
       finished: false,
@@ -121,9 +138,9 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       time: null,
       selected: null,
     }))
-    waitUntilQuiet()
   }
 
+  // Another page or visitor makes the last results wrong instead of old, so those start empty.
   return {
     view: 'overview',
     app: '',
@@ -139,6 +156,7 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     isDeveloping: false,
     holding: null,
     isWarmUp: true,
+    built: [],
     normal: NOTHING,
     delayed: null,
     time: null,
@@ -153,8 +171,8 @@ export const useFirstlook = create<State & Actions>((set, get) => {
       if (!finished && (view === 'page' || before === 'page')) startLoad({ holding })
     },
     reload: () => startLoad({}),
-    open: (path) => startLoad({ asked: path, path, isWarmUp: true }),
-    visitAs: (visitor, storage) => startLoad({ visitor, storage, isWarmUp: true }),
+    open: (path) => startLoad({ asked: path, path, normal: NOTHING }),
+    visitAs: (visitor, storage) => startLoad({ visitor, storage, normal: NOTHING }),
     delay: (url) => startLoad({ holding: url }),
     toggleAllowed: (address) => {
       const others = get().allowed.filter((one) => one !== address)
@@ -164,12 +182,13 @@ export const useFirstlook = create<State & Actions>((set, get) => {
     goTo: (time, selected = null) => set({ time, selected }),
 
     receive: (message) => {
-      const { finished, time, holding, isWarmUp, isDeveloping } = get()
+      // The page that was there before can still have something to say.
+      if (!hasStarted && message.type !== 'start') return
+      const { finished, time, holding, isDeveloping } = get()
       if (message.type === 'stills') {
-        if (isDeveloping) showResult(message.film)
+        if (isDeveloping && !get().isWarmUp) showResult(message.film)
       } else if (message.type === 'quiet') {
-        // A first visit can wait for a build that nobody announces, so it always waits longer.
-        if (timer && !isWarmUp && !isDeveloping) endLoad()
+        if (timer && !isDeveloping) endLoad()
       } else if (message.type === 'events') {
         // Someone is looking at this load. A page that never rests must not take it away.
         if (finished && time !== null) return
@@ -183,7 +202,8 @@ export const useFirstlook = create<State & Actions>((set, get) => {
         if (holding && isOtherPage) return get().open(message.path)
         // Only a finished page can have been left by the user. Before that, it was a redirect.
         if (finished && isOtherPage) {
-          set({ asked: message.path, isWarmUp: true, normal: NOTHING, visit: get().visit + 1 })
+          const isWarmUp = !isBuilt(message.path, get().visitor)
+          set({ asked: message.path, isWarmUp, normal: NOTHING, visit: get().visit + 1 })
         }
         events = []
         hasStarted = true
@@ -199,6 +219,16 @@ export const useFirstlook = create<State & Actions>((set, get) => {
         })
         waitUntilQuiet()
       }
+    },
+    endWarmUp: (ended) => {
+      const { load, isDeveloping, isWarmUp, asked, path, visitor, built, visit } = get()
+      if (ended !== load || !isDeveloping || !isWarmUp) return
+      const visits = [toVisit(asked, visitor), toVisit(path, visitor)]
+      set({ built: [...new Set([...built, ...visits])] })
+      startLoad({ visit })
+    },
+    settle: () => {
+      if (!hasStarted) waitUntilQuiet()
     },
   }
 })

@@ -49,7 +49,7 @@ export function Player({ recording, time }: PlayerProps) {
       hidden={view === 'pictures'}
       className="relative z-20 rounded-t-2xl bg-sheet px-4 pb-2.5"
     >
-      <Controls playback={playback} status={isEmpty ? undefined : recording.status}>
+      <Controls playback={playback} status={isEmpty && !isFull ? undefined : recording.status}>
         {isFull && current && (
           <p className="min-w-0 truncate max-sm:hidden">{describeRow(current)}</p>
         )}
@@ -85,7 +85,7 @@ export function Player({ recording, time }: PlayerProps) {
               style={moveTo(`${position}cqw`)}
             />
             <p
-              className="absolute -top-6 left-0 w-15 rounded-full bg-ink py-0.5 text-center text-xs font-semibold text-sheet tabular-nums"
+              className="absolute -top-6 left-0 w-15 rounded-full bg-ink py-0.5 text-center text-xs font-semibold text-sheet"
               style={moveTo(`clamp(0px, ${position}cqw - 1.875rem, 100cqw - 3.75rem)`)}
             >
               {time === null ? 'Live' : formatTime(time)}

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { Logo } from './logo.tsx'
 import { toOpenUrl, toVisitorState } from './recorder-link.ts'
 import type { Recording } from './recording.ts'
 import { StillFrame } from './still-frame.tsx'
@@ -12,6 +13,7 @@ export function Stage({ recording, time, ids }: StageProps) {
   const load = useFirstlook((state) => state.load)
   const rate = useFirstlook((state) => state.rate)
   const isFull = useFirstlook((state) => state.view === 'page')
+  const isWarmUp = useFirstlook((state) => state.isWarmUp && !state.finished)
   const area = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState({ width: 0, height: 0 })
 
@@ -54,6 +56,18 @@ export function Stage({ recording, time, ids }: StageProps) {
           )}
         </div>
       </div>
+      {/* Nobody should watch a page load twice. It stays on screen below, or it would not draw. */}
+      {isWarmUp && (
+        <div
+          className={`absolute inset-0 grid place-items-center bg-sheet ${isFull ? '' : 'rounded-lg'}`}
+        >
+          <div className="scale-200 opacity-15">
+            <div className="recording">
+              <Logo progress={undefined} />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -65,5 +79,13 @@ function LivePage() {
     const delay = holding ? { url: holding, ms: DELAY } : undefined
     return { src: toOpenUrl({ path: asked, visitor, delay, allowed }), name: toVisitorState() }
   })
-  return <iframe title="Your page" src={src} name={name} className="size-full bg-white" />
+  return (
+    <iframe
+      title="Your page"
+      src={src}
+      name={name}
+      className="size-full bg-white"
+      onLoad={() => useFirstlook.getState().settle()}
+    />
+  )
 }

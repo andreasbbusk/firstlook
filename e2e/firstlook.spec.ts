@@ -194,6 +194,31 @@ test('stays still while the page loads again', async ({ page }) => {
   expect((await boxes()).slice(0, 2)).toEqual(before.slice(0, 2))
 })
 
+test('loads a page twice only the first time, and out of sight', async ({ page }) => {
+  const loads: string[] = []
+  demo.on('request', ({ url, headers }) => {
+    if (url === '/onboarding') loads.push(headers['sec-fetch-dest'] as string)
+  })
+  await page.goto(`http://localhost:${port}`)
+  const play = page.getByRole('button', { name: 'Play' })
+  await expect(play).toBeEnabled({ timeout: 10_000 })
+  const open = async (path: string) => {
+    await page.getByLabel('Page to look at').fill(path)
+    await page.getByLabel('Page to look at').press('Enter')
+  }
+  await open('/onboarding')
+  await expect(
+    page.getByRole('complementary').getByText('Getting your dev server ready'),
+  ).toBeVisible()
+  await expect(play).toBeEnabled({ timeout: 10_000 })
+  expect(loads).toHaveLength(2)
+  await open('/')
+  await expect(play).toBeEnabled({ timeout: 10_000 })
+  await open('/onboarding')
+  await expect(play).toBeEnabled({ timeout: 10_000 })
+  expect(loads).toHaveLength(3)
+})
+
 test('closes a panel when someone clicks in the page', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByRole('button', { name: 'Visit as you' }).click()
