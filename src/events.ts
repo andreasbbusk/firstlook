@@ -1,5 +1,7 @@
 /** An element as a person would point it out, plus where a developer can find it. */
 export type Thing = {
+  /** Points the element out again in the copy that recorded it. */
+  id: number
   tag: string
   selector: string
   text: string
@@ -21,6 +23,9 @@ export type PageEvent =
 export type RecorderMessage =
   | { source: 'firstlook'; type: 'start'; path: string }
   | { source: 'firstlook'; type: 'events'; events: PageEvent[] }
+
+/** From the interface to a copy: outline these things, and nothing else. */
+export type PointMessage = { source: 'firstlook'; type: 'point'; ids: number[] }
 
 /** Opening a copy through this path sets how it loads, then continues to the page itself. */
 export const OPEN_PATH = '/__firstlook/open'

@@ -6,6 +6,7 @@ firstlook runs next to your dev server and opens your page. It works with any fr
 
 - **Read the answer.** "Your page looked half finished for 784 ms", followed by what the main content waited for: a request, your JavaScript, browser storage or an animation.
 - **Check a request.** Pick one to load the page again with that request a second late. Everything that waited for it is late too.
+- **Point at things.** Hover over a line to outline it on the page.
 
 ## Try it
 

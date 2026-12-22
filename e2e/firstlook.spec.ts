@@ -67,13 +67,16 @@ test('shows what waits for a request', async ({ page }) => {
   await expect(log).not.toContainText('later')
 })
 
-test('explains why the main content came late', async ({ page }) => {
+test('explains why the main content came late, and points it out', async ({ page }) => {
   await page.goto(`http://localhost:${port}`)
   await page.getByLabel('Page to look at').fill('/onboarding')
   await page.getByLabel('Page to look at').press('Enter')
   const log = page.getByRole('region', { name: 'What happened' })
   await expect(log).toContainText('it waited for your JavaScript', { timeout: 10_000 })
   await expect(log).toContainText('“onboarding-step”')
+
+  await log.getByText('Main content: “Step 1').hover()
+  await expect(page.frameLocator('iframe').locator('h1')).toHaveCSS('outline-style', 'solid')
 })
 
 test('only opens pages in the app', async ({ request }) => {

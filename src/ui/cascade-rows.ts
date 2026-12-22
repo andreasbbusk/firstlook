@@ -8,6 +8,8 @@ export type Row = {
   label: string
   /** Where a developer finds it in the page. */
   detail: string
+  /** What to point out on the page. */
+  ids: number[]
   /** Only for requests: the address to delay. */
   url?: string
   effect?: Effect
@@ -20,13 +22,13 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
   const groups = new Map<string, { row: Row; names: string[]; selectors: string[] }>()
 
   for (const { event, effect, normalAt } of events) {
-    const base = { start: event.at, end: event.at, effect, normalStart: normalAt }
+    const base = { start: event.at, end: event.at, effect, normalStart: normalAt, ids: [] }
     if (event.kind === 'first') {
       rows.push({ ...base, kind: 'visible', label: 'First thing to see', detail: '' })
     } else if (event.kind === 'main') {
-      const { selector } = event.thing
+      const { id, selector } = event.thing
       const label = `Main content: ${nameThing(event.thing)}`
-      rows.push({ ...base, kind: 'visible', label, detail: selector })
+      rows.push({ ...base, kind: 'visible', label, detail: selector, ids: [id] })
     } else if (event.kind === 'request') {
       const outcome = event.status >= 400 ? `failed with ${event.status} after` : 'took'
       rows.push({
@@ -39,19 +41,21 @@ export function toRows(events: (Omit<Compared, 'effect'> & { effect?: Effect })[
       })
     } else if (event.kind === 'shift') {
       const detail = event.moved.map(({ selector }) => selector).join(', ')
-      rows.push({ ...base, kind: 'shift', label: describeMove(event), detail })
+      const ids = event.moved.map(({ id }) => id)
+      rows.push({ ...base, kind: 'shift', label: describeMove(event), detail, ids })
     } else if (event.kind === 'shown') {
       const key = `${event.at} ${effect}`
       let group = groups.get(key)
       if (!group) {
         group = {
-          row: { ...base, kind: 'shown', label: '', detail: '' },
+          row: { ...base, kind: 'shown', label: '', detail: '', ids: [] },
           names: [],
           selectors: [],
         }
         groups.set(key, group)
         rows.push(group.row)
       }
+      group.row.ids.push(event.thing.id)
       group.names.push(nameThing(event.thing))
       group.selectors.push(event.thing.selector)
       group.row.label = list(group.names)

@@ -6,7 +6,7 @@ import { describeDelay, describeNormal } from './verdict.ts'
 const shown = (at: number, text: string): PageEvent => ({
   kind: 'shown',
   at,
-  thing: { tag: 'p', selector: 'p', text },
+  thing: { id: 0, tag: 'p', selector: 'p', text },
 })
 const request = (at: number, url: string, duration = 50): PageEvent => ({
   kind: 'request',
@@ -61,7 +61,7 @@ const main = (at: number, addedAt?: number): PageEvent => ({
   kind: 'main',
   at,
   addedAt,
-  thing: { tag: 'h1', selector: 'h1', text: 'Step 1' },
+  thing: { id: 0, tag: 'h1', selector: 'h1', text: 'Step 1' },
 })
 const first: PageEvent = { kind: 'first', at: 100 }
 

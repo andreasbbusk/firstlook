@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { type Row, toLabelSide, toRows, toScale } from './cascade-rows.ts'
 import { compare, toTimeline } from './compare.ts'
+import { pointAt } from './recorder-link.ts'
 import { DELAY, useFirstlook } from './store.ts'
 import { describeDelay, describeNormal } from './verdict.ts'
 import { formatTime } from './words.ts'
@@ -113,6 +114,8 @@ function CascadeRow({ row, span, isHeld, onDelay }: CascadeRowProps) {
   // Another server never passes through firstlook, so its answers cannot be held back.
   const url = row.url?.startsWith('/') ? row.url : undefined
 
+  const canPoint = onDelay !== undefined && row.ids.length > 0
+
   const label = (
     <>
       <span className="sr-only">
@@ -160,9 +163,16 @@ function CascadeRow({ row, span, isHeld, onDelay }: CascadeRowProps) {
         </button>
       ) : (
         <span
-          className={labelClass}
+          className={`${labelClass} rounded-sm py-0.5 ${canPoint ? 'hover:bg-visible hover:text-white focus-visible:outline-2 focus-visible:outline-visible' : ''}`}
           title={row.url ? `${row.url} is on another server and can't be delayed` : row.detail}
           style={position}
+          {...(canPoint && {
+            tabIndex: 0,
+            onMouseEnter: () => pointAt(row.ids),
+            onMouseLeave: () => pointAt([]),
+            onFocus: () => pointAt(row.ids),
+            onBlur: () => pointAt([]),
+          })}
         >
           {label}
         </span>

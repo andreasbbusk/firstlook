@@ -1,4 +1,4 @@
-import type { PageEvent, RecorderMessage, Thing } from '../events.ts'
+import type { PageEvent, PointMessage, RecorderMessage, Thing } from '../events.ts'
 
 type LayoutShift = PerformanceEntry & {
   sources: { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[]
@@ -10,6 +10,8 @@ const uiOrigin = document.currentScript?.dataset.ui
 const IGNORED = 'script,style,template,link,meta,noscript,title'
 const TEXT_LIMIT = 80
 
+const things: WeakRef<Element>[] = []
+const ids = new WeakMap<Element, number>()
 /** When JavaScript added an element. Elements from the HTML are not in here. */
 const addedAt = new WeakMap<Element, number>()
 
@@ -130,6 +132,23 @@ if (uiOrigin && window.parent !== window) {
       signal: stop.signal,
     })
   }
+
+  let outlines: Animation[] = []
+  window.addEventListener('message', ({ origin, data }: MessageEvent<PointMessage>) => {
+    if (origin !== uiOrigin || data?.source !== 'firstlook' || data.type !== 'point') return
+    // Scrolling to something can make the page load more, which is no longer part of loading.
+    if (data.ids.length) stopRecording()
+    for (const outline of outlines) outline.cancel()
+    const elements = data.ids.flatMap((id) => things[id]?.deref() ?? [])
+    elements[0]?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    // An animation draws the outline without touching the page's own attributes or elements.
+    outlines = elements.map((element) =>
+      element.animate(
+        { outline: ['3px solid #e0218a', '3px solid #e0218a'], outlineOffset: ['-3px', '-3px'] },
+        { duration: 1, fill: 'forwards' },
+      ),
+    )
+  })
 }
 
 function findAdded(element: Element) {
@@ -138,6 +157,15 @@ function findAdded(element: Element) {
     if (at !== undefined) return at
   }
   return undefined
+}
+
+function toId(element: Element) {
+  let id = ids.get(element)
+  if (id === undefined) {
+    id = things.push(new WeakRef(element)) - 1
+    ids.set(element, id)
+  }
+  return id
 }
 
 function hasAddedAncestor(node: Node, added: Set<Node>) {
@@ -167,6 +195,7 @@ function describe(element: Element, node: Node = element): Thing {
     .map((name) => element.getAttribute(name))
     .find(Boolean)
   return {
+    id: toId(element),
     tag: element.localName,
     selector: element.id
       ? `#${element.id}`
