@@ -1,4 +1,6 @@
 import {
+  BACKEND_PATH,
+  LOGIN_HEADER,
   type PageEvent,
   type RecorderMessage,
   type Still,
@@ -14,7 +16,7 @@ type LayoutShift = PerformanceEntry & {
 
 type LargestPaint = PerformanceEntry & { element: Element | null }
 
-const { ui: uiOrigin, cookies } = document.currentScript?.dataset ?? {}
+const { ui: uiOrigin, app: appOrigin, cookies } = document.currentScript?.dataset ?? {}
 const IGNORED = 'script,style,template,link,meta,noscript,title'
 const TEXT_LIMIT = 80
 const STILL_LIMIT = 60
@@ -36,6 +38,7 @@ if (uiOrigin && window.parent !== window) {
   }
 
   becomeVisitor()
+  redirectBackendRequests()
   send({
     source: 'firstlook',
     type: 'start',
@@ -82,7 +85,7 @@ if (uiOrigin && window.parent !== window) {
         .map((entry) => ({
           kind: 'request',
           at: entry.startTime,
-          url: entry.name.replace(location.origin, ''),
+          url: entry.name.replace(location.origin, '').replace(BACKEND_PATH, ''),
           duration: entry.duration,
           status: entry.responseStatus,
         })),
@@ -193,6 +196,58 @@ function becomeVisitor() {
     document.cookie = `${pair.split('=')[0]}=; ${attributes}; Max-Age=0`
   }
   for (const pair of cookies.split('; ')) if (pair) document.cookie = `${pair}; ${attributes}`
+}
+
+/**
+ * Sends what the page asks from other servers on this machine through firstlook. Asked directly,
+ * they would see an address they do not know, and nothing could be held back or blocked.
+ */
+function redirectBackendRequests() {
+  function redirect(address: string | URL) {
+    const url = URL.parse(address, document.baseURI)
+    if (!url || url.protocol !== 'http:' || url.origin === location.origin) return undefined
+    const path = url.pathname + url.search
+    if (url.origin === appOrigin) return { path, isBackend: false }
+    const isLocal = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+    return isLocal ? { path: BACKEND_PATH + url.host + path, isBackend: true } : undefined
+  }
+
+  const fetch = window.fetch.bind(window)
+  window.fetch = async (input, init) => {
+    const target = redirect(input instanceof Request ? input.url : input)
+    if (!target) return fetch(input, init)
+    const request = new Request(
+      input instanceof Request ? new Request(target.path, input) : target.path,
+      init,
+    )
+    const credentials = init?.credentials ?? (input instanceof Request ? input.credentials : '')
+    if (target.isBackend && credentials === 'include') request.headers.set(LOGIN_HEADER, '1')
+    return fetch(request)
+  }
+
+  const backendRequests = new WeakSet<XMLHttpRequest>()
+  // oxlint-disable-next-line typescript/unbound-method -- they are called on the request below
+  const { open, send } = XMLHttpRequest.prototype
+  XMLHttpRequest.prototype.open = function (
+    this: XMLHttpRequest,
+    method: string,
+    address: string | URL,
+    ...rest: [boolean?, string?, string?]
+  ) {
+    const target = redirect(address)
+    if (target?.isBackend) backendRequests.add(this)
+    else backendRequests.delete(this)
+    const [isAsync = true, ...login] = rest
+    return open.call(this, method, target?.path ?? address, isAsync, ...login)
+  }
+  XMLHttpRequest.prototype.send = function (body) {
+    if (backendRequests.has(this) && this.withCredentials) this.setRequestHeader(LOGIN_HEADER, '1')
+    return send.call(this, body)
+  }
+
+  // It only ever writes, so this makes sure it is blocked.
+  const sendBeacon = navigator.sendBeacon.bind(navigator)
+  navigator.sendBeacon = (address, data) => sendBeacon(redirect(address)?.path ?? address, data)
 }
 
 /** Collects what the page looks like. Copying is quick; turning it into text waits until asked. */

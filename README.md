@@ -21,7 +21,7 @@ What keeps this safe:
 
 - firstlook only answers on your own machine, and keeps cookies and storage in memory only.
 - Only firstlook's own page can use your login. Requests from other websites go through without it, and they can't show the copy in a frame.
-- The copy can only read. Requests that change data are blocked, as long as they go to your app's own address.
+- The copy can only read. Requests that change data are blocked, both to your app and to a backend on your machine. That includes reads sent as POST, as GraphQL does.
 - Reports name storage keys, never their values. They do contain text from your page.
 
 ## Try it
@@ -38,9 +38,11 @@ No app at hand? Run `bun run demo` in another terminal and use port 4500. Its `/
 
 ## Good to know
 
+- A backend on another port of `localhost` works like in your own tab: same login, same rules about who may ask. Its requests can be held back too.
+- A backend on another server does not pass through firstlook. It can't be held back, its writes aren't blocked, and it may refuse the copy.
+- WebSockets, server-sent events and images from a backend are left alone, so they go without your login.
 - An app that replaces your login token on every visit may log you out of its own tab, because the copy gets the new one.
 - Logins kept in IndexedDB, as Firebase does, don't come along yet.
-- A backend on another port sees the copy as a different website and may refuse it. Its requests aren't blocked or held back either.
 - "Main content" is the largest text or image, as browsers measure it. A form made of many small fields may not count.
 - Moments are redrawn from the page's HTML. Canvas, video and CSS animations halfway through look different.
 - Layout shifts are only reported in Chromium browsers.
